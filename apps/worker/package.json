@@ -1,0 +1,19 @@
+{
+  "name": "@almostflow/worker",
+  "private": true,
+  "version": "0.0.0",
+  "scripts": {
+    "dev": "tsc -p tsconfig.json && node dist/main.js",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/main.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "bullmq": "6.7.8",
+    "ioredis": "6.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "typescript": "5.9.3"
+  }
+}

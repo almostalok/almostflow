@@ -1,0 +1,15 @@
+{
+  "expo": {
+    "name": "almostflow.",
+    "slug": "almostflow",
+    "version": "0.0.1",
+    "platforms": ["android", "ios"],
+    "orientation": "default",
+    "ios": {
+      "bundleIdentifier": "dev.almostflow.mobile"
+    },
+    "android": {
+      "package": "dev.almostflow.mobile"
+    }
+  }
+}

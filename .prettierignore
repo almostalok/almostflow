@@ -1,0 +1,8 @@
+**/.next
+**/.expo
+**/dist
+**/dist-foundation
+**/target
+**/next-env.d.ts
+**/Cargo.lock
+pnpm-lock.yaml
