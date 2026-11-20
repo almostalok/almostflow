@@ -1,0 +1,64 @@
+name: Foundation
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  workspace:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: corepack enable pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm format:check
+      - run: pnpm typecheck
+      - run: pnpm build
+      - run: pnpm test
+      - run: docker compose -f infra/compose.yaml config --quiet
+      - run: docker compose -f infra/compose.yaml up -d --wait --wait-timeout 120
+      - run: docker compose -f infra/compose.yaml exec -T postgres psql -U almostflow -d almostflow -v ON_ERROR_STOP=1 -c 'SELECT 1;'
+      - run: docker compose -f infra/compose.yaml exec -T redis redis-cli ping
+      - name: Check worker startup and shutdown
+        run: |
+          node apps/worker/dist/main.js > "$RUNNER_TEMP/almostflow-worker.log" 2>&1 &
+          worker=$!
+          trap 'kill "$worker" 2>/dev/null || true' EXIT
+          for attempt in {1..30}; do
+            if grep -Fq 'Worker connected to Redis.' "$RUNNER_TEMP/almostflow-worker.log"; then
+              kill -TERM "$worker"
+              timeout 10s tail --pid="$worker" -f /dev/null
+              wait "$worker"
+              exit 0
+            fi
+            if ! kill -0 "$worker" 2>/dev/null; then break; fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/almostflow-worker.log"
+          exit 1
+      - if: always()
+        run: docker compose -f infra/compose.yaml down
+
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: rustup default stable
+      - run: corepack enable pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @almostflow/desktop build:native
