@@ -1,6 +1,6 @@
 # Sprint 04 — Goals and analytics handoff
 
-**Status** — Active. Sprint 03 implementation passed its review.
+**Status** — Accepted. See the [Sprint 04 review](SPRINT-04-REVIEW.md).
 
 **Objective** — Track owned goals and milestones, share verified contributions from existing records, and rebuild reporting from authoritative data.
 

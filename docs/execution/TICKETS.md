@@ -108,7 +108,7 @@
 
 ## AF-043 Execution analytics
 
-**Status** — Active. AF-042 passed the linked progress review.
+**Status** — Accepted. See the [Sprint 04 review](SPRINT-04-REVIEW.md).
 
 **Prerequisites** — Accepted goal links, account-local date handling, and the authoritative task, habit, focus, plan, goal and milestone records.
 
@@ -117,6 +117,16 @@
 **Acceptance** — Verify two-account isolation, period boundaries across DST, repeatable snapshot rebuild, and totals after source changes. Walk through switching periods and explicitly rebuilding the visible period from the signed-in web workspace.
 
 **Scheduled separately** — Health and communication metrics and external analytics exports.
+
+## AF-051 Workout sessions and sets
+
+**Status** — Active. Sprint 04 is accepted.
+
+**Scope** — Create and finish private manual workout sessions. Save named exercise sets in order, with repetitions, a load in kilograms, or duration in seconds as appropriate. A retry uses the same client-generated IDs. Read completed sessions as workout history.
+
+**Acceptance** — Verify account isolation, safe create and finish retries, chronological history, input bounds, and consistent set order. Exercise the signed-in workout logging flow in the browser.
+
+**Scheduled separately** — Workout templates, shared catalogs, nutrition, and live health providers.
 
 ## Later tickets
 

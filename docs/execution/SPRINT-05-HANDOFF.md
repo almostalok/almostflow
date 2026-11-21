@@ -1,0 +1,26 @@
+# Sprint 05 — Health tracking handoff
+
+**Status** — Active. Sprint 04 passed its review.
+
+**Objective** — Give users a signed-in workspace for logging workouts, nutrition, hydration, sleep, and body metrics with consistent units and reliable history.
+
+## Work order
+
+| Ticket | Deliverable               | Review evidence                                                                                                 |
+| ------ | ------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| AF-051 | Workout sessions and sets | Verify owned sessions, timestamp validation, restorable ordering, unit normalization, and safe retries on sets. |
+| AF-052 | Nutrition logging         | Verify manual foods and meals, serving math, saved nutrient snapshots, and historical totals after food edits.  |
+| AF-053 | Hydration and sleep       | Verify append-only hydration entries, local dates, cross-midnight sleep and retry-safe submission.              |
+| AF-054 | Body metrics              | Verify canonical units, input boundaries, and trend calculations over owned measurements.                       |
+| AF-055 | Health provider readiness | Verify capability and consent fixtures and keep unconfigured providers disabled.                                |
+
+## Prerequisites and review
+
+Use the accepted identity, date, and reporting contracts. Health records are private to the account. Verify domain-level input, history, and access with two accounts. Run the signed-in workflow and API checks before moving to the next ticket. Native health bridges and live device verification follow the applicable platform gates.
+
+## Specifications
+
+- [Data model](../architecture/DATA_MODEL.md)
+- [API](../architecture/API.md)
+- [Integrations](../architecture/INTEGRATIONS.md)
+- [Security](../security/THREAT_MODEL.md)

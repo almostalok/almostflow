@@ -1,6 +1,6 @@
 # almostflow. repository instructions
 
-Read the applicable documents under `docs/` and the active ticket in `docs/execution/TICKETS.md` before editing. Work on one approved ticket at a time. Follow the sprint order and acceptance gates in `docs/execution/SPRINTS.md`. Sprint 04 is active. Use the Goals and analytics handoff to sequence its tickets. Follow the frozen stack in `docs/architecture/SYSTEM.md`. Surface unresolved product or architecture decisions before implementing affected behavior.
+Read the applicable documents under `docs/` and the active ticket in `docs/execution/TICKETS.md` before editing. Work on one approved ticket at a time. Follow the sprint order and acceptance gates in `docs/execution/SPRINTS.md`. Sprint 05 is active. Use the Health tracking handoff to sequence its tickets. Follow the frozen stack in `docs/architecture/SYSTEM.md`. Surface unresolved product or architecture decisions before implementing affected behavior.
 
 Keep server-side ownership and validation authoritative. Share contracts and tokens across clients while respecting native platform constraints. Keep credentials out of source control and user data out of logs. Use test fixtures and local-only services for development.
 
