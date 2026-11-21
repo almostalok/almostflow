@@ -10,6 +10,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, session } from "../identity-api";
 import styles from "../tasks/workspace.module.css";
+import { GoogleCalendarPanel } from "./google-calendar-panel";
 import { calendarDateTime, calendarDay, calendarInstant } from "./local-time";
 
 type TaskOption = Pick<TaskRecord, "id" | "title">;
@@ -519,6 +520,11 @@ export default function Calendar() {
               schedule={view.schedule}
               tasks={view.tasks}
               onSaved={reload}
+            />
+            <GoogleCalendarPanel
+              key={view.owner}
+              owner={view.owner}
+              timezone={view.schedule.timezone}
             />
           </>
         )}
