@@ -15,6 +15,8 @@ import {
   todayRecordSchema,
 } from "@almostflow/contracts/execution";
 import {
+  goalLinkProgressRecordSchema,
+  goalLinkRecordSchema,
   goalRecordSchema,
   milestoneRecordSchema,
 } from "@almostflow/contracts/goals";
@@ -1930,5 +1932,221 @@ test(
     );
     assert.equal((await owner(milestones)).status, 404);
     assert.equal((await create()).status, 404);
+  },
+);
+
+test(
+  "goal links enforce typed ownership and derive deduplicated current task progress",
+  { skip: !databaseUrl },
+  async (t) => {
+    const { request, account, pool } = await fixture(t);
+    const a = await account();
+    const b = await account();
+    const owner = (path, options) =>
+      request(path, { ...options, token: a.token });
+    const other = (path, options) =>
+      request(path, { ...options, token: b.token });
+    const endpoint = (path, body, via = owner) =>
+      via(path, { method: "POST", body });
+    const make = async (path, title, fields = {}, via = owner) =>
+      data(
+        await endpoint(path, { id: randomUUID(), title, ...fields }, via),
+        201,
+      );
+    const goal = await make("/goals", "Ship the launch");
+    const goalPath = "/goals/" + goal.id;
+    const links = goalPath + "/links";
+    const linkedProject = await make("/projects", "Launch");
+    const emptyProject = await make("/projects", "Empty");
+    const projectTask = await make("/tasks", "Publish", {
+      projectId: linkedProject.id,
+    });
+    const openTask = await make("/tasks", "Check release", {
+      projectId: linkedProject.id,
+    });
+    const directTask = await make("/tasks", "Notify");
+    const foreignTask = await make("/tasks", "Private task", {}, other);
+    const foreignProject = await make(
+      "/projects",
+      "Private project",
+      {},
+      other,
+    );
+    const progress = async () =>
+      goalLinkProgressRecordSchema.parse(await data(await owner(links), 200));
+
+    assert.deepEqual(await progress(), {
+      items: [],
+      taskCount: 0,
+      completedTaskCount: 0,
+    });
+    assert.equal((await other(links)).status, 404);
+    assert.equal((await owner(links, { expectedOwner: b.userId })).status, 409);
+    for (const [kind, recordId] of [
+      ["TASK", foreignTask.id],
+      ["PROJECT", foreignProject.id],
+      ["TASK", linkedProject.id],
+    ]) {
+      assert.equal(
+        (await endpoint(links, { id: randomUUID(), kind, recordId })).status,
+        404,
+      );
+    }
+    assert.equal(
+      (
+        await endpoint(links, {
+          id: randomUUID(),
+          kind: "MILESTONE",
+          recordId: randomUUID(),
+        })
+      ).status,
+      400,
+    );
+
+    await assert.rejects(
+      () =>
+        pool.query(
+          'INSERT INTO "GoalLink" ("userId", "goalId", "id", "taskId") VALUES ($1, $2, $3, $4)',
+          [a.userId, goal.id, randomUUID(), foreignTask.id],
+        ),
+      { code: "23503" },
+    );
+    await assert.rejects(
+      () =>
+        pool.query(
+          'INSERT INTO "GoalLink" ("userId", "goalId", "id", "taskId", "projectId") VALUES ($1, $2, $3, $4, $5)',
+          [a.userId, goal.id, randomUUID(), projectTask.id, linkedProject.id],
+        ),
+      { code: "23514" },
+    );
+
+    const body = { id: randomUUID(), kind: "TASK", recordId: projectTask.id };
+    const post = () => endpoint(links, body);
+    assert.equal((await endpoint(links, body, other)).status, 404);
+    const [one, two] = await Promise.all([post(), post()]);
+    assert.deepEqual([one.status, two.status].sort(), [200, 201]);
+    const taskLink = goalLinkRecordSchema.parse(await data(one, one.status));
+    assert.deepEqual(await data(two, two.status), taskLink);
+    assert.deepEqual(taskLink, { ...body, title: "Publish", version: "1" });
+    const repeatedTarget = await data(
+      await endpoint(links, { ...body, id: randomUUID() }),
+      409,
+    );
+    assert.equal(repeatedTarget.code, "LINK_EXISTS");
+    const changedIntent = await data(
+      await endpoint(links, { ...body, recordId: directTask.id }),
+      409,
+    );
+    assert.equal(changedIntent.code, "CREATION_CONFLICT");
+
+    const addLink = async (kind, recordId) =>
+      goalLinkRecordSchema.parse(
+        await data(
+          await endpoint(links, { id: randomUUID(), kind, recordId }),
+          201,
+        ),
+      );
+    const projectLink = await addLink("PROJECT", linkedProject.id);
+    assert.equal(projectLink.title, linkedProject.title);
+    const emptyLink = await addLink("PROJECT", emptyProject.id);
+    const directLink = await addLink("TASK", directTask.id);
+    const before = await progress();
+    assert.equal(before.items.length, 4);
+    assert.equal(before.taskCount, 3);
+    assert.equal(before.completedTaskCount, 0);
+
+    const complete = (id) =>
+      owner("/tasks/" + id + "/complete", { method: "POST" });
+    const published = await data(await complete(projectTask.id), 200);
+    const notified = await data(await complete(directTask.id), 200);
+    const completed = await progress();
+    assert.equal(completed.taskCount, 3);
+    assert.equal(completed.completedTaskCount, 2);
+    const unchangedGoal = await data(await owner(goalPath), 200);
+    assert.deepEqual(unchangedGoal, goal);
+
+    const moved = await data(
+      await owner("/tasks/" + openTask.id, {
+        method: "PATCH",
+        version: openTask.version,
+        body: { projectId: null },
+      }),
+      200,
+    );
+    assert.equal(moved.projectId, null);
+    assert.equal((await progress()).taskCount, 2);
+    assert.equal(
+      (
+        await owner("/projects/" + emptyProject.id, {
+          method: "DELETE",
+          version: emptyProject.version,
+        })
+      ).status,
+      204,
+    );
+    assert.equal(
+      (
+        await owner("/tasks/" + projectTask.id, {
+          method: "DELETE",
+          version: published.version,
+        })
+      ).status,
+      204,
+    );
+    const unavailable = await progress();
+    assert.equal(
+      unavailable.items.find(({ id }) => id === emptyLink.id).title,
+      null,
+    );
+    assert.equal(
+      unavailable.items.find(({ id }) => id === taskLink.id).title,
+      null,
+    );
+    assert.equal(unavailable.taskCount, 1);
+    assert.equal(unavailable.completedTaskCount, 1);
+    assert.equal((await data(await post(), 200)).title, null);
+    assert.equal(
+      (await endpoint(links, { ...body, id: randomUUID() })).status,
+      404,
+    );
+
+    const path = links + "/" + directLink.id;
+    assert.equal(
+      (await other(path, { method: "DELETE", version: "1" })).status,
+      404,
+    );
+    assert.equal((await owner(path, { method: "DELETE" })).status, 428);
+    assert.equal(
+      (await owner(path, { method: "DELETE", version: "2" })).status,
+      409,
+    );
+    assert.equal(
+      (await owner(path, { method: "DELETE", version: "1" })).status,
+      204,
+    );
+    assert.equal(
+      (await owner(path, { method: "DELETE", version: "1" })).status,
+      204,
+    );
+    const after = await progress();
+    assert.equal(after.taskCount, 0);
+    assert.equal(after.completedTaskCount, 0);
+    assert.equal(after.items.length, 3);
+    assert.deepEqual(
+      await data(await owner("/tasks/" + directTask.id), 200),
+      notified,
+    );
+    assert.equal(
+      (await addLink("TASK", directTask.id)).title,
+      directTask.title,
+    );
+    assert.equal((await progress()).taskCount, 1);
+
+    assert.equal(
+      (await owner(goalPath, { method: "DELETE", version: goal.version }))
+        .status,
+      204,
+    );
+    assert.equal((await owner(links)).status, 404);
   },
 );

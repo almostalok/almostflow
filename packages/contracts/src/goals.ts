@@ -62,9 +62,33 @@ export const milestoneRecordSchema = z.strictObject({
   position: z.int().positive(),
 });
 
+const goalLinkKind = z.enum(["TASK", "PROJECT"]);
+
+export const goalLinkCreateSchema = z.strictObject({
+  id,
+  kind: goalLinkKind,
+  recordId: id,
+});
+
+export const goalLinkRecordSchema = goalLinkCreateSchema.extend({
+  title: z.string().nullable(),
+  version: progressFields.version,
+});
+
+export const goalLinkProgressRecordSchema = z.strictObject({
+  items: z.array(goalLinkRecordSchema),
+  taskCount: z.int().nonnegative(),
+  completedTaskCount: z.int().nonnegative(),
+});
+
 export type GoalCreate = z.output<typeof goalCreateSchema>;
 export type GoalUpdate = z.output<typeof goalUpdateSchema>;
 export type GoalRecord = z.output<typeof goalRecordSchema>;
 export type MilestoneCreate = z.output<typeof milestoneCreateSchema>;
 export type MilestoneUpdate = z.output<typeof milestoneUpdateSchema>;
 export type MilestoneRecord = z.output<typeof milestoneRecordSchema>;
+export type GoalLinkCreate = z.output<typeof goalLinkCreateSchema>;
+export type GoalLinkRecord = z.output<typeof goalLinkRecordSchema>;
+export type GoalLinkProgressRecord = z.output<
+  typeof goalLinkProgressRecordSchema
+>;

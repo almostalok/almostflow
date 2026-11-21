@@ -15,6 +15,7 @@ import {
 } from "@nestjs/common";
 import {
   goalCreateSchema,
+  goalLinkCreateSchema,
   goalUpdateSchema,
   milestoneCreateSchema,
   milestoneUpdateSchema,
@@ -32,6 +33,7 @@ import {
   requireJson,
 } from "../execution/controller.js";
 import { GoalStore, type GoalKey, type MilestonePage } from "./store.js";
+import { GoalLinkStore } from "./link-store.js";
 
 function milestonePage(query: Record<string, unknown>): MilestonePage {
   const { limit = "50", cursor } = query;
@@ -65,6 +67,7 @@ export class GoalController {
     @Inject(AUTH_CONFIG) config: AuthConfig,
     authStore: AuthStore,
     private readonly goals: GoalStore,
+    private readonly links: GoalLinkStore,
   ) {
     this.auth = new AuthenticatedRequests(config, authStore);
   }
@@ -186,6 +189,46 @@ export class GoalController {
         milestonePage(query),
       ),
     };
+  }
+
+  @Get(":goalId/links")
+  @Header("Cache-Control", "no-store")
+  async listLinks(
+    @Req() request: IncomingMessage,
+    @Param("goalId") goalId: string,
+  ) {
+    return {
+      data: await this.links.progress(await this.goal(request, goalId)),
+    };
+  }
+
+  @Post(":goalId/links")
+  @Header("Cache-Control", "no-store")
+  async createLink(
+    @Req() request: IncomingMessage,
+    @Param("goalId") goalId: string,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ) {
+    const parent = await this.goal(request, goalId, true);
+    requireJson(request);
+    const input = goalLinkCreateSchema.safeParse(body);
+    if (!input.success) throw invalidRequest();
+    const { record, created } = await this.links.create(parent, input.data);
+    response.statusCode = created ? 201 : 200;
+    return { data: record };
+  }
+
+  @Delete(":goalId/links/:id")
+  @HttpCode(204)
+  @Header("Cache-Control", "no-store")
+  async deleteLink(
+    @Req() request: IncomingMessage,
+    @Param("goalId") goalId: string,
+    @Param("id") id: string,
+  ) {
+    const parent = await this.goal(request, goalId, true);
+    await this.links.remove([...parent, recordId(id)], readVersion(request));
   }
 
   @Post(":goalId/milestones")

@@ -135,6 +135,7 @@ enum TaskPriority {
 }
 
 model Project {
+  goalLinks           GoalLink[]
   userId              String         @db.Uuid
   id                  String         @db.Uuid
   title               String
@@ -155,6 +156,7 @@ model Project {
 }
 
 model Task {
+  goalLinks           GoalLink[]
   timeBlockExceptions TimeBlockException[]
   timeBlocks          TimeBlock[]
   dailyPlanItems      DailyPlanItem[]
@@ -346,6 +348,7 @@ model TaskSyncChange {
 }
 
 model Goal {
+  links                GoalLink[]
   userId               String          @db.Uuid
   id                   String          @db.Uuid
   title                String
@@ -383,4 +386,23 @@ model GoalMilestone {
 
   @@id([userId, id])
   @@unique([userId, goalId, position])
+}
+
+model GoalLink {
+  userId    String    @db.Uuid
+  id        String    @db.Uuid
+  goalId    String    @db.Uuid
+  taskId    String?   @db.Uuid
+  projectId String?   @db.Uuid
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  deletedAt DateTime? @db.Timestamptz(3)
+  version   BigInt    @default(1)
+  goal      Goal      @relation(fields: [userId, goalId], references: [userId, id], onDelete: Cascade)
+  task      Task?     @relation(fields: [userId, taskId], references: [userId, id], onDelete: NoAction, onUpdate: NoAction)
+  project   Project?  @relation(fields: [userId, projectId], references: [userId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([userId, id])
+  @@index([userId, goalId, createdAt, id])
+  @@index([userId, taskId])
+  @@index([userId, projectId])
 }

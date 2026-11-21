@@ -36,6 +36,7 @@ import { TaskSyncController } from "./execution/sync.js";
 import { TimeBlockController } from "./execution/time-blocks.js";
 import { ExecutionStore } from "./execution/store.js";
 import { GoalController } from "./goals/controller.js";
+import { GoalLinkStore } from "./goals/link-store.js";
 import { GoalStore } from "./goals/store.js";
 import {
   GOOGLE_CALENDAR_RUNTIME,
@@ -90,6 +91,7 @@ async function bootstrap(): Promise<void> {
     ],
     providers: [
       GoalStore,
+      GoalLinkStore,
       { provide: AUTH_CONFIG, useValue: auth },
       {
         provide: DATABASE_POOL,

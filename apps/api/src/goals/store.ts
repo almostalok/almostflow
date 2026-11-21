@@ -84,7 +84,7 @@ function fingerprint(values: (string | null)[]) {
   return createHash("sha256").update(JSON.stringify(values)).digest("hex");
 }
 
-async function requireParent(
+export async function requireParent(
   client: PoolClient,
   key: GoalKey,
   lock: "SHARE" | "UPDATE",
