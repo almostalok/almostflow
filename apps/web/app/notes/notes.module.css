@@ -1,0 +1,43 @@
+.layout {
+  display: grid;
+  grid-template-columns: minmax(12rem, 1fr) minmax(0, 2.5fr);
+  gap: 1rem;
+  align-items: start;
+}
+.stack {
+  display: grid;
+  gap: 1rem;
+}
+.body {
+  resize: vertical;
+  width: 100%;
+  min-height: 12rem;
+  box-sizing: border-box;
+  border: 1px solid #879388;
+  border-radius: 0.4rem;
+  background: #fffefa;
+  padding: 0.65rem;
+  color: inherit;
+  font: inherit;
+}
+.body:focus-visible {
+  outline: 3px solid #356d52;
+  outline-offset: 3px;
+}
+.preview {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+}
+.historyRow details {
+  min-width: 0;
+  width: 100%;
+}
+.historyRow summary {
+  cursor: pointer;
+}
+@media (max-width: 740px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

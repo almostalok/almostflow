@@ -131,6 +131,7 @@ export default function Today() {
         <nav className={styles.controls} aria-label="Workspace">
           <Link href="/calendar">Calendar</Link>
           <Link href="/goals">Goals</Link>
+          <Link href="/notes">Notes</Link>
           <Link href="/tasks">Tasks</Link>
           <Link href="/analytics">Analytics</Link>
           <Link href="/workouts">Workouts</Link>

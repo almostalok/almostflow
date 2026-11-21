@@ -170,13 +170,23 @@
 
 ## AF-061 Notes and version history
 
-**Status** — Active. Sprint 05 implementation is accepted.
+**Status** — Accepted. Browser verification, production build, and 42 PostgreSQL checks passed.
 
 **Scope** — Create, read, edit and delete private plain-text notes. Store ordered revisions, reject stale writes, and restore an earlier revision as a new version. Use client-generated IDs for safe creation retries and preserve saved revisions across reloads.
 
 **Acceptance** — Verify two-account isolation, duplicate creation replay, stale edits, revision order, restoring an earlier revision, and removal from the notes list. Walk through the signed-in editor and conflict recovery in the browser.
 
 **Scheduled separately** — Collections, attachments, search, and device-wide offline convergence.
+
+## AF-062 Note collections
+
+**Status** — Active. AF-061 passed the notes review.
+
+**Scope** — Create and rename private collections, link or unlink owned notes, and review a collection's current members. A note can belong to more than one collection. Deleting a collection preserves each member note and its revision history.
+
+**Acceptance** — Verify account isolation, a typed foreign key for membership, stable create and link retries, stale collection edits, and removing membership or deleting a collection. Walk through organizing and opening notes in a signed-in browser.
+
+**Scheduled separately** — Nested collections, shared membership, attachments, and search.
 
 ## Later tickets
 

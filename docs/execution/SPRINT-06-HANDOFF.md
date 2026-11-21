@@ -23,3 +23,7 @@ Use the signed-in workspace and existing ownership, versioning, and synchronizat
 - [API](../architecture/API.md)
 - [Offline synchronization](../architecture/SYNC.md)
 - [Security](../security/THREAT_MODEL.md)
+
+## AF-061 review
+
+The browser verified creating and editing a note, retaining the unsaved draft when a concurrent save made its version stale, explicitly loading the current note, restoring an earlier revision, and deleting the note. All 42 integration and fixture checks passed on fresh PostgreSQL with 21 migrations. An additional targeted run verified the final text and revision-source validation. The production build, API and contracts builds, lint and formatting passed.
