@@ -1,13 +1,266 @@
-import { StrictMode } from "react";
+import { StrictMode, useEffect, useRef, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
+import {
+  authenticate,
+  identityNotice,
+  restoreIdentity,
+  saveProfile,
+  signOut,
+  type Account,
+  type AuthMode,
+} from "./identity";
+import "./identity.css";
+
+type LoadState = "loading" | "failed" | "ready";
+
+function Identity() {
+  const [mode, setMode] = useState<AuthMode>("login");
+  const [account, setAccount] = useState<Account | null>(null);
+  const [loadState, setLoadState] = useState<LoadState>("loading");
+  const [restoreAttempt, setRestoreAttempt] = useState(0);
+  const [pending, setPending] = useState(false);
+  const [notice, setNotice] = useState("");
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    let current = true;
+    void restoreIdentity().then(
+      (user) => {
+        if (!current) return;
+        setAccount(user);
+        setLoadState("ready");
+      },
+      (error: unknown) => {
+        if (!current) return;
+        setNotice(identityNotice(error, "restore"));
+        setLoadState("failed");
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [restoreAttempt]);
+
+  const step = account?.onboardingCompletedAt
+    ? "complete"
+    : account?.displayName
+      ? "timezone"
+      : "name";
+  const registering = mode === "register";
+  const title =
+    loadState === "ready"
+      ? account
+        ? step === "complete"
+          ? `Welcome, ${account.displayName ?? account.email}.`
+          : step === "timezone"
+            ? "Set your time zone"
+            : "What should we call you?"
+        : registering
+          ? "Create your account"
+          : "Welcome back"
+      : "Open your workspace";
+
+  useEffect(() => {
+    heading.current?.focus();
+  }, [title]);
+
+  async function submitAuth(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const fields = new FormData(form);
+    const email = String(fields.get("email") ?? "");
+    const password = String(fields.get("password") ?? "");
+    const passwordField = form.elements.namedItem("password");
+    if (passwordField instanceof HTMLInputElement) passwordField.value = "";
+    setNotice("");
+    setPending(true);
+    try {
+      setAccount(await authenticate(mode, email, password));
+    } catch (error) {
+      setNotice(identityNotice(error, mode));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function submitProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    const update =
+      step === "name"
+        ? {
+            step: "name" as const,
+            displayName: String(fields.get("displayName") ?? ""),
+          }
+        : {
+            step: "timezone" as const,
+            timezone: String(fields.get("timezone") ?? ""),
+          };
+    setNotice("");
+    setPending(true);
+    try {
+      setAccount(await saveProfile(update));
+    } catch (error) {
+      if (error === "unauthorized") setAccount(null);
+      setNotice(identityNotice(error, "profile"));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function endSession() {
+    setNotice("");
+    setPending(true);
+    try {
+      await signOut();
+      setAccount(null);
+      setMode("login");
+    } catch (error) {
+      setNotice(identityNotice(error, "logout"));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  function retryRestore() {
+    setNotice("");
+    setLoadState("loading");
+    setRestoreAttempt((attempt) => attempt + 1);
+  }
+
+  return (
+    <main className="identity">
+      <aside className="brand" aria-label="almostflow. desktop">
+        <p className="wordmark">almostflow.</p>
+      </aside>
+      <section className="panel" aria-labelledby="identity-title">
+        <h1 id="identity-title" ref={heading} tabIndex={-1}>
+          {title}
+        </h1>
+        {loadState === "loading" && <p role="status">Checking your session…</p>}
+        {loadState === "failed" && (
+          <button className="primary" type="button" onClick={retryRestore}>
+            Try again
+          </button>
+        )}
+        {loadState === "ready" && !account && (
+          <>
+            <form className="form" key={mode} onSubmit={submitAuth}>
+              <label htmlFor="email">Email</label>
+              <input
+                id="email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                maxLength={254}
+                required
+              />
+              <label htmlFor="password">Password</label>
+              <input
+                id="password"
+                name="password"
+                type="password"
+                autoComplete={registering ? "new-password" : "current-password"}
+                minLength={registering ? 12 : 1}
+                maxLength={128}
+                aria-describedby={registering ? "password-hint" : undefined}
+                required
+              />
+              {registering && (
+                <span id="password-hint">Use at least 12 characters.</span>
+              )}
+              <button className="primary" type="submit" disabled={pending}>
+                {pending
+                  ? "Please wait…"
+                  : registering
+                    ? "Create account"
+                    : "Sign in"}
+              </button>
+            </form>
+            <button
+              type="button"
+              className="secondary"
+              disabled={pending}
+              onClick={() => {
+                setMode(registering ? "login" : "register");
+                setNotice("");
+              }}
+            >
+              {registering ? "Back to sign in" : "Create an account"}
+            </button>
+          </>
+        )}
+        {loadState === "ready" && account && (
+          <>
+            {step === "complete" ? (
+              <p>{account.email}</p>
+            ) : (
+              <form className="form" key={step} onSubmit={submitProfile}>
+                {step === "name" ? (
+                  <>
+                    <label htmlFor="displayName">Display name</label>
+                    <input
+                      id="displayName"
+                      name="displayName"
+                      autoComplete="name"
+                      maxLength={80}
+                      required
+                    />
+                  </>
+                ) : (
+                  <>
+                    <label htmlFor="timezone">Time zone</label>
+                    <input
+                      id="timezone"
+                      name="timezone"
+                      autoComplete="off"
+                      spellCheck={false}
+                      defaultValue={
+                        Intl.DateTimeFormat().resolvedOptions().timeZone
+                      }
+                      aria-describedby="timezone-hint"
+                      maxLength={100}
+                      required
+                    />
+                    <span id="timezone-hint">
+                      Enter a city-based time zone such as Asia/Kolkata, or UTC.
+                    </span>
+                  </>
+                )}
+                <button className="primary" type="submit" disabled={pending}>
+                  {pending
+                    ? "Please wait…"
+                    : step === "name"
+                      ? "Continue"
+                      : "Finish setup"}
+                </button>
+              </form>
+            )}
+            <button
+              className="secondary"
+              type="button"
+              disabled={pending}
+              onClick={() => void endSession()}
+            >
+              Sign out
+            </button>
+          </>
+        )}
+        {notice && (
+          <p className="notice" role="alert">
+            {notice}
+          </p>
+        )}
+      </section>
+    </main>
+  );
+}
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing desktop application root.");
 
 createRoot(root).render(
   <StrictMode>
-    <main>
-      <h1>almostflow.</h1>
-    </main>
+    <Identity />
   </StrictMode>,
 );

@@ -1,0 +1,363 @@
+use reqwest::{Client, Method, RequestBuilder, Response, StatusCode, Url};
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+use std::time::Duration;
+use tauri::State;
+use tokio::sync::Mutex;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum IdentityError {
+    Configuration,
+    SecureStorage,
+    Connection,
+    InvalidInput,
+    Unauthorized,
+    RateLimited,
+    Unavailable,
+}
+
+type Result<T> = std::result::Result<T, IdentityError>;
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct Account {
+    email: String,
+    display_name: Option<String>,
+    timezone: Option<String>,
+    onboarding_completed_at: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SessionGrant {
+    user: Account,
+    access_token: String,
+    refresh_token: String,
+}
+
+#[derive(Deserialize)]
+struct Envelope<T> {
+    data: T,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum AuthMode {
+    Login,
+    Register,
+}
+
+impl AuthMode {
+    fn endpoint(&self) -> &'static str {
+        match self {
+            Self::Login => "v1/auth/login",
+            Self::Register => "v1/auth/register",
+        }
+    }
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(tag = "step", rename_all = "lowercase", deny_unknown_fields)]
+pub(crate) enum ProfileUpdate {
+    Name {
+        #[serde(rename = "displayName")]
+        display_name: String,
+    },
+    Timezone {
+        timezone: String,
+    },
+}
+
+pub(crate) struct Identity(Mutex<Result<Session>>);
+
+impl Identity {
+    pub(crate) fn new() -> Self {
+        Self(Mutex::new(Session::new()))
+    }
+}
+
+struct Session {
+    api: Url,
+    client: Client,
+    access_token: Option<String>,
+}
+
+fn api_origin(value: &str, allow_loopback_http: bool) -> Result<Url> {
+    let url = Url::parse(value).map_err(|_| IdentityError::Configuration)?;
+    let loopback = matches!(
+        url.host(),
+        Some(url::Host::Ipv4(ip)) if ip.is_loopback()
+    ) || matches!(
+        url.host(),
+        Some(url::Host::Ipv6(ip)) if ip.is_loopback()
+    );
+    if url.host().is_none()
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || url.path() != "/"
+        || url.query().is_some()
+        || url.fragment().is_some()
+        || !(url.scheme() == "https" || (allow_loopback_http && loopback && url.scheme() == "http"))
+    {
+        return Err(IdentityError::Configuration);
+    }
+    Ok(url)
+}
+
+impl Session {
+    fn new() -> Result<Self> {
+        let value = option_env!("ALMOSTFLOW_DESKTOP_API_URL")
+            .or_else(|| cfg!(debug_assertions).then_some("http://127.0.0.1:3001"))
+            .ok_or(IdentityError::Configuration)?;
+        let api = api_origin(value, cfg!(debug_assertions))?;
+        let client = Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
+            .no_proxy()
+            .connect_timeout(Duration::from_secs(5))
+            .timeout(Duration::from_secs(15))
+            .build()
+            .map_err(|_| IdentityError::Configuration)?;
+        Ok(Self {
+            api,
+            client,
+            access_token: None,
+        })
+    }
+
+    fn request(&self, method: Method, path: &str) -> RequestBuilder {
+        let mut url = self.api.clone();
+        url.set_path(path);
+        self.client.request(method, url)
+    }
+
+    #[cfg(any(windows, target_os = "macos"))]
+    fn credential(&self) -> Result<keyring::Entry> {
+        let origin = self.api.origin().ascii_serialization();
+        keyring::Entry::new(&format!("dev.almostflow.desktop:{origin}"), "session")
+            .map_err(|_| IdentityError::SecureStorage)
+    }
+
+    fn stored_token(&self) -> Result<Option<String>> {
+        #[cfg(any(windows, target_os = "macos"))]
+        match self.credential()?.get_password() {
+            Ok(token) => Ok(Some(token)),
+            Err(keyring::Error::NoEntry) => Ok(None),
+            Err(_) => Err(IdentityError::SecureStorage),
+        }
+        #[cfg(not(any(windows, target_os = "macos")))]
+        Err(IdentityError::SecureStorage)
+    }
+
+    #[cfg(any(windows, target_os = "macos"))]
+    fn store_token(&self, token: &str) -> Result<()> {
+        self.credential()?
+            .set_password(token)
+            .map_err(|_| IdentityError::SecureStorage)
+    }
+
+    #[cfg(not(any(windows, target_os = "macos")))]
+    fn store_token(&self, _token: &str) -> Result<()> {
+        Err(IdentityError::SecureStorage)
+    }
+
+    fn clear_tokens(&mut self) -> Result<()> {
+        self.access_token = None;
+        #[cfg(any(windows, target_os = "macos"))]
+        match self.credential()?.delete_credential() {
+            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+            Err(_) => Err(IdentityError::SecureStorage),
+        }
+        #[cfg(not(any(windows, target_os = "macos")))]
+        Err(IdentityError::SecureStorage)
+    }
+
+    async fn accept_grant(&mut self, grant: SessionGrant) -> Result<Account> {
+        if let Err(error) = self.store_token(&grant.refresh_token) {
+            // A grant we cannot persist should not leave an active device session behind.
+            let _ = send(
+                self.request(Method::POST, "v1/auth/logout")
+                    .bearer_auth(&grant.access_token),
+            )
+            .await;
+            return Err(error);
+        }
+        self.access_token = Some(grant.access_token);
+        Ok(grant.user)
+    }
+
+    async fn login(&mut self, mode: AuthMode, email: String, password: String) -> Result<Account> {
+        // If a previous session exists, the renderer must restore or sign it out before replacing it.
+        if self.access_token.is_some() || self.stored_token()?.is_some() {
+            return Err(IdentityError::Unavailable);
+        }
+        let grant = data(
+            self.request(Method::POST, mode.endpoint()).json(&json!({
+                "email": email,
+                "password": password,
+                "device": { "platform": "DESKTOP", "name": if cfg!(windows) { "Windows desktop" } else { "macOS desktop" } }
+            })),
+        )
+        .await?;
+        self.accept_grant(grant).await
+    }
+
+    async fn refresh(&mut self) -> Result<Option<Account>> {
+        let Some(token) = self.stored_token()? else {
+            return Ok(None);
+        };
+        let request = self
+            .request(Method::POST, "v1/auth/refresh")
+            .json(&json!({ "refreshToken": token }));
+        self.access_token = None;
+        match data(request).await {
+            Ok(grant) => self.accept_grant(grant).await.map(Some),
+            Err(IdentityError::Unauthorized) => {
+                self.clear_tokens()?;
+                Ok(None)
+            }
+            Err(error) => Err(error),
+        }
+    }
+
+    async fn authenticated(
+        &mut self,
+        method: Method,
+        path: &str,
+        update: Option<&ProfileUpdate>,
+    ) -> Result<Response> {
+        if self.access_token.is_none() && self.refresh().await?.is_none() {
+            return Err(IdentityError::Unauthorized);
+        }
+        let mut request = self.request(method, path);
+        if let Some(update) = update {
+            request = request.json(update);
+        }
+        // All commands hold the same session mutex, including through rotation.
+        let first = authorized_request(
+            request.try_clone().ok_or(IdentityError::Unavailable)?,
+            self.access_token.as_deref(),
+        )
+        .await;
+        if !matches!(&first, Err(IdentityError::Unauthorized)) {
+            return first;
+        }
+        self.refresh().await?;
+        let retried = authorized_request(request, self.access_token.as_deref()).await;
+        if matches!(&retried, Err(IdentityError::Unauthorized)) {
+            self.clear_tokens()?;
+        }
+        retried
+    }
+}
+
+async fn send(request: RequestBuilder) -> Result<Response> {
+    let response = request
+        .send()
+        .await
+        .map_err(|_| IdentityError::Connection)?;
+    match response.status() {
+        status if status.is_success() => Ok(response),
+        StatusCode::BAD_REQUEST => Err(IdentityError::InvalidInput),
+        StatusCode::UNAUTHORIZED => Err(IdentityError::Unauthorized),
+        StatusCode::TOO_MANY_REQUESTS => Err(IdentityError::RateLimited),
+        _ => Err(IdentityError::Unavailable),
+    }
+}
+
+async fn parse<T: serde::de::DeserializeOwned>(response: Response) -> Result<T> {
+    response
+        .json::<Envelope<T>>()
+        .await
+        .map(|body| body.data)
+        .map_err(|_| IdentityError::Unavailable)
+}
+
+async fn data<T: serde::de::DeserializeOwned>(request: RequestBuilder) -> Result<T> {
+    parse(send(request).await?).await
+}
+
+async fn authorized_request(
+    request: RequestBuilder,
+    access_token: Option<&str>,
+) -> Result<Response> {
+    let token = access_token.ok_or(IdentityError::Unauthorized)?;
+    send(request.bearer_auth(token)).await
+}
+
+#[tauri::command]
+pub(crate) async fn restore_identity(identity: State<'_, Identity>) -> Result<Option<Account>> {
+    let mut state = identity.0.lock().await;
+    let session = state.as_mut().map_err(|error| *error)?;
+    match session.authenticated(Method::GET, "v1/me", None).await {
+        Ok(response) => parse(response).await.map(Some),
+        Err(IdentityError::Unauthorized) => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
+#[tauri::command]
+pub(crate) async fn authenticate_identity(
+    identity: State<'_, Identity>,
+    mode: AuthMode,
+    email: String,
+    password: String,
+) -> Result<Account> {
+    let mut state = identity.0.lock().await;
+    let session = state.as_mut().map_err(|error| *error)?;
+    session.login(mode, email, password).await
+}
+
+#[tauri::command]
+pub(crate) async fn update_identity(
+    identity: State<'_, Identity>,
+    update: ProfileUpdate,
+) -> Result<Account> {
+    let mut state = identity.0.lock().await;
+    let session = state.as_mut().map_err(|error| *error)?;
+    let response = session
+        .authenticated(Method::PATCH, "v1/me", Some(&update))
+        .await?;
+    parse(response).await
+}
+
+#[tauri::command]
+pub(crate) async fn logout_identity(identity: State<'_, Identity>) -> Result<()> {
+    let mut state = identity.0.lock().await;
+    let session = state.as_mut().map_err(|error| *error)?;
+    match session
+        .authenticated(Method::POST, "v1/auth/logout", None)
+        .await
+    {
+        Ok(_) | Err(IdentityError::Unauthorized) => session.clear_tokens(),
+        Err(error) => Err(error),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn desktop_allows_https_origins_and_debug_loopback_only() {
+        assert!(api_origin("https://api.example.com", false).is_ok());
+        assert!(api_origin("http://127.0.0.1:3001", true).is_ok());
+        assert!(api_origin("http://[::1]:3001", true).is_ok());
+        for invalid in [
+            "http://127.0.0.1:3001",
+            "https://api.example.com/path",
+            "https://api.example.com/?q=a",
+            "https://api.example.com/#fragment",
+            "https://user:secret@api.example.com",
+        ] {
+            assert_eq!(
+                api_origin(invalid, false),
+                Err(IdentityError::Configuration)
+            );
+        }
+        assert_eq!(
+            api_origin("http://127.0.0.1.example.com", true),
+            Err(IdentityError::Configuration)
+        );
+    }
+}

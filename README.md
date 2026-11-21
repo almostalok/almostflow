@@ -54,3 +54,7 @@ The web app serves sign-in at both "/" and "/signin". When developing locally, o
 ### Mobile identity
 
 The Android emulator uses `http://10.0.2.2:3001` in development. The iOS simulator uses `http://127.0.0.1:3001`. Set `EXPO_PUBLIC_ALMOSTFLOW_API_ORIGIN` to a reachable HTTPS origin for physical devices and release builds. Build native apps with the Expo SecureStore plugin enabled. The access credential stays in memory and the refresh credential uses the platform secure store.
+
+### Desktop identity
+
+The Windows debug build and macOS debug build use the loopback API on port 3001. Set `ALMOSTFLOW_DESKTOP_API_URL` at build time to the HTTPS API origin for release builds. Password sign-in and onboarding use the native desktop API transport. The app stores its refresh credential in Windows Credential Manager or macOS Keychain and keeps the access credential in memory.
