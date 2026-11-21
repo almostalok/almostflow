@@ -42,6 +42,112 @@ async function session() {
   return readAccount(response);
 }
 
+type DeviceSession = {
+  id: string;
+  deviceName: string | null;
+  platform: "WEB" | "DESKTOP" | "MOBILE";
+  current: boolean;
+};
+
+const platformNames = {
+  WEB: "Web browser",
+  DESKTOP: "Desktop",
+  MOBILE: "Mobile",
+};
+
+function DeviceSessions() {
+  const [devices, setDevices] = useState<DeviceSession[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState("");
+
+  async function load() {
+    setBusy(true);
+    setStatus("");
+    try {
+      if (!(await session())) throw new Error("Session expired");
+      const response = await api("/auth/sessions");
+      if (!response.ok) throw new Error("Device list unavailable");
+      const { data } = await response.json();
+      setDevices(data);
+    } catch {
+      setStatus("Couldn’t load your devices. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function revoke(device: DeviceSession) {
+    setBusy(true);
+    setStatus("");
+    try {
+      if (!(await session())) throw new Error("Session expired");
+      const response = await api(
+        `/auth/sessions/${encodeURIComponent(device.id)}`,
+        { method: "DELETE" },
+      );
+      if (!response.ok) throw new Error("Device revocation failed");
+      setDevices(
+        (current) => current?.filter(({ id }) => id !== device.id) ?? null,
+      );
+      setStatus(
+        `Signed out ${device.deviceName || platformNames[device.platform]}.`,
+      );
+    } catch {
+      setStatus("Couldn’t sign out that device. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section
+      className={styles.devices}
+      aria-label="Signed-in devices"
+      aria-busy={busy}
+    >
+      {devices === null ? (
+        <button
+          className={styles.secondary}
+          type="button"
+          disabled={busy}
+          onClick={load}
+        >
+          Manage signed-in devices
+        </button>
+      ) : (
+        <>
+          <h3>Signed-in devices</h3>
+          <ul>
+            {devices.map((device) => (
+              <li key={device.id}>
+                <span>
+                  {device.deviceName || platformNames[device.platform]}
+                  {device.current ? " · This device" : ""}
+                </span>
+                {!device.current && (
+                  <button
+                    className={styles.toggle}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void revoke(device)}
+                  >
+                    Sign out device
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {status && (
+        <p role="status" className={styles.hint}>
+          {status}
+        </p>
+      )}
+    </section>
+  );
+}
+
 export default function Identity() {
   const [mode, setMode] = useState<Mode>("login");
   const [account, setAccount] = useState<Account | null>(null);
@@ -257,6 +363,7 @@ export default function Identity() {
                 : "You’re signed in"}
             </h2>
             <p className={styles.description}>{account.email}</p>
+            <DeviceSessions />
             <button
               className={styles.primary}
               type="button"

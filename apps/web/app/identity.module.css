@@ -185,3 +185,28 @@
     padding-block: 2.25rem;
   }
 }
+
+.devices {
+  margin-top: 1.5rem;
+  border-top: 1px solid #c9d1c5;
+}
+.devices h3 {
+  margin: 1rem 0 0.5rem;
+  font-size: 1rem;
+}
+.devices ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.devices li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: 0.65rem;
+  min-height: 3rem;
+}
+.devices li .toggle {
+  margin: 0;
+}
