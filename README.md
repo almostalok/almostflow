@@ -48,3 +48,5 @@ pnpm dev --filter=@almostflow/api
 Development web origins default to localhost and IPv4 loopback on port 3000. Set `AUTH_WEB_ORIGIN` to an exact origin for other environments. Set `AUTH_ACCESS_SECRET` to a stable, randomly generated value if local access tokens should survive API restarts. Production requires an explicit PostgreSQL connection string, an HTTPS web origin and a secret of at least 32 bytes. Serve the web application and API on the same site for cookie-backed authentication.
 
 Run the identity integration tests with `IDENTITY_TEST_DATABASE_URL` pointing to a **disposable**, migrated PostgreSQL database on IPv4 loopback. Build the API before running `node --test tests/identity-api.integration.mjs`. The tests create fixture accounts.
+
+The web app serves sign-in at both "/" and "/signin". When developing locally, open it at "http://127.0.0.1:3000" with the API on port 3001. Production builds use a same-origin API by default. Set NEXT_PUBLIC_ALMOSTFLOW_API_ORIGIN at build time for a separate same-site API origin. Enable the Google button with NEXT_PUBLIC_ALMOSTFLOW_GOOGLE_SIGN_IN=true only after configuring the server OAuth client.

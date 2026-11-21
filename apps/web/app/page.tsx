@@ -1,7 +1,4 @@
+import Identity from "./identity";
 export default function Home() {
-  return (
-    <main>
-      <h1>almostflow.</h1>
-    </main>
-  );
+  return <Identity />;
 }

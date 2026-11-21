@@ -1,6 +1,6 @@
 # Sprint 01 — Identity handoff
 
-**Status** — Active. AF-011 passed on clean PostgreSQL. AF-012 password and session integration tests passed locally and in hosted PostgreSQL. AF-013 web callback passes simulated Google and PostgreSQL integration tests. Native Google sign-in, live provider acceptance, and onboarding remain open.
+**Status** — Active. AF-011 passed on clean PostgreSQL. AF-012 password and session integration tests passed locally and in hosted PostgreSQL. AF-013 web callback passes simulated Google and PostgreSQL integration tests. Web registration, sign-in, session restoration, and sign-out passed browser checks against PostgreSQL. The new design baseline is approved. Native sign-in and onboarding remain open. Live Google verification requires a registered Google Cloud OAuth client.
 
 ## Work order
 

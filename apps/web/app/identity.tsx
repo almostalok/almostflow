@@ -1,0 +1,253 @@
+"use client";
+
+import { useEffect, useState, type FormEvent } from "react";
+import styles from "./identity.module.css";
+
+type Account = { email: string; displayName: string | null };
+type Mode = "login" | "register";
+
+function api(path: string, init: RequestInit = {}) {
+  const origin =
+    process.env.NEXT_PUBLIC_ALMOSTFLOW_API_ORIGIN ??
+    (process.env.NODE_ENV === "development"
+      ? `http://${window.location.hostname}:3001`
+      : "");
+  return fetch(`${origin}/v1${path}`, { ...init, credentials: "include" });
+}
+
+async function readAccount(response: Response): Promise<Account> {
+  const { data } = await response.json();
+  return data.user ?? data;
+}
+
+async function session() {
+  let response = await api("/me");
+  if (response.status === 401) {
+    const refresh = async () => {
+      const current = await api("/me");
+      if (current.ok || current.status !== 401) return current;
+      return api("/auth/refresh", { method: "POST" });
+    };
+    response = navigator.locks
+      ? await navigator.locks.request("almostflow-web-session", refresh)
+      : response;
+  }
+  if (response.status === 401) return null;
+  if (!response.ok) throw new Error("Session check failed");
+  return readAccount(response);
+}
+
+export default function Identity() {
+  const [mode, setMode] = useState<Mode>("login");
+  const [account, setAccount] = useState<Account | null>(null);
+  const [pending, setPending] = useState(true);
+  const [notice, setNotice] = useState("");
+  const googleEnabled =
+    process.env.NEXT_PUBLIC_ALMOSTFLOW_GOOGLE_SIGN_IN === "true";
+
+  useEffect(() => {
+    let active = true;
+    const failedGoogle =
+      new URLSearchParams(window.location.search).get("google") === "failed";
+    void session()
+      .then((user) => {
+        if (!active) return;
+        setAccount(user);
+        if (failedGoogle)
+          setNotice("Google sign-in didn’t complete. You can try again.");
+      })
+      .catch(() => {
+        if (active) setNotice("We couldn’t connect. Try signing in again.");
+      })
+      .finally(() => {
+        if (active) setPending(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    setNotice("");
+    setPending(true);
+    try {
+      const response = await api(`/auth/${mode}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: fields.get("email"),
+          password: fields.get("password"),
+          device: { platform: "WEB", name: "Web browser" },
+        }),
+      });
+      if (response.ok) setAccount(await readAccount(response));
+      else if (response.status === 429)
+        setNotice("Too many attempts. Wait a minute and try again.");
+      else
+        setNotice(
+          mode === "login"
+            ? "Check your email and password and try again."
+            : "We couldn’t create the account. Check your details and try again.",
+        );
+    } catch {
+      setNotice("We couldn’t connect. Check your connection and try again.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function signOut() {
+    setPending(true);
+    setNotice("");
+    try {
+      await session();
+      const response = await api("/auth/logout", { method: "POST" });
+      if (!response.ok && response.status !== 401)
+        throw new Error("Sign-out failed");
+      setAccount(null);
+    } catch {
+      setNotice("Sign-out didn’t complete. Please try again.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function googleSignIn() {
+    setPending(true);
+    setNotice("");
+    try {
+      const response = await api("/auth/google/start", { method: "POST" });
+      if (!response.ok) throw new Error("Google sign-in unavailable");
+      const { data } = await response.json();
+      const destination = new URL(data.authorizationUrl);
+      if (destination.origin !== "https://accounts.google.com")
+        throw new Error("Invalid destination");
+      window.location.assign(destination);
+    } catch {
+      setNotice(
+        "Google sign-in is unavailable. Try again or use your password.",
+      );
+      setPending(false);
+    }
+  }
+
+  return (
+    <main className={styles.shell}>
+      <aside className={styles.brand}>
+        <h1>almostflow.</h1>
+        <p>Plans, projects, and routines in one place.</p>
+        <div className={styles.art} aria-hidden="true">
+          <i />
+          <i />
+          <i />
+          <b />
+        </div>
+      </aside>
+      <section
+        className={styles.panel}
+        aria-labelledby="identity-title"
+        aria-busy={pending}
+      >
+        {account ? (
+          <>
+            <h2 id="identity-title">
+              {account.displayName
+                ? `Welcome, ${account.displayName}`
+                : "You’re signed in"}
+            </h2>
+            <p className={styles.description}>{account.email}</p>
+            <button
+              className={styles.primary}
+              type="button"
+              onClick={signOut}
+              disabled={pending}
+            >
+              Sign out
+            </button>
+          </>
+        ) : (
+          <>
+            <h2 id="identity-title">
+              {mode === "login" ? "Sign in" : "Create your account"}
+            </h2>
+            <p className={styles.description}>
+              {mode === "login"
+                ? "Use your email to access your workspace."
+                : "Use your email to get started."}
+            </p>
+            <form key={mode} className={styles.form} onSubmit={submit}>
+              <label htmlFor="email">Email</label>
+              <input
+                id="email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                maxLength={254}
+                required
+              />
+              <label htmlFor="password">Password</label>
+              <input
+                id="password"
+                name="password"
+                type="password"
+                autoComplete={
+                  mode === "login" ? "current-password" : "new-password"
+                }
+                minLength={mode === "register" ? 12 : 1}
+                maxLength={128}
+                aria-describedby={
+                  mode === "register" ? "password-help" : undefined
+                }
+                required
+              />
+              {mode === "register" && (
+                <span id="password-help" className={styles.hint}>
+                  Use at least 12 characters.
+                </span>
+              )}
+              <button
+                className={styles.primary}
+                type="submit"
+                disabled={pending}
+              >
+                {pending
+                  ? "Please wait…"
+                  : mode === "login"
+                    ? "Sign in"
+                    : "Create account"}
+              </button>
+            </form>
+            {googleEnabled && (
+              <button
+                className={styles.secondary}
+                type="button"
+                onClick={googleSignIn}
+                disabled={pending}
+              >
+                Continue with Google
+              </button>
+            )}
+            <button
+              className={styles.toggle}
+              type="button"
+              disabled={pending}
+              onClick={() => {
+                setMode(mode === "login" ? "register" : "login");
+                setNotice("");
+              }}
+            >
+              {mode === "login" ? "Create an account" : "Back to sign in"}
+            </button>
+          </>
+        )}
+        {notice && (
+          <p className={styles.notice} role="alert">
+            {notice}
+          </p>
+        )}
+      </section>
+    </main>
+  );
+}
