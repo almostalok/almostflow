@@ -642,6 +642,22 @@ test(
       (await data(await request("/tasks", { token: other.token }), 200)).items,
       [],
     );
+    const project = {
+      id: randomUUID(),
+      title: "Do not move to another account",
+    };
+    const createProject = (token) =>
+      request("/projects", {
+        ...headers,
+        method: "POST",
+        body: project,
+        token,
+      });
+    assert.equal(
+      (await data(await createProject(other.token), 409)).code,
+      "ACCOUNT_CHANGED",
+    );
+    await data(await createProject(original.token), 201);
     const created = await data(await replay(original.token), 201);
     assert.equal(
       (await data(await replay(original.token), 200)).id,

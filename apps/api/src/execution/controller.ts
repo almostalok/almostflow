@@ -127,6 +127,7 @@ export class ProjectController {
     @Res({ passthrough: true }) response: ServerResponse,
   ) {
     const { user } = await this.auth.authenticated(request, true);
+    requireExpectedOwner(request, user.id);
     requireJson(request);
     const input = projectCreateSchema.safeParse(body);
     if (!input.success) throw invalidRequest();
@@ -146,6 +147,7 @@ export class ProjectController {
     @Body() body: unknown,
   ) {
     const { user } = await this.auth.authenticated(request, true);
+    requireExpectedOwner(request, user.id);
     requireJson(request);
     const input = projectUpdateSchema.safeParse(body);
     if (!input.success) throw invalidRequest();
@@ -163,6 +165,7 @@ export class ProjectController {
   @Header("Cache-Control", "no-store")
   async remove(@Req() request: IncomingMessage, @Param("id") id: string) {
     const { user } = await this.auth.authenticated(request, true);
+    requireExpectedOwner(request, user.id);
     await this.store.delete(
       "Project",
       user.id,
@@ -239,6 +242,7 @@ export class TaskController {
     @Body() body: unknown,
   ) {
     const { user } = await this.auth.authenticated(request, true);
+    requireExpectedOwner(request, user.id);
     requireJson(request);
     const input = taskUpdateSchema.safeParse(body);
     if (!input.success) throw invalidRequest();
@@ -256,6 +260,7 @@ export class TaskController {
   @Header("Cache-Control", "no-store")
   async remove(@Req() request: IncomingMessage, @Param("id") id: string) {
     const { user } = await this.auth.authenticated(request, true);
+    requireExpectedOwner(request, user.id);
     await this.store.delete(
       "Task",
       user.id,

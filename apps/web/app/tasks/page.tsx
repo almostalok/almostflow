@@ -26,6 +26,7 @@ class WorkspaceError extends Error {
 }
 
 async function mutation(
+  owner: string,
   path: string,
   method: string,
   body?: object,
@@ -34,6 +35,7 @@ async function mutation(
   const response = await api(path, {
     method,
     headers: {
+      "X-Almostflow-Account": owner,
       ...(body && { "Content-Type": "application/json" }),
       ...(version && { "If-Match": `"${version}"` }),
     },
@@ -206,7 +208,7 @@ export default function Workspace() {
     };
   }, []);
 
-  async function act(action: () => Promise<void>) {
+  async function act(action: (expectedOwner: string) => Promise<void>) {
     setBusy(true);
     setNotice("");
     try {
@@ -215,7 +217,7 @@ export default function Workspace() {
         setRefreshAttempt((attempt) => attempt + 1);
         return;
       }
-      await action();
+      await action(account.id);
       await refresh().catch(() =>
         setNotice("Change saved. Refresh to see the latest workspace."),
       );
@@ -304,9 +306,10 @@ export default function Workspace() {
       });
       return;
     }
-    void act(async () => {
+    void act(async (owner) => {
       if (editingTask)
         await mutation(
+          owner,
           `/tasks/${editingTask.id}`,
           "PATCH",
           values,
@@ -324,15 +327,16 @@ export default function Workspace() {
     const title = String(new FormData(form).get("title") ?? "").trim();
     const draftId = projectDraftId ?? crypto.randomUUID();
     if (!editingProject) setProjectDraftId(draftId);
-    void act(async () => {
+    void act(async (owner) => {
       if (editingProject)
         await mutation(
+          owner,
           `/projects/${editingProject.id}`,
           "PATCH",
           { title },
           editingProject.version,
         );
-      else await mutation("/projects", "POST", { id: draftId, title });
+      else await mutation(owner, "/projects", "POST", { id: draftId, title });
       setEditingProject(null);
       setProjectDraftId(undefined);
       form.reset();
@@ -345,8 +349,14 @@ export default function Workspace() {
       return;
     }
     if (!window.confirm(`Delete “${project.title}”?`)) return;
-    void act(() =>
-      mutation(`/projects/${project.id}`, "DELETE", undefined, project.version),
+    void act((owner) =>
+      mutation(
+        owner,
+        `/projects/${project.id}`,
+        "DELETE",
+        undefined,
+        project.version,
+      ),
     );
   }
 
@@ -546,8 +556,9 @@ export default function Workspace() {
                             disabled={busy}
                             onClick={() => {
                               if (window.confirm(`Delete “${task.title}”?`))
-                                void act(() =>
+                                void act((owner) =>
                                   mutation(
+                                    owner,
                                     `/tasks/${task.id}`,
                                     "DELETE",
                                     undefined,
