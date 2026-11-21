@@ -52,3 +52,9 @@ We should not use unconditional last-write-wins for all entities.
 - Recovery after application crashes.
 
 Pending details include the wire format, cursor lifetime, retention and full-resync behavior, local migration policy and exact conflict rules.
+
+## AF-025 web task queue
+
+Web task creation and completion first commit an operation to IndexedDB. Entries are keyed by account and replay in insertion order. The browser loads a signed-in account before draining its queue, and each replay carries that expected account to the server. An account mismatch is rejected before the task is written. Successful acknowledgements remove the saved entry. Unavailable requests stay queued, while a rejected operation can be reviewed and explicitly discarded.
+
+A previously signed-in workspace tab can add a task or mark an existing task complete while disconnected. Saved entries survive reloads and stay local when the account changes. A fresh page load needs network access to establish the current account before showing the workspace and replaying queued changes. Task edits, project edits, other resource types, and native offline storage are separate work.

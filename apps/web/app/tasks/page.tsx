@@ -6,9 +6,15 @@ import type {
   TaskRecord as Task,
 } from "@almostflow/contracts/execution";
 import Link from "next/link";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, session } from "../identity-api";
 import styles from "./workspace.module.css";
+import {
+  enqueueTask,
+  queuedTasks,
+  removeQueuedTask,
+  replayTaskQueue,
+} from "./task-outbox";
 
 type Filter = "all" | "open" | "completed";
 
@@ -50,11 +56,43 @@ async function list<T>(resource: string): Promise<T[]> {
   return items;
 }
 
+class BlockedTaskSync extends Error {
+  constructor(readonly sequence: number) {
+    super("Task replay needs review");
+  }
+}
+
+async function syncTasks(owner: string) {
+  await replayTaskQueue(owner, async (entry) => {
+    const response = await api(
+      entry.body
+        ? "/tasks"
+        : `/tasks/${encodeURIComponent(entry.taskId)}/complete`,
+      {
+        method: "POST",
+        headers: {
+          "X-Almostflow-Account": owner,
+          ...(entry.body && { "Content-Type": "application/json" }),
+        },
+        body: entry.body && JSON.stringify(entry.body),
+      },
+    );
+    if ([400, 404, 409, 422].includes(response.status)) {
+      throw new BlockedTaskSync(entry.sequence);
+    }
+    if (!response.ok) throw new WorkspaceError(response.status);
+  });
+}
+
 export default function Workspace() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [ready, setReady] = useState(false);
-  const [signedIn, setSignedIn] = useState(true);
+  const [signedIn, setSignedIn] = useState(false);
+  const [owner, setOwner] = useState<string>();
+  const [queued, setQueued] = useState(0);
+  const [blockedSequence, setBlockedSequence] = useState<number>();
+  const visibleOwner = useRef<string | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [filter, setFilter] = useState<Filter>("open");
@@ -78,10 +116,44 @@ export default function Workspace() {
     void session()
       .then(async (account) => {
         if (!live) return;
+        if (visibleOwner.current !== account?.id) {
+          setEditingTask(null);
+          setEditingProject(null);
+          setTaskDraftId(undefined);
+          setProjectDraftId(undefined);
+        }
         if (!account) {
+          visibleOwner.current = undefined;
+          setOwner(undefined);
+          setQueued(0);
+          setTasks([]);
+          setProjects([]);
+          setBlockedSequence(undefined);
           setSignedIn(false);
           return;
         }
+        if (visibleOwner.current !== account.id) {
+          visibleOwner.current = account.id;
+          setTasks([]);
+          setProjects([]);
+          setQueued(0);
+          setBlockedSequence(undefined);
+        }
+        setSignedIn(true);
+        setOwner(account.id);
+        let failedSequence: number | undefined;
+        try {
+          await syncTasks(account.id);
+        } catch (error) {
+          if (error instanceof BlockedTaskSync) failedSequence = error.sequence;
+        }
+        const pending = await queuedTasks(account.id).catch(() => []);
+        if (!live) return;
+        setQueued(pending.length);
+        const blocked = pending.find(
+          ({ sequence }) => sequence === failedSequence,
+        );
+        setBlockedSequence(blocked?.sequence);
         const [nextTasks, nextProjects] = await Promise.all([
           list<Task>("tasks"),
           list<Project>("projects"),
@@ -89,7 +161,11 @@ export default function Workspace() {
         if (live) {
           setTasks(nextTasks);
           setProjects(nextProjects);
-          setNotice("");
+          setNotice(
+            blocked
+              ? "A saved offline change needs your review before syncing can continue."
+              : "",
+          );
         }
       })
       .catch(() => {
@@ -103,12 +179,19 @@ export default function Workspace() {
     };
   }, [refreshAttempt]);
 
+  useEffect(() => {
+    const reconnect = () => setRefreshAttempt((attempt) => attempt + 1);
+    window.addEventListener("online", reconnect);
+    return () => window.removeEventListener("online", reconnect);
+  }, []);
+
   async function act(action: () => Promise<void>) {
     setBusy(true);
     setNotice("");
     try {
-      if (!(await session())) {
-        setSignedIn(false);
+      const account = await session();
+      if (!account || account.id !== owner) {
+        setRefreshAttempt((attempt) => attempt + 1);
         return;
       }
       await action();
@@ -131,6 +214,42 @@ export default function Workspace() {
     }
   }
 
+  async function queueTask(
+    entry: Omit<Parameters<typeof enqueueTask>[0], "owner">,
+  ) {
+    if (!owner) return false;
+    setBusy(true);
+    setNotice("");
+    try {
+      await enqueueTask({ ...entry, owner });
+      const pending = await queuedTasks(owner);
+      if (visibleOwner.current === owner) setQueued(pending.length);
+      if (navigator.onLine) setRefreshAttempt((attempt) => attempt + 1);
+      return true;
+    } catch {
+      setNotice("Couldn’t save the change on this device.");
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function discardBlocked() {
+    if (
+      !owner ||
+      blockedSequence === undefined ||
+      !window.confirm("Discard the first unsynced task change?")
+    )
+      return;
+    try {
+      await removeQueuedTask(blockedSequence);
+      setBlockedSequence(undefined);
+      setRefreshAttempt((attempt) => attempt + 1);
+    } catch {
+      setNotice("Couldn’t discard the saved change.");
+    }
+  }
+
   function saveTask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -141,7 +260,29 @@ export default function Workspace() {
       priority: fields.get("priority"),
     };
     const draftId = taskDraftId ?? crypto.randomUUID();
-    if (!editingTask) setTaskDraftId(draftId);
+    if (!editingTask) {
+      setTaskDraftId(draftId);
+      if (!values.title) {
+        setNotice("Enter a task title first.");
+        return;
+      }
+      void queueTask({
+        taskId: draftId,
+        operationId: draftId,
+        body: {
+          id: draftId,
+          title: values.title,
+          projectId: String(values.projectId || "") || null,
+          priority: String(values.priority ?? "NORMAL"),
+        },
+      }).then((saved) => {
+        if (!saved) return;
+        setTaskDraftId(undefined);
+        form.reset();
+        if (filter === "completed") setFilter("open");
+      });
+      return;
+    }
     void act(async () => {
       if (editingTask)
         await mutation(
@@ -150,11 +291,9 @@ export default function Workspace() {
           values,
           editingTask.version,
         );
-      else await mutation("/tasks", "POST", { ...values, id: draftId });
       setEditingTask(null);
       setTaskDraftId(undefined);
       form.reset();
-      if (filter === "completed" && !editingTask) setFilter("open");
     });
   }
 
@@ -222,6 +361,28 @@ export default function Workspace() {
           </p>
         ) : (
           <>
+            {queued > 0 && (
+              <p role="status" className={styles.muted}>
+                {queued} task {queued === 1 ? "change" : "changes"} waiting to
+                sync.{" "}
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setRefreshAttempt((attempt) => attempt + 1)}
+                >
+                  Sync now
+                </button>
+                {blockedSequence !== undefined && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void discardBlocked()}
+                  >
+                    Discard blocked change
+                  </button>
+                )}
+              </p>
+            )}
             {notice && (
               <p className={styles.notice} role="alert">
                 {notice}{" "}
@@ -255,7 +416,7 @@ export default function Workspace() {
                 </div>
                 <form
                   className={styles.form}
-                  key={editingTask?.id ?? "new-task"}
+                  key={`${owner}:${editingTask?.id ?? "new-task"}`}
                   onSubmit={saveTask}
                 >
                   <label htmlFor="task-name">
@@ -343,12 +504,10 @@ export default function Workspace() {
                               type="button"
                               disabled={busy}
                               onClick={() =>
-                                void act(() =>
-                                  mutation(
-                                    `/tasks/${task.id}/complete`,
-                                    "POST",
-                                  ),
-                                )
+                                void queueTask({
+                                  taskId: task.id,
+                                  operationId: crypto.randomUUID(),
+                                })
                               }
                             >
                               Complete
@@ -391,7 +550,7 @@ export default function Workspace() {
                 <h2 id="projects-heading">Projects</h2>
                 <form
                   className={styles.form}
-                  key={editingProject?.id ?? "new-project"}
+                  key={`${owner}:${editingProject?.id ?? "new-project"}`}
                   onSubmit={saveProject}
                 >
                   <label htmlFor="project-name">

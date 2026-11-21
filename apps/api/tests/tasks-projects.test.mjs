@@ -53,7 +53,15 @@ async function startApi(t) {
     if (response?.ok) {
       return (
         path,
-        { method = "GET", body, token, version, cookie, requestOrigin } = {},
+        {
+          method = "GET",
+          body,
+          token,
+          version,
+          cookie,
+          requestOrigin,
+          expectedOwner,
+        } = {},
       ) =>
         fetch(base + "/v1" + path, {
           method,
@@ -62,6 +70,7 @@ async function startApi(t) {
             ...(token && { authorization: "Bearer " + token }),
             ...(cookie && { cookie }),
             ...(requestOrigin && { origin: requestOrigin }),
+            ...(expectedOwner && { "x-almostflow-account": expectedOwner }),
             ...(version && { "if-match": `"${version}"` }),
           },
           body: body === undefined ? undefined : JSON.stringify(body),
@@ -611,5 +620,46 @@ test(
       (await draft(approved.version, [...items].reverse())).status,
       409,
     );
+  },
+);
+
+test(
+  "queued task requests cannot be replayed with another account's credentials",
+  { skip: !databaseUrl },
+  async (t) => {
+    const { request, account } = await fixture(t);
+    const original = await account();
+    const other = await account();
+    const body = { id: randomUUID(), title: "Offline task" };
+    const headers = { expectedOwner: original.userId };
+    const replay = (token) =>
+      request("/tasks", { ...headers, method: "POST", body, token });
+    assert.equal(
+      (await data(await replay(other.token), 409)).code,
+      "ACCOUNT_CHANGED",
+    );
+    assert.deepEqual(
+      (await data(await request("/tasks", { token: other.token }), 200)).items,
+      [],
+    );
+    const created = await data(await replay(original.token), 201);
+    assert.equal(
+      (await data(await replay(original.token), 200)).id,
+      created.id,
+    );
+    const complete = (token) =>
+      request(`/tasks/${created.id}/complete`, {
+        ...headers,
+        method: "POST",
+        token,
+      });
+    assert.equal(
+      (await data(await complete(other.token), 409)).code,
+      "ACCOUNT_CHANGED",
+    );
+    const first = await data(await complete(original.token), 200);
+    const second = await data(await complete(original.token), 200);
+    assert.equal(first.status, "COMPLETED");
+    assert.equal(first.version, second.version);
   },
 );

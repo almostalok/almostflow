@@ -171,6 +171,16 @@ export class ProjectController {
   }
 }
 
+function requireExpectedOwner(request: IncomingMessage, userId: string) {
+  const owner = request.headers["x-almostflow-account"];
+  if (owner !== undefined && owner !== userId)
+    throw authError(
+      409,
+      "ACCOUNT_CHANGED",
+      "This change belongs to another account.",
+    );
+}
+
 @Controller("v1/tasks")
 export class TaskController {
   private readonly auth: AuthenticatedRequests;
@@ -208,6 +218,7 @@ export class TaskController {
     @Res({ passthrough: true }) response: ServerResponse,
   ) {
     const { user } = await this.auth.authenticated(request, true);
+    requireExpectedOwner(request, user.id);
     requireJson(request);
     const input = taskCreateSchema.safeParse(body);
     if (!input.success) throw invalidRequest();
@@ -257,6 +268,7 @@ export class TaskController {
   @Header("Cache-Control", "no-store")
   async complete(@Req() request: IncomingMessage, @Param("id") id: string) {
     const { user } = await this.auth.authenticated(request, true);
+    requireExpectedOwner(request, user.id);
     return { data: await this.store.complete(user.id, recordId(id)) };
   }
 }
