@@ -1,0 +1,166 @@
+.workspace {
+  min-height: 100vh;
+}
+
+.workspace-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem clamp(1rem, 5vw, 3.5rem);
+  background: #182d27;
+  color: #f3f0e6;
+}
+
+.workspace-header span {
+  font:
+    400 2rem/1 Georgia,
+    serif;
+  letter-spacing: -0.06em;
+}
+
+.workspace-content {
+  width: min(100%, 75rem);
+  margin: auto;
+  padding: clamp(1rem, 5vw, 3rem);
+}
+
+.workspace-title,
+.workspace-tasks li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.workspace h1,
+.workspace h2 {
+  margin: 0 0 1rem;
+  font:
+    400 2.5rem/1.15 Georgia,
+    serif;
+  letter-spacing: -0.04em;
+}
+
+.workspace h2 {
+  font-size: 1.8rem;
+}
+
+.workspace h1:focus {
+  outline: none;
+}
+
+.workspace-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.workspace-columns section {
+  min-width: 0;
+  padding: 1.25rem;
+  border: 1px solid #d8ddd3;
+  border-radius: 0.8rem;
+  background: #fffefb;
+  overflow-wrap: anywhere;
+}
+
+.workspace fieldset {
+  display: grid;
+  gap: 0.45rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.workspace legend {
+  padding: 0;
+  margin-bottom: 0.75rem;
+  font-weight: 700;
+}
+
+.workspace label {
+  font-weight: 600;
+}
+
+.workspace input,
+.workspace select,
+.workspace button {
+  border: 1px solid #687a6e;
+  border-radius: 0.45rem;
+  background: #fffefb;
+  color: #254638;
+  font: inherit;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+}
+
+.workspace input,
+.workspace select {
+  width: 100%;
+}
+
+.workspace button {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.workspace button:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.workspace .workspace-primary {
+  margin-top: 0.85rem;
+  border-color: #254638;
+  color: #fffefb;
+  background: #254638;
+}
+
+.workspace :is(input, select, button):focus-visible {
+  outline: 2px solid #3b684f;
+  outline-offset: 2px;
+}
+
+.workspace-header button:focus-visible {
+  outline-color: #e0e9dc;
+}
+
+.workspace-error {
+  color: #862c27;
+}
+
+.workspace-tasks,
+.workspace-projects {
+  margin: 1.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.workspace-tasks li,
+.workspace-projects li {
+  border-top: 1px solid #e5e8e0;
+  padding: 0.75rem 0;
+}
+
+.workspace-tasks li div {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.workspace-tasks span {
+  color: #46584b;
+  font-size: 0.9rem;
+}
+
+@media (max-width: 42rem) {
+  .workspace-columns {
+    grid-template-columns: 1fr;
+  }
+
+  .workspace-title {
+    align-items: start;
+    flex-direction: column;
+  }
+}

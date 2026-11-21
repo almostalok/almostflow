@@ -1,4 +1,5 @@
 export type Account = {
+  id: string;
   email: string;
   displayName: string | null;
   timezone: string | null;
@@ -22,7 +23,10 @@ declare global {
   }
 }
 
-async function invoke<T>(command: string, args?: Record<string, unknown>) {
+export async function invoke<T>(
+  command: string,
+  args?: Record<string, unknown>,
+) {
   const core = window.__TAURI__?.core;
   if (!core) throw "desktop_only";
   return core.invoke<T>(command, args);

@@ -1,9 +1,8 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -21,6 +20,8 @@ import {
   type LoginMode,
   type Profile,
 } from "./identity";
+import { Action } from "./Action";
+import { Workspace } from "./Workspace";
 
 export default function App() {
   const [mode, setMode] = useState<LoginMode>("login");
@@ -35,6 +36,13 @@ export default function App() {
   const [restoring, setRestoring] = useState(true);
   const [notice, setNotice] = useState("");
   const [editing, setEditing] = useState<"name" | "timezone" | null>(null);
+
+  const [workspaceOpen, setWorkspaceOpen] = useState(false);
+  const expireWorkspaceSession = useCallback(() => {
+    setWorkspaceOpen(false);
+    setProfile(null);
+    setNotice("Your session expired. Sign in to continue.");
+  }, []);
 
   useEffect(() => {
     let current = true;
@@ -110,217 +118,208 @@ export default function App() {
           <Text style={styles.wordmark}>almostflow.</Text>
         </View>
         <View style={styles.panel}>
-          {settingUp && !editing && (
-            <Text style={styles.muted}>Step {needsName ? 1 : 2} of 2</Text>
-          )}
-          <Text accessibilityRole="header" style={styles.title}>
-            {title}
-          </Text>
-          {restoring ? <ActivityIndicator color="#284638" /> : null}
-          {!restoring && !profile && (
+          {profile?.onboardingCompletedAt && workspaceOpen ? (
+            <Workspace
+              onBack={() => setWorkspaceOpen(false)}
+              onExpired={expireWorkspaceSession}
+            />
+          ) : (
             <>
-              <Text style={styles.label}>Email</Text>
-              <TextInput
-                accessibilityLabel="Email"
-                style={styles.input}
-                keyboardType="email-address"
-                autoComplete="email"
-                autoCapitalize="none"
-                autoCorrect={false}
-                maxLength={254}
-                value={email}
-                onChangeText={setEmail}
-                editable={!busy}
-              />
-              <Text style={styles.label}>Password</Text>
-              <TextInput
-                accessibilityLabel="Password"
-                style={styles.input}
-                secureTextEntry
-                autoComplete={
-                  mode === "register" ? "new-password" : "current-password"
-                }
-                maxLength={128}
-                value={password}
-                onChangeText={setPassword}
-                editable={!busy}
-              />
-              {mode === "register" && (
-                <Text style={styles.muted}>Use at least 12 characters.</Text>
+              {settingUp && !editing && (
+                <Text style={styles.muted}>Step {needsName ? 1 : 2} of 2</Text>
               )}
-              <Action
-                label={mode === "login" ? "Sign in" : "Create account"}
-                disabled={
-                  busy ||
-                  !email.trim() ||
-                  password.length < (mode === "register" ? 12 : 1)
-                }
-                onPress={() =>
-                  void run(
-                    () => signIn(mode, email, password),
-                    "We couldn’t sign you in. Check your details and connection.",
-                  )
-                }
-              />
-              {googleSignInEnabled && (
-                <Action
-                  secondary
-                  label="Continue with Google"
-                  disabled={busy}
-                  onPress={() =>
-                    void run(
-                      signInWithGoogle,
-                      "Google sign-in didn’t complete. Try again or use your password.",
-                    )
-                  }
-                />
-              )}
-              <Action
-                secondary
-                label={
-                  mode === "login" ? "Create an account" : "Back to sign in"
-                }
-                disabled={busy}
-                onPress={() => {
-                  setMode(mode === "login" ? "register" : "login");
-                  setPassword("");
-                  setNotice("");
-                }}
-              />
-            </>
-          )}
-          {settingUp && (
-            <>
-              <Text style={styles.label}>
-                {needsName ? "Display name" : "Time zone"}
+              <Text accessibilityRole="header" style={styles.title}>
+                {title}
               </Text>
-              <TextInput
-                key={needsName ? "name" : "timezone"}
-                accessibilityLabel={needsName ? "Display name" : "Time zone"}
-                style={styles.input}
-                autoCapitalize={needsName ? "words" : "none"}
-                autoCorrect={false}
-                maxLength={needsName ? 80 : 100}
-                value={needsName ? name : timezone}
-                onChangeText={needsName ? setName : setTimezone}
-                editable={!busy}
-              />
-              {!needsName && (
-                <Text style={styles.muted}>
-                  Use a time zone such as Asia/Kolkata or UTC.
-                </Text>
-              )}
-              <Action
-                label={
-                  editing
-                    ? "Save changes"
-                    : needsName
-                      ? "Continue"
-                      : "Finish setup"
-                }
-                disabled={busy || !(needsName ? name : timezone).trim()}
-                onPress={() =>
-                  void run(
-                    async () => {
-                      const updated = await saveSetup(
-                        needsName
-                          ? { step: "name", displayName: name }
-                          : { step: "timezone", timezone },
-                      );
-                      setEditing(null);
-                      return updated;
-                    },
-                    "Check the entered value and try again.",
-                    true,
-                  )
-                }
-              />
-            </>
-          )}
-          {profile && (
-            <>
-              {profile.onboardingCompletedAt && !editing && (
+              {restoring ? <ActivityIndicator color="#284638" /> : null}
+              {!restoring && !profile && (
                 <>
-                  <Text style={styles.muted}>{profile.email}</Text>
-                  <Action
-                    secondary
-                    label="Edit display name"
-                    disabled={busy}
-                    onPress={() => {
-                      setName(profile.displayName ?? "");
-                      setNotice("");
-                      setEditing("name");
-                    }}
+                  <Text style={styles.label}>Email</Text>
+                  <TextInput
+                    accessibilityLabel="Email"
+                    style={styles.input}
+                    keyboardType="email-address"
+                    autoComplete="email"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    maxLength={254}
+                    value={email}
+                    onChangeText={setEmail}
+                    editable={!busy}
                   />
+                  <Text style={styles.label}>Password</Text>
+                  <TextInput
+                    accessibilityLabel="Password"
+                    style={styles.input}
+                    secureTextEntry
+                    autoComplete={
+                      mode === "register" ? "new-password" : "current-password"
+                    }
+                    maxLength={128}
+                    value={password}
+                    onChangeText={setPassword}
+                    editable={!busy}
+                  />
+                  {mode === "register" && (
+                    <Text style={styles.muted}>
+                      Use at least 12 characters.
+                    </Text>
+                  )}
+                  <Action
+                    label={mode === "login" ? "Sign in" : "Create account"}
+                    disabled={
+                      busy ||
+                      !email.trim() ||
+                      password.length < (mode === "register" ? 12 : 1)
+                    }
+                    onPress={() =>
+                      void run(
+                        () => signIn(mode, email, password),
+                        "We couldn’t sign you in. Check your details and connection.",
+                      )
+                    }
+                  />
+                  {googleSignInEnabled && (
+                    <Action
+                      secondary
+                      label="Continue with Google"
+                      disabled={busy}
+                      onPress={() =>
+                        void run(
+                          signInWithGoogle,
+                          "Google sign-in didn’t complete. Try again or use your password.",
+                        )
+                      }
+                    />
+                  )}
                   <Action
                     secondary
-                    label="Edit time zone"
+                    label={
+                      mode === "login" ? "Create an account" : "Back to sign in"
+                    }
                     disabled={busy}
                     onPress={() => {
-                      setTimezone(profile.timezone ?? "UTC");
+                      setMode(mode === "login" ? "register" : "login");
+                      setPassword("");
                       setNotice("");
-                      setEditing("timezone");
                     }}
                   />
                 </>
               )}
-              <Action
-                secondary
-                label={editing ? "Cancel" : "Sign out"}
-                disabled={busy}
-                onPress={() =>
-                  editing
-                    ? (setEditing(null), setNotice(""))
-                    : void run(async () => {
-                        await signOut();
-                        return null;
-                      }, "Couldn’t sign out. Check your connection and try again.")
-                }
-              />
+              {settingUp && (
+                <>
+                  <Text style={styles.label}>
+                    {needsName ? "Display name" : "Time zone"}
+                  </Text>
+                  <TextInput
+                    key={needsName ? "name" : "timezone"}
+                    accessibilityLabel={
+                      needsName ? "Display name" : "Time zone"
+                    }
+                    style={styles.input}
+                    autoCapitalize={needsName ? "words" : "none"}
+                    autoCorrect={false}
+                    maxLength={needsName ? 80 : 100}
+                    value={needsName ? name : timezone}
+                    onChangeText={needsName ? setName : setTimezone}
+                    editable={!busy}
+                  />
+                  {!needsName && (
+                    <Text style={styles.muted}>
+                      Use a time zone such as Asia/Kolkata or UTC.
+                    </Text>
+                  )}
+                  <Action
+                    label={
+                      editing
+                        ? "Save changes"
+                        : needsName
+                          ? "Continue"
+                          : "Finish setup"
+                    }
+                    disabled={busy || !(needsName ? name : timezone).trim()}
+                    onPress={() =>
+                      void run(
+                        async () => {
+                          const updated = await saveSetup(
+                            needsName
+                              ? { step: "name", displayName: name }
+                              : { step: "timezone", timezone },
+                          );
+                          setEditing(null);
+                          return updated;
+                        },
+                        "Check the entered value and try again.",
+                        true,
+                      )
+                    }
+                  />
+                </>
+              )}
+              {profile && (
+                <>
+                  {profile.onboardingCompletedAt && !editing && (
+                    <>
+                      <Text style={styles.muted}>{profile.email}</Text>
+                      <Action
+                        label="Open workspace"
+                        disabled={busy}
+                        onPress={() => {
+                          setNotice("");
+                          setWorkspaceOpen(true);
+                        }}
+                      />
+                      <Action
+                        secondary
+                        label="Edit display name"
+                        disabled={busy}
+                        onPress={() => {
+                          setName(profile.displayName ?? "");
+                          setNotice("");
+                          setEditing("name");
+                        }}
+                      />
+                      <Action
+                        secondary
+                        label="Edit time zone"
+                        disabled={busy}
+                        onPress={() => {
+                          setTimezone(profile.timezone ?? "UTC");
+                          setNotice("");
+                          setEditing("timezone");
+                        }}
+                      />
+                    </>
+                  )}
+                  <Action
+                    secondary
+                    label={editing ? "Cancel" : "Sign out"}
+                    disabled={busy}
+                    onPress={() =>
+                      editing
+                        ? (setEditing(null), setNotice(""))
+                        : void run(async () => {
+                            await signOut();
+                            return null;
+                          }, "Couldn’t sign out. Check your connection and try again.")
+                    }
+                  />
+                </>
+              )}
+              {notice && (
+                <Text
+                  accessibilityRole="alert"
+                  accessibilityLiveRegion="polite"
+                  style={styles.notice}
+                >
+                  {notice}
+                </Text>
+              )}
             </>
-          )}
-          {notice && (
-            <Text
-              accessibilityRole="alert"
-              accessibilityLiveRegion="polite"
-              style={styles.notice}
-            >
-              {notice}
-            </Text>
           )}
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
-  );
-}
-
-function Action({
-  label,
-  disabled,
-  secondary,
-  onPress,
-}: {
-  label: string;
-  disabled: boolean;
-  secondary?: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.action,
-        secondary && styles.secondary,
-        (disabled || pressed) && styles.faded,
-      ]}
-    >
-      <Text style={[styles.actionLabel, secondary && styles.secondaryLabel]}>
-        {label}
-      </Text>
-    </Pressable>
   );
 }
 
@@ -365,23 +364,6 @@ const styles = StyleSheet.create({
     borderColor: "#879388",
     borderRadius: 8,
   },
-  action: {
-    minHeight: 48,
-    justifyContent: "center",
-    alignItems: "center",
-    marginTop: 6,
-    padding: 10,
-    borderRadius: 8,
-    backgroundColor: "#284638",
-  },
-  secondary: {
-    backgroundColor: "transparent",
-    borderWidth: 1,
-    borderColor: "#879388",
-  },
-  faded: { opacity: 0.6 },
-  actionLabel: { color: "#fff", fontSize: 16, fontWeight: "600" },
-  secondaryLabel: { color: "#284638" },
   notice: {
     padding: 12,
     borderRadius: 8,

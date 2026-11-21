@@ -1,6 +1,6 @@
 # Sprint 02 — Core execution handoff
 
-**Status** — Active. AF-021 passed clean PostgreSQL integration tests and a browser walkthrough. AF-022 daily habits passed fresh PostgreSQL and browser checks. AF-023 focus sessions passed browser reload and PostgreSQL concurrency checks. AF-024 night-before plans passed ordering, save, reload, and approval checks. AF-025 now has a web task queue for offline creation and completion. A browser test covered reload, account isolation, reconnect, and explicit discard on conflict. Native client surfaces and broader offline syncing remain open.
+**Status** — Active. AF-021 passed clean PostgreSQL integration tests and a browser walkthrough. AF-022 daily habits passed fresh PostgreSQL and browser checks. AF-023 focus sessions passed browser reload and PostgreSQL concurrency checks. AF-024 night-before plans passed ordering, save, reload, and approval checks. AF-025 now has a web task queue for offline creation and completion. A browser test covered reload, account isolation, reconnect, and explicit discard on conflict. Desktop and mobile now have signed-in task and project views, task creation, and task completion. Android and iOS bundles and the mocked desktop interaction test passed. Native compilation in hosted CI and broader offline syncing remain open.
 
 ## Work order
 

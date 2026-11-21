@@ -1,4 +1,11 @@
-import { StrictMode, useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  StrictMode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { createRoot } from "react-dom/client";
 import {
   authenticate,
@@ -13,6 +20,7 @@ import {
   type AuthMode,
 } from "./identity";
 import "./identity.css";
+import { Workspace } from "./workspace";
 
 type LoadState = "loading" | "failed" | "ready";
 
@@ -26,6 +34,7 @@ function Identity() {
   const [googlePending, setGooglePending] = useState(false);
   const [notice, setNotice] = useState("");
   const [editing, setEditing] = useState<"name" | "timezone" | null>(null);
+  const [workspaceOpen, setWorkspaceOpen] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -83,7 +92,14 @@ function Identity() {
 
   useEffect(() => {
     heading.current?.focus();
-  }, [title]);
+  }, [title, workspaceOpen]);
+
+  const expireWorkspace = useCallback(() => {
+    setWorkspaceOpen(false);
+    setAccount(null);
+    setMode("login");
+    setNotice("Your session expired. Sign in to continue.");
+  }, []);
 
   async function submitAuth(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -173,6 +189,16 @@ function Identity() {
     setNotice("");
     setLoadState("loading");
     setRestoreAttempt((attempt) => attempt + 1);
+  }
+
+  if (workspaceOpen && account?.onboardingCompletedAt) {
+    return (
+      <Workspace
+        owner={account.id}
+        onAccount={() => setWorkspaceOpen(false)}
+        onExpired={expireWorkspace}
+      />
+    );
   }
 
   return (
@@ -268,6 +294,14 @@ function Identity() {
             {step === "complete" ? (
               <>
                 <p>{account.email}</p>
+                <button
+                  className="primary"
+                  type="button"
+                  disabled={pending}
+                  onClick={() => setWorkspaceOpen(true)}
+                >
+                  Open workspace
+                </button>
                 <button
                   className="secondary"
                   type="button"

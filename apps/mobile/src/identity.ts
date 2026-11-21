@@ -63,9 +63,11 @@ async function request<T>(
   method: string,
   body?: object,
   token?: string,
+  signal?: AbortSignal,
 ): Promise<T> {
   const response = await fetch(`${origin()}/v1${path}`, {
     method,
+    signal,
     credentials: "omit",
     redirect: "error",
     headers: {
@@ -202,17 +204,25 @@ export async function signInWithGoogle() {
   );
 }
 
-async function authenticated<T>(path: string, method: string, body?: object) {
+export async function authenticated<T>(
+  path: string,
+  method: string,
+  body?: object,
+  signal?: AbortSignal,
+) {
+  if (signal?.aborted) throw new Error("Request cancelled");
   if (accessToken) {
     try {
-      return await request<T>(path, method, body, accessToken);
+      return await request<T>(path, method, body, accessToken, signal);
     } catch (error) {
       if (!(error instanceof IdentityError) || error.status !== 401)
         throw error;
     }
   }
+  if (signal?.aborted) throw new Error("Request cancelled");
   if (!(await restoreSession()) || !accessToken) throw new IdentityError(401);
-  return request<T>(path, method, body, accessToken);
+  if (signal?.aborted) throw new Error("Request cancelled");
+  return request<T>(path, method, body, accessToken, signal);
 }
 
 export function saveSetup(input: Setup) {

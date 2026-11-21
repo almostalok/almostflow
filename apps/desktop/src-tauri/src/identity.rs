@@ -4,6 +4,7 @@ use serde_json::json;
 use std::time::Duration;
 use tauri::State;
 use tokio::sync::Mutex;
+use uuid::Uuid;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -13,6 +14,8 @@ pub(crate) enum IdentityError {
     Connection,
     InvalidInput,
     Unauthorized,
+    NotFound,
+    Conflict,
     RateLimited,
     Unavailable,
     GoogleFailed,
@@ -24,6 +27,7 @@ type Result<T> = std::result::Result<T, IdentityError>;
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Account {
+    id: Uuid,
     email: String,
     display_name: Option<String>,
     timezone: Option<String>,
@@ -76,6 +80,29 @@ pub(crate) struct Identity(Mutex<Result<Session>>);
 impl Identity {
     pub(crate) fn new() -> Self {
         Self(Mutex::new(Session::new()))
+    }
+
+    pub(crate) async fn execution<T: serde::de::DeserializeOwned>(
+        &self,
+        method: Method,
+        path: &str,
+        cursor: Option<&str>,
+        owner: Option<Uuid>,
+        body: Option<serde_json::Value>,
+    ) -> Result<T> {
+        let mut state = self.0.lock().await;
+        let session = state.as_mut().map_err(|error| *error)?;
+        let mut request = session.request(method, path);
+        if let Some(cursor) = cursor {
+            request = request.query(&[("cursor", cursor)]);
+        }
+        if let Some(owner) = owner {
+            request = request.header("X-Almostflow-Account", owner.to_string());
+        }
+        if let Some(body) = body {
+            request = request.json(&body);
+        }
+        parse(session.authenticated_request(request).await?).await
     }
 
     pub(crate) async fn google_authorization(
@@ -280,12 +307,16 @@ impl Session {
         path: &str,
         update: Option<&ProfileUpdate>,
     ) -> Result<Response> {
-        if self.access_token.is_none() && self.refresh().await?.is_none() {
-            return Err(IdentityError::Unauthorized);
-        }
         let mut request = self.request(method, path);
         if let Some(update) = update {
             request = request.json(update);
+        }
+        self.authenticated_request(request).await
+    }
+
+    async fn authenticated_request(&mut self, request: RequestBuilder) -> Result<Response> {
+        if self.access_token.is_none() && self.refresh().await?.is_none() {
+            return Err(IdentityError::Unauthorized);
         }
         // All commands hold the same session mutex, including through rotation.
         let first = authorized_request(
@@ -314,6 +345,8 @@ async fn send(request: RequestBuilder) -> Result<Response> {
         status if status.is_success() => Ok(response),
         StatusCode::BAD_REQUEST => Err(IdentityError::InvalidInput),
         StatusCode::UNAUTHORIZED => Err(IdentityError::Unauthorized),
+        StatusCode::NOT_FOUND => Err(IdentityError::NotFound),
+        StatusCode::CONFLICT => Err(IdentityError::Conflict),
         StatusCode::TOO_MANY_REQUESTS => Err(IdentityError::RateLimited),
         _ => Err(IdentityError::Unavailable),
     }

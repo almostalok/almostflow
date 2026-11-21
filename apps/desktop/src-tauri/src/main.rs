@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod execution;
 mod google;
 mod identity;
 
@@ -32,6 +33,10 @@ fn main() {
             google::google_identity_available,
             google::authenticate_google,
             google::cancel_google_identity,
+            execution::list_tasks,
+            execution::list_projects,
+            execution::create_task,
+            execution::complete_task,
         ])
         .run(tauri::generate_context!())
         .expect("failed to run almostflow desktop");

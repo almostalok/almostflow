@@ -11,6 +11,7 @@
     "dev:frontend": "vite"
   },
   "dependencies": {
+    "@almostflow/contracts": "workspace:*",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
