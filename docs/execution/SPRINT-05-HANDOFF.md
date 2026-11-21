@@ -28,3 +28,7 @@ Use the accepted identity, date, and reporting contracts. Health records are pri
 ## AF-051 review
 
 Workout logging passed the signed-in browser walkthrough from Today through start, ordered repetition and duration sets, finish, reload, and history. All 35 fresh PostgreSQL integration tests passed with 16 migrations, including ownership, concurrent retries, measurement validation, and history pagination. The production web build, lint, format checks and API build passed.
+
+## AF-052 review
+
+The nutrition browser walkthrough verified creating a food, logging fractional servings, editing the catalog, preserving earlier totals, removing a portion, and reloading the day's log. All 36 integration tests passed with fresh PostgreSQL and 17 migrations. Tests covered ownership, decimal math, exact retries, historical snapshots, and removal. The production web build, API build, lint, and formatting passed.

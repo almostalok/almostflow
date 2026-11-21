@@ -9,7 +9,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { api, session } from "../identity-api";
 import styles from "../tasks/workspace.module.css";
 import { GoalLinks } from "./links-panel";
-import { readAll } from "./requests";
+import { readAll } from "../execution-pages";
 
 type Ready = {
   status: "ready";

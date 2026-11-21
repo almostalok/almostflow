@@ -134,6 +134,7 @@ export default function Today() {
           <Link href="/tasks">Tasks</Link>
           <Link href="/analytics">Analytics</Link>
           <Link href="/workouts">Workouts</Link>
+          <Link href="/nutrition">Nutrition</Link>
           <Link href="/habits">Habits</Link>
           <Link href="/focus">Focus</Link>
           <Link href="/">Account</Link>

@@ -407,6 +407,7 @@ export default function Workouts() {
         <nav className={styles.controls} aria-label="Workspace">
           <Link href="/today">Today</Link>
           <Link href="/analytics">Analytics</Link>
+          <Link href="/nutrition">Nutrition</Link>
           <Link href="/">Account</Link>
         </nav>
       </header>

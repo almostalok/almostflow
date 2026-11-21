@@ -11,7 +11,7 @@ import type {
 import { useEffect, useState, type FormEvent } from "react";
 import { api } from "../identity-api";
 import styles from "../tasks/workspace.module.css";
-import { readAll } from "./requests";
+import { readAll } from "../execution-pages";
 
 type Kind = GoalLinkRecord["kind"];
 type Choice = { id: string; title: string };

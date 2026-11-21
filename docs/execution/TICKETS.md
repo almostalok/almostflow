@@ -130,13 +130,23 @@
 
 ## AF-052 Nutrition logging
 
-**Status** — Active. AF-051 passed the workout review.
+**Status** — Accepted. Browser verification, production build, and 36 PostgreSQL integration tests passed.
 
 **Scope** — Create and edit owned foods with nutrients per serving. Log a food portion on a local date as breakfast, lunch, dinner, or a snack. Save the food name, serving description, and nutrients with each portion so edits to the catalog preserve past totals. Calculate daily energy and macro totals from the saved portions.
 
 **Acceptance** — Verify ownership, decimal serving math, stable retries, removal, healthy empty states, and catalog edits preserving recorded totals. Walk through the signed-in browser workflow.
 
 **Scheduled separately** — Provider food catalogs and nutrition targets.
+
+## AF-053 Hydration and sleep
+
+**Status** — Active. AF-052 passed the nutrition review.
+
+**Scope** — Log water in milliliters and sleep as an explicit start and end interval. Use client-generated IDs for safe retries and the account time zone to place entries on a calendar date. Show daily hydration volume and sleep duration. Each record retains its source timestamps.
+
+**Acceptance** — Verify ownership, replay, removal, nonpositive measurement rejection, sleep across midnight and clock changes, and accurate daily totals on two dates. Walk through logging and reviewing both record types from the signed-in web workspace.
+
+**Scheduled separately** — Advice, targets, and provider import.
 
 ## Later tickets
 

@@ -1,5 +1,5 @@
 import type { ExecutionPage } from "@almostflow/contracts/execution";
-import { api } from "../identity-api";
+import { api } from "./identity-api";
 
 export async function readAll<T>(
   path: string,
@@ -15,7 +15,7 @@ export async function readAll<T>(
       signal,
       headers: { "X-Almostflow-Account": owner },
     });
-    if (!response.ok) throw new Error("Goal records unavailable");
+    if (!response.ok) throw new Error("Records unavailable");
     const { data }: { data: ExecutionPage<T> } = await response.json();
     records.push(...data.items);
     cursor = data.nextCursor;
