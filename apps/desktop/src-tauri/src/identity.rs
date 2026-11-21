@@ -424,7 +424,7 @@ async fn send(request: RequestBuilder) -> Result<Response> {
             }
             match response.json::<ErrorEnvelope>().await {
                 Ok(body) if body.error.code == "ACCOUNT_CHANGED" => {
-                    Err(IdentityError::Unauthorized)
+                    Err(IdentityError::AccountChanged)
                 }
                 Ok(_) => Err(IdentityError::Conflict),
                 Err(_) => Err(IdentityError::Unavailable),

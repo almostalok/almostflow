@@ -360,7 +360,7 @@ mod tests {
         let wrong_key = Outbox::open(
             directory.path(),
             "https://api.example.test",
-            &[7; 32],
+            &[9; 32],
             first,
         )
         .unwrap();
