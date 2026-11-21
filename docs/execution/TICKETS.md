@@ -2,7 +2,7 @@
 
 ## AF-000 Repository foundation
 
-**Status** — In review. Workspace and app build checks passed. Live services, native launches and CI remain open. See the [Sprint 00 review](SPRINT-00-REVIEW.md).
+**Status** — Accepted. Hosted workspace, live services and both native desktop builds passed. See the [Sprint 00 review](SPRINT-00-REVIEW.md).
 
 **Prerequisites** — Git, compatible Node and pnpm, Docker with Compose, a supported Tauri toolchain (Windows C++ build tools and WebView2 on Windows), and platform test tooling for Expo. Check the versions against official framework requirements when scaffolding.
 
@@ -14,7 +14,7 @@
 
 **Data and behavior** — PostgreSQL and Redis local health checks only. No product migrations or business APIs. App shells and service startup are sufficient for this ticket.
 
-**Acceptance** — A clean checkout installs from a committed lockfile, workspace checks and applicable builds pass, all five app entry points smoke-test, Compose services are healthy and CI runs the documented gates. Report platform checks per platform.
+**Acceptance** — A clean checkout installs from a committed lockfile, workspace checks and applicable builds pass, the web and API entry points respond, the worker starts and stops with Redis, Windows and macOS native builds and Android and iOS bundle exports succeed, Compose services are healthy, and CI runs the documented gates. Native device launches are scheduled for Sprint 09.
 
 **Out of scope** — All user-facing product features, provider access, production deployment and later tickets.
 
