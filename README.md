@@ -50,3 +50,7 @@ Development web origins default to localhost and IPv4 loopback on port 3000. Set
 Run the identity integration tests with `IDENTITY_TEST_DATABASE_URL` pointing to a **disposable**, migrated PostgreSQL database on IPv4 loopback. Build the API before running `node --test tests/identity-api.integration.mjs`. The tests create fixture accounts.
 
 The web app serves sign-in at both "/" and "/signin". When developing locally, open it at "http://127.0.0.1:3000" with the API on port 3001. Production builds use a same-origin API by default. Set NEXT_PUBLIC_ALMOSTFLOW_API_ORIGIN at build time for a separate same-site API origin. Enable the Google button with NEXT_PUBLIC_ALMOSTFLOW_GOOGLE_SIGN_IN=true only after configuring the server OAuth client.
+
+### Mobile identity
+
+The Android emulator uses `http://10.0.2.2:3001` in development. The iOS simulator uses `http://127.0.0.1:3001`. Set `EXPO_PUBLIC_ALMOSTFLOW_API_ORIGIN` to a reachable HTTPS origin for physical devices and release builds. Build native apps with the Expo SecureStore plugin enabled. The access credential stays in memory and the refresh credential uses the platform secure store.

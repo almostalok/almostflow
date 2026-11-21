@@ -1,6 +1,6 @@
 # Sprint 01 — Identity handoff
 
-**Status** — Active. AF-011 passed on clean PostgreSQL. AF-012 password and session integration tests passed locally and in hosted PostgreSQL. AF-013 web callback passes simulated Google and PostgreSQL integration tests. Web registration, sign-in, session restoration, and sign-out passed browser checks against PostgreSQL. The new design baseline is approved. Web onboarding saves display name and time zone, resumes after reload, and passed browser and PostgreSQL tests. Native sign-in and onboarding remain open. Live Google verification requires a registered Google Cloud OAuth client.
+**Status** — Active. AF-011 passed on clean PostgreSQL. AF-012 password and session integration tests passed locally and in hosted PostgreSQL. AF-013 web callback passes simulated Google and PostgreSQL integration tests. Web registration, sign-in, session restoration, and sign-out passed browser checks against PostgreSQL. The new design baseline is approved. Web onboarding saves display name and time zone, resumes after reload, and passed browser and PostgreSQL tests. Mobile password sign-in and onboarding export for Android and iOS and passed PostgreSQL testing with a simulated secure vault. Native device verification and desktop sign-in remain open. Live Google verification requires a registered Google Cloud OAuth client.
 
 ## Work order
 
