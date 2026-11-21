@@ -13,6 +13,7 @@ enum DevicePlatform {
 }
 
 model User {
+  workouts              WorkoutSession[]
   analyticsDays         ExecutionAnalyticsDay[]
   goals                 Goal[]
   googleCalendar        GoogleCalendarConnection?
@@ -427,4 +428,32 @@ model ExecutionAnalyticsDay {
   user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, timezone, day])
+}
+
+model WorkoutSession {
+  userId    String       @db.Uuid
+  id        String       @db.Uuid
+  title     String
+  startedAt DateTime     @db.Timestamptz(3)
+  endedAt   DateTime?    @db.Timestamptz(3)
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sets      WorkoutSet[]
+
+  @@id([userId, id])
+  @@index([userId, startedAt, id])
+}
+
+model WorkoutSet {
+  userId          String         @db.Uuid
+  sessionId       String         @db.Uuid
+  id              String         @db.Uuid
+  exerciseName    String
+  position        Int
+  reps            Int?
+  loadKg          Decimal?       @db.Decimal(8, 3)
+  durationSeconds Int?
+  session         WorkoutSession @relation(fields: [userId, sessionId], references: [userId, id], onDelete: Cascade)
+
+  @@id([userId, sessionId, id])
+  @@unique([userId, sessionId, position])
 }

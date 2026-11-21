@@ -22,6 +22,12 @@ import {
   milestoneRecordSchema,
 } from "@almostflow/contracts/goals";
 
+import {
+  workoutHistorySchema,
+  workoutSessionSchema,
+  workoutSetSchema,
+} from "@almostflow/contracts/health";
+
 const main = fileURLToPath(new URL("../dist/main.js", import.meta.url));
 const origin = "http://127.0.0.1:3000";
 const databaseUrl = process.env.IDENTITY_TEST_DATABASE_URL;
@@ -2355,5 +2361,163 @@ test(
       2,
     );
     assert.equal((await report("daily")).rebuiltAt, null);
+  },
+);
+
+test(
+  "manual workouts enforce ownership, metrics, replay, finish chronology, and ordered history",
+  { skip: !databaseUrl },
+  async (t) => {
+    const { request, pool, account } = await fixture(t);
+    const a = await account();
+    const b = await account();
+    const owner = { token: a.token };
+    const root = "/workouts/sessions";
+    const input = {
+      id: randomUUID(),
+      title: "Morning work",
+      startedAt: "2026-03-13T10:30:00.000+05:30",
+    };
+    const path = root + "/" + input.id;
+    const create = (body = input, options = owner) =>
+      request(root, { ...options, method: "POST", body });
+    const concurrent = await Promise.all([create(), create()]);
+    assert.deepEqual(concurrent.map((r) => r.status).sort(), [200, 201]);
+    const session = workoutSessionSchema.parse(
+      await data(
+        concurrent.find((r) => r.status === 201),
+        201,
+      ),
+    );
+    assert.equal(session.startedAt, "2026-03-13T05:00:00.000Z");
+    assert.equal(session.status, "IN_PROGRESS");
+    assert.equal((await create({ ...input, title: "Different" })).status, 409);
+    assert.equal(
+      (
+        await create({
+          ...input,
+          id: randomUUID(),
+          startedAt: "2026-02-30T05:00:00Z",
+        })
+      ).status,
+      400,
+    );
+    assert.equal(
+      (
+        await create({
+          ...input,
+          id: randomUUID(),
+          startedAt: "0000-02-02T05:00:00Z",
+        })
+      ).status,
+      400,
+    );
+
+    const push = (body, options = owner) =>
+      request(path + "/sets", { ...options, method: "POST", body });
+    const finish = (endedAt, options = owner) =>
+      request(path + "/finish", {
+        ...options,
+        method: "POST",
+        body: { endedAt },
+      });
+    const lift = {
+      id: randomUUID(),
+      exerciseName: "Press",
+      reps: 12,
+      loadKg: 22.125,
+    };
+    const timer = {
+      id: randomUUID(),
+      exerciseName: "Plank",
+      durationSeconds: 60,
+    };
+    assert.equal((await push(lift, { token: b.token })).status, 404);
+    assert.equal(
+      (await finish("2026-03-13T05:15:00Z", { token: b.token })).status,
+      404,
+    );
+    assert.deepEqual(
+      (await data(await request(root, { token: b.token }), 200)).items,
+      [],
+    );
+    await assert.rejects(
+      pool.query(
+        `INSERT INTO "WorkoutSet" ("userId","sessionId","id","exerciseName","position","reps")
+     VALUES ($1,$2,$3,'Foreign',1,10)`,
+        [b.userId, input.id, randomUUID()],
+      ),
+      { code: "23503" },
+    );
+    assert.equal(
+      (await push({ id: randomUUID(), exerciseName: "No metrics" })).status,
+      400,
+    );
+    assert.equal((await push({ ...lift, loadKg: 22.1234 })).status, 400);
+    assert.equal((await push({ ...lift, reps: 1001 })).status, 400);
+    assert.equal(
+      (await push({ ...lift, exerciseName: "Press\0" })).status,
+      400,
+    );
+    assert.equal((await create({ ...input, title: "Session\0" })).status, 400);
+    assert.equal(
+      (await push({ ...timer, durationSeconds: 86401 })).status,
+      400,
+    );
+
+    const setOne = workoutSetSchema.parse(await data(await push(lift), 201));
+    assert.equal(setOne.loadKg, 22.125);
+    assert.equal(setOne.position, 1);
+    assert.equal((await push({ ...lift, reps: 10 })).status, 409);
+    const repeat = await Promise.all([push(timer), push(timer)]);
+    assert.deepEqual(repeat.map((r) => r.status).sort(), [200, 201]);
+    const setTwo = workoutSetSchema.parse(
+      await data(
+        repeat.find((r) => r.status === 201),
+        201,
+      ),
+    );
+    assert.equal(setTwo.position, 2);
+    assert.equal((await finish("2026-03-13T05:00:00Z")).status, 400);
+
+    const laterInput = {
+      id: randomUUID(),
+      title: "Second session",
+      startedAt: "2026-03-13T07:00:00Z",
+    };
+    await data(await create(laterInput), 201);
+    const lived = await Promise.all([
+      finish("2026-03-13T05:15:00Z"),
+      finish("2026-03-13T05:15:00+00:00"),
+    ]);
+    const done = workoutSessionSchema.parse(await data(lived[0], 200));
+    assert.deepEqual(await data(lived[1], 200), done);
+    assert.equal(done.status, "COMPLETED");
+    assert.deepEqual(done.sets, [setOne, setTwo]);
+    assert.equal((await finish("2026-03-13T05:20:00Z")).status, 409);
+    assert.equal((await push({ ...lift, id: randomUUID() })).status, 409);
+    assert.deepEqual(await data(await push(lift), 200), setOne);
+
+    const page = workoutHistorySchema.parse(
+      await data(await request(root + "?limit=1", owner), 200),
+    );
+    assert.deepEqual(
+      page.items.map((item) => item.id),
+      [laterInput.id],
+    );
+    assert.ok(page.nextCursor);
+    const history = workoutHistorySchema.parse(
+      await data(
+        await request(root + "?limit=1&cursor=" + page.nextCursor, owner),
+        200,
+      ),
+    );
+    assert.deepEqual(history.items, [done]);
+    assert.equal(history.nextCursor, null);
+    assert.equal((await request(root + "?limit=51", owner)).status, 400);
+    assert.equal(
+      (await request(root, { ...owner, expectedOwner: b.userId })).status,
+      409,
+    );
   },
 );

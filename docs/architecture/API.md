@@ -179,3 +179,9 @@ The calendar includes each occurrence's original date in `recurrence.day`. Use t
 `GET /v1/analytics/daily`, `/weekly`, and `/monthly` accept an optional `day` and use the selected account's time zone. Reports include the inclusive period, daily rows, and totals. Weeks start Monday. Tasks, completed focus sessions, goals, and milestones count on their local completion date. Habit check-ins and approved plans count on their stored date.
 
 `POST /v1/analytics/rebuild` accepts `{ period, day }` and replaces the selected period's day snapshots transactionally. Reports read current source records. `rebuiltAt` is the oldest rebuild timestamp across the covered snapshots and stays null until each covered date has a snapshot in the viewing time zone.
+
+## AF-051 workout logging
+
+`GET /v1/workouts/sessions` returns paginated workout sessions in reverse start order, with exercise sets in saved order. Start a workout using a client-generated ID and an explicit start timestamp. Add a set at `POST /v1/workouts/sessions/{id}/sets` with its own stable ID and at least one positive repetition, load, or duration measurement. Loads use kilograms and durations use seconds.
+
+`POST /v1/workouts/sessions/{id}/finish` records an end timestamp after the start and closes the workout to new sets. Retrying the same start, set, or finish uses the same payload.

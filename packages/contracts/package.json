@@ -7,7 +7,8 @@
     ".": "./dist/identity.js",
     "./execution": "./dist/execution.js",
     "./goals": "./dist/goals.js",
-    "./analytics": "./dist/analytics.js"
+    "./analytics": "./dist/analytics.js",
+    "./health": "./dist/health.js"
   },
   "types": "./dist/identity.d.ts",
   "scripts": {
