@@ -1,6 +1,6 @@
 # Sprint 02 — Core execution handoff
 
-**Status** — Queued behind Sprint 01 acceptance.
+**Status** — Active. AF-021, tasks and projects, is first.
 
 ## Work order
 
