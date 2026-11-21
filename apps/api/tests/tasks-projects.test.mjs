@@ -1429,3 +1429,225 @@ test(
     assert.deepEqual(await list("2026-03-13"), []);
   },
 );
+
+test(
+  "Google Calendar consent and sync are isolated, encrypted, and recover atomically with fixture data",
+  { skip: !databaseUrl },
+  async (t) => {
+    const { request, account, pool } = await fixture(t);
+    const { createHash, randomBytes } = await import("node:crypto");
+    const { GoogleCalendarError } =
+      await import("../dist/integrations/google-calendar.js");
+    const { GoogleCalendarStore } =
+      await import("../dist/integrations/google-calendar-store.js");
+    const { GoogleCalendarService } =
+      await import("../dist/integrations/google-calendar-service.js");
+    const a = await account();
+    const b = await account();
+    const expectedDisabled = {
+      enabled: false,
+      connected: false,
+      syncedAt: null,
+    };
+    const resource = "/integrations/google-calendar";
+    assert.deepEqual(
+      await data(await request(resource, { token: a.token }), 200),
+      expectedDisabled,
+    );
+    assert.equal(
+      (await request(resource + "/events", { token: a.token })).status,
+      404,
+    );
+    assert.equal(
+      (await request(resource + "/start", { method: "POST", token: a.token }))
+        .status,
+      404,
+    );
+    assert.equal(
+      (await request(resource, { token: a.token, expectedOwner: b.userId }))
+        .status,
+      409,
+    );
+
+    const sessionId = async ({ userId }) => {
+      const { rows } = await pool.query(
+        'SELECT "id" FROM "Session" WHERE "userId" = $1',
+        [userId],
+      );
+      return rows[0].id;
+    };
+    const aSession = await sessionId(a);
+    const bSession = await sessionId(b);
+    const token = "fixture refresh secret";
+    const scope = "https://www.googleapis.com/auth/calendar.events.readonly";
+    let challenge;
+    let refreshRevoked = false;
+    let revokeFails = false;
+    let exchangeCount = 0;
+    const revoked = [];
+    const called = [];
+    const event = (id, status = "confirmed") => ({
+      id,
+      status,
+      summary: id,
+      start: { date: "2026-11-21" },
+      end: { date: "2026-11-22" },
+      originalStartTime: null,
+      recurringEventId: null,
+      recurrence: [],
+    });
+    const page = (items, nextPageToken = null, nextSyncToken = null) => ({
+      items,
+      nextPageToken,
+      nextSyncToken,
+    });
+    let pull = async () => page([], null, "empty");
+    const provider = {
+      authorizationUrl: ({ state, codeChallenge }) => {
+        challenge = codeChallenge;
+        return "https://accounts.google.com/o/oauth2/v2/auth?state=" + state;
+      },
+      exchangeCode: async ({ code, codeVerifier }) => {
+        exchangeCount++;
+        assert.equal(code, "fixture code");
+        assert.equal(
+          createHash("sha256").update(codeVerifier).digest("base64url"),
+          challenge,
+        );
+        return {
+          accessToken: "fixture-access",
+          refreshToken: token,
+          expiresIn: 3600,
+          scopes: [scope],
+        };
+      },
+      refresh: async (credential) => {
+        assert.equal(credential, token);
+        if (refreshRevoked) throw new GoogleCalendarError("GRANT_REVOKED");
+        return {
+          accessToken: "fixture-access",
+          refreshToken: null,
+          expiresIn: 3600,
+          scopes: [scope],
+        };
+      },
+      listPage: async (input) => {
+        assert.equal(input.accessToken, "fixture-access");
+        called.push([input.syncToken, input.pageToken]);
+        return pull(input);
+      },
+      revoke: async (credential) => {
+        revoked.push(credential);
+        if (revokeFails) throw new GoogleCalendarError("TEMPORARY");
+      },
+    };
+    const store = new GoogleCalendarStore(pool);
+    const service = new GoogleCalendarService(store, provider, randomBytes(32));
+    const callback = (started, changes = {}) => ({
+      state: new URL(started.authorizationUrl).searchParams.get("state"),
+      binding: started.binding,
+      code: "fixture code",
+      ...changes,
+    });
+
+    const denied = await service.begin(a.userId, aSession);
+    assert.equal(
+      await service.complete(callback(denied, { error: "access_denied" })),
+      "denied",
+    );
+    assert.equal(await service.complete(callback(denied)), "invalid");
+    assert.equal(exchangeCount, 0);
+    const attempt = await service.begin(a.userId, aSession);
+    assert.equal(
+      await service.complete(callback(attempt, { binding: denied.binding })),
+      "invalid",
+    );
+    assert.equal(await service.complete(callback(attempt)), "connected");
+    assert.equal(await service.complete(callback(attempt)), "invalid");
+    assert.equal(await service.begin(a.userId, aSession), null);
+    const initial = await store.grant(a.userId);
+    assert.equal(initial.cursor, null);
+    assert.notEqual(initial.refreshToken, token);
+    assert.equal(await store.grant(b.userId), undefined);
+
+    const abandoned = await service.begin(b.userId, bSession);
+    await pool.query(
+      'UPDATE "Session" SET "revokedAt" = CURRENT_TIMESTAMP WHERE "id" = $1',
+      [bSession],
+    );
+    assert.equal(await service.complete(callback(abandoned)), "invalid");
+    assert.equal(exchangeCount, 1);
+
+    pull = async ({ pageToken }) =>
+      pageToken
+        ? page([event("alpha"), event("beta")], null, "cursor-1")
+        : page([event("alpha")], "page-2");
+    assert.equal(await service.sync(a.userId), "applied");
+    assert.deepEqual(called.splice(0), [
+      [undefined, undefined],
+      [undefined, "page-2"],
+    ]);
+    assert.equal((await store.grant(a.userId)).cursor, "cursor-1");
+    assert.deepEqual(
+      (await store.events(a.userId)).map(({ id }) => id),
+      ["alpha", "beta"],
+    );
+    assert.deepEqual(await store.events(b.userId), []);
+
+    pull = async ({ pageToken }) => {
+      if (pageToken) throw new GoogleCalendarError("TEMPORARY");
+      return page([event("partial")], "unfinished");
+    };
+    await assert.rejects(service.sync(a.userId), { code: "TEMPORARY" });
+    assert.equal((await store.grant(a.userId)).cursor, "cursor-1");
+    assert.deepEqual(
+      (await store.events(a.userId)).map(({ id }) => id),
+      ["alpha", "beta"],
+    );
+
+    pull = async ({ syncToken }) => {
+      if (syncToken) throw new GoogleCalendarError("CURSOR_EXPIRED");
+      return page(
+        [event("gamma"), event("gone", "cancelled")],
+        null,
+        "cursor-2",
+      );
+    };
+    assert.equal(await service.sync(a.userId), "applied");
+    assert.deepEqual(
+      (await store.events(a.userId)).map(({ id }) => id),
+      ["gamma"],
+    );
+    assert.equal((await store.grant(a.userId)).cursor, "cursor-2");
+
+    refreshRevoked = true;
+    assert.equal(await service.sync(a.userId), "revoked");
+    assert.deepEqual(await store.events(a.userId), []);
+    assert.equal(await store.grant(a.userId), undefined);
+    refreshRevoked = false;
+
+    const reconnect = await service.begin(a.userId, aSession);
+    assert.equal(await service.complete(callback(reconnect)), "connected");
+    let entered;
+    let release;
+    const pending = new Promise((resolve) => {
+      entered = resolve;
+    });
+    const canComplete = new Promise((resolve) => {
+      release = resolve;
+    });
+    pull = async () => {
+      entered();
+      await canComplete;
+      return page([event("late")], null, "late-cursor");
+    };
+    const inFlight = service.sync(a.userId);
+    await pending;
+    revokeFails = true;
+    assert.equal(await service.disconnect(a.userId), false);
+    release();
+    assert.equal(await inFlight, "stale");
+    assert.deepEqual(revoked, [token]);
+    assert.deepEqual(await store.events(a.userId), []);
+  },
+);

@@ -35,6 +35,16 @@ import { HabitController } from "./execution/habits.js";
 import { TaskSyncController } from "./execution/sync.js";
 import { TimeBlockController } from "./execution/time-blocks.js";
 import { ExecutionStore } from "./execution/store.js";
+import {
+  GOOGLE_CALENDAR_RUNTIME,
+  GoogleCalendarController,
+} from "./integrations/google-calendar-controller.js";
+import {
+  GoogleCalendarService,
+  readGoogleCalendarConfig,
+} from "./integrations/google-calendar-service.js";
+import { GoogleCalendarStore } from "./integrations/google-calendar-store.js";
+import { GoogleCalendarProvider } from "./integrations/google-calendar.js";
 import type { Pool } from "pg";
 
 @Controller()
@@ -53,6 +63,7 @@ async function bootstrap(): Promise<void> {
 
   const auth = readAuthConfig(process.env);
   const google = readGoogleWebConfig(process.env, auth);
+  const calendar = readGoogleCalendarConfig(process.env, auth);
   const nativeReturns = readNativeGoogleReturns(
     process.env,
     google !== undefined,
@@ -72,6 +83,7 @@ async function bootstrap(): Promise<void> {
       DailyPlanController,
       TodayController,
       TimeBlockController,
+      GoogleCalendarController,
     ],
     providers: [
       { provide: AUTH_CONFIG, useValue: auth },
@@ -88,6 +100,24 @@ async function bootstrap(): Promise<void> {
         provide: ExecutionStore,
         inject: [DATABASE_POOL],
         useFactory: (pool: Pool) => new ExecutionStore(pool),
+      },
+      {
+        provide: GOOGLE_CALENDAR_RUNTIME,
+        inject: [DATABASE_POOL],
+        useFactory: (pool: Pool) => {
+          if (!calendar) return null;
+          const store = new GoogleCalendarStore(pool);
+          const provider = new GoogleCalendarProvider(calendar);
+          return {
+            store,
+            service: new GoogleCalendarService(
+              store,
+              provider,
+              calendar.encryptionKey,
+            ),
+            webOrigin: calendar.webOrigin,
+          };
+        },
       },
       {
         provide: GOOGLE_WEB_FLOW,

@@ -13,19 +13,21 @@ enum DevicePlatform {
 }
 
 model User {
+  googleCalendar        GoogleCalendarConnection?
+  googleCalendarConsent GoogleCalendarConsent?
   timeBlocks            TimeBlock[]
   taskSyncHead          TaskSyncHead?
   taskSyncChanges       TaskSyncChange[]
   dailyPlans            DailyPlan[]
-  id                    String           @id @default(uuid()) @db.Uuid
-  email                 String           @unique
-  emailVerifiedAt       DateTime?        @db.Timestamptz(3)
+  id                    String                    @id @default(uuid()) @db.Uuid
+  email                 String                    @unique
+  emailVerifiedAt       DateTime?                 @db.Timestamptz(3)
   passwordHash          String?
   displayName           String?
   timezone              String?
-  onboardingCompletedAt DateTime?        @db.Timestamptz(3)
-  createdAt             DateTime         @default(now()) @db.Timestamptz(3)
-  updatedAt             DateTime         @updatedAt @db.Timestamptz(3)
+  onboardingCompletedAt DateTime?                 @db.Timestamptz(3)
+  createdAt             DateTime                  @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime                  @updatedAt @db.Timestamptz(3)
   identities            AuthIdentity[]
   devices               Device[]
   projects              Project[]
@@ -61,14 +63,15 @@ model Device {
 }
 
 model Session {
-  id          String              @id @default(uuid()) @db.Uuid
-  deviceId    String              @db.Uuid
-  userId      String              @db.Uuid
-  createdAt   DateTime            @default(now()) @db.Timestamptz(3)
-  expiresAt   DateTime            @db.Timestamptz(3)
-  revokedAt   DateTime?           @db.Timestamptz(3)
-  device      Device              @relation(fields: [deviceId, userId], references: [id, userId], onDelete: Cascade)
-  credentials RefreshCredential[]
+  googleCalendarConsents GoogleCalendarConsent[]
+  id                     String                  @id @default(uuid()) @db.Uuid
+  deviceId               String                  @db.Uuid
+  userId                 String                  @db.Uuid
+  createdAt              DateTime                @default(now()) @db.Timestamptz(3)
+  expiresAt              DateTime                @db.Timestamptz(3)
+  revokedAt              DateTime?               @db.Timestamptz(3)
+  device                 Device                  @relation(fields: [deviceId, userId], references: [id, userId], onDelete: Cascade)
+  credentials            RefreshCredential[]
 
   @@index([userId, revokedAt])
   @@index([deviceId, userId])
@@ -218,6 +221,41 @@ model TimeBlockException {
   @@id([userId, blockId, originalDay])
   @@index([userId, startsAt, endsAt])
   @@index([userId, taskId])
+}
+
+model GoogleCalendarConnection {
+  userId       String                @id @db.Uuid
+  generation   String                @db.Uuid
+  revision     BigInt                @default(0)
+  cursor       String?
+  refreshToken String
+  connectedAt  DateTime              @default(now()) @db.Timestamptz(3)
+  syncedAt     DateTime?             @db.Timestamptz(3)
+  user         User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  events       GoogleCalendarEvent[]
+}
+
+model GoogleCalendarEvent {
+  userId     String                   @db.Uuid
+  id         String
+  event      Json                     @db.JsonB
+  connection GoogleCalendarConnection @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@id([userId, id])
+}
+
+model GoogleCalendarConsent {
+  userId      String    @id @db.Uuid
+  sessionId   String    @db.Uuid
+  stateHash   String    @unique
+  bindingHash String
+  verifier    String
+  expiresAt   DateTime  @db.Timestamptz(3)
+  consumedAt  DateTime? @db.Timestamptz(3)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session     Session   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
 }
 
 model DailyHabit {

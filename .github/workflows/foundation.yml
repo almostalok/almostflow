@@ -28,6 +28,7 @@ jobs:
       - run: node --test apps/mobile/tests/task-model.test.mjs
       - run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test apps/web/tests/calendar-local-time.test.mjs
       - run: node --test apps/api/tests/calendar-recurrence.test.mjs
+      - run: node --test apps/api/tests/google-calendar.test.mjs
       - run: docker compose -f infra/compose.yaml config --quiet
       - run: docker compose -f infra/compose.yaml up -d --wait --wait-timeout 120
       - run: docker compose -f infra/compose.yaml exec -T postgres psql -U almostflow -d almostflow -v ON_ERROR_STOP=1 -c 'SELECT 1;'
