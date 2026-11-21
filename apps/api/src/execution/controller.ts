@@ -116,6 +116,7 @@ export class ProjectController {
   @Header("Cache-Control", "no-store")
   async get(@Req() request: IncomingMessage, @Param("id") id: string) {
     const { user } = await this.auth.authenticated(request);
+    requireExpectedOwner(request, user.id);
     return { data: await this.store.get("Project", user.id, recordId(id)) };
   }
 
@@ -204,6 +205,7 @@ export class TaskController {
     @Query() query: Record<string, unknown>,
   ) {
     const { user } = await this.auth.authenticated(request);
+    requireExpectedOwner(request, user.id);
     return { data: await this.store.list("Task", user.id, readPage(query)) };
   }
 
@@ -211,6 +213,7 @@ export class TaskController {
   @Header("Cache-Control", "no-store")
   async get(@Req() request: IncomingMessage, @Param("id") id: string) {
     const { user } = await this.auth.authenticated(request);
+    requireExpectedOwner(request, user.id);
     return { data: await this.store.get("Task", user.id, recordId(id)) };
   }
 

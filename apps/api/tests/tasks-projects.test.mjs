@@ -642,6 +642,13 @@ test(
       (await data(await request("/tasks", { token: other.token }), 200)).items,
       [],
     );
+    for (const resource of ["/tasks", "/projects"]) {
+      const response = await request(resource, {
+        ...headers,
+        token: other.token,
+      });
+      assert.equal((await data(response, 409)).code, "ACCOUNT_CHANGED");
+    }
     const project = {
       id: randomUUID(),
       title: "Do not move to another account",
