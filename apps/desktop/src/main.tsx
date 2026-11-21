@@ -25,6 +25,7 @@ function Identity() {
   const [googleEnabled, setGoogleEnabled] = useState(false);
   const [googlePending, setGooglePending] = useState(false);
   const [notice, setNotice] = useState("");
+  const [editing, setEditing] = useState<"name" | "timezone" | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -59,11 +60,13 @@ function Identity() {
     };
   }, []);
 
-  const step = account?.onboardingCompletedAt
-    ? "complete"
-    : account?.displayName
-      ? "timezone"
-      : "name";
+  const step =
+    editing ??
+    (account?.onboardingCompletedAt
+      ? "complete"
+      : account?.displayName
+        ? "timezone"
+        : "name");
   const registering = mode === "register";
   const title =
     loadState === "ready"
@@ -140,8 +143,12 @@ function Identity() {
     setPending(true);
     try {
       setAccount(await saveProfile(update));
+      setEditing(null);
     } catch (error) {
-      if (error === "unauthorized") setAccount(null);
+      if (error === "unauthorized") {
+        setEditing(null);
+        setAccount(null);
+      }
       setNotice(identityNotice(error, "profile"));
     } finally {
       setPending(false);
@@ -259,7 +266,31 @@ function Identity() {
         {loadState === "ready" && account && (
           <>
             {step === "complete" ? (
-              <p>{account.email}</p>
+              <>
+                <p>{account.email}</p>
+                <button
+                  className="secondary"
+                  type="button"
+                  disabled={pending}
+                  onClick={() => {
+                    setNotice("");
+                    setEditing("name");
+                  }}
+                >
+                  Edit display name
+                </button>
+                <button
+                  className="secondary"
+                  type="button"
+                  disabled={pending}
+                  onClick={() => {
+                    setNotice("");
+                    setEditing("timezone");
+                  }}
+                >
+                  Edit time zone
+                </button>
+              </>
             ) : (
               <form className="form" key={step} onSubmit={submitProfile}>
                 {step === "name" ? (
@@ -268,6 +299,7 @@ function Identity() {
                     <input
                       id="displayName"
                       name="displayName"
+                      defaultValue={account.displayName ?? ""}
                       autoComplete="name"
                       maxLength={80}
                       required
@@ -282,6 +314,7 @@ function Identity() {
                       autoComplete="off"
                       spellCheck={false}
                       defaultValue={
+                        account.timezone ??
                         Intl.DateTimeFormat().resolvedOptions().timeZone
                       }
                       aria-describedby="timezone-hint"
@@ -296,9 +329,11 @@ function Identity() {
                 <button className="primary" type="submit" disabled={pending}>
                   {pending
                     ? "Please wait…"
-                    : step === "name"
-                      ? "Continue"
-                      : "Finish setup"}
+                    : editing
+                      ? "Save changes"
+                      : step === "name"
+                        ? "Continue"
+                        : "Finish setup"}
                 </button>
               </form>
             )}
@@ -306,9 +341,16 @@ function Identity() {
               className="secondary"
               type="button"
               disabled={pending}
-              onClick={() => void endSession()}
+              onClick={
+                editing
+                  ? () => {
+                      setEditing(null);
+                      setNotice("");
+                    }
+                  : () => void endSession()
+              }
             >
-              Sign out
+              {editing ? "Cancel" : "Sign out"}
             </button>
           </>
         )}

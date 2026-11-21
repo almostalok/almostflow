@@ -34,6 +34,7 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [restoring, setRestoring] = useState(true);
   const [notice, setNotice] = useState("");
+  const [editing, setEditing] = useState<"name" | "timezone" | null>(null);
 
   useEffect(() => {
     let current = true;
@@ -71,6 +72,7 @@ export default function App() {
         error instanceof IdentityError &&
         error.status === 401
       ) {
+        setEditing(null);
         setProfile(null);
         setNotice("Your session expired. Sign in to continue.");
       } else {
@@ -81,8 +83,8 @@ export default function App() {
     }
   }
 
-  const settingUp = profile && !profile.onboardingCompletedAt;
-  const needsName = settingUp && !profile.displayName;
+  const settingUp = profile && (!profile.onboardingCompletedAt || editing);
+  const needsName = editing ? editing === "name" : !profile?.displayName;
   const title = restoring
     ? "Restoring session…"
     : settingUp
@@ -108,7 +110,7 @@ export default function App() {
           <Text style={styles.wordmark}>almostflow.</Text>
         </View>
         <View style={styles.panel}>
-          {settingUp && (
+          {settingUp && !editing && (
             <Text style={styles.muted}>Step {needsName ? 1 : 2} of 2</Text>
           )}
           <Text accessibilityRole="header" style={styles.title}>
@@ -209,16 +211,25 @@ export default function App() {
                 </Text>
               )}
               <Action
-                label={needsName ? "Continue" : "Finish setup"}
+                label={
+                  editing
+                    ? "Save changes"
+                    : needsName
+                      ? "Continue"
+                      : "Finish setup"
+                }
                 disabled={busy || !(needsName ? name : timezone).trim()}
                 onPress={() =>
                   void run(
-                    () =>
-                      saveSetup(
+                    async () => {
+                      const updated = await saveSetup(
                         needsName
                           ? { step: "name", displayName: name }
                           : { step: "timezone", timezone },
-                      ),
+                      );
+                      setEditing(null);
+                      return updated;
+                    },
                     "Check the entered value and try again.",
                     true,
                   )
@@ -228,18 +239,42 @@ export default function App() {
           )}
           {profile && (
             <>
-              {profile.onboardingCompletedAt && (
-                <Text style={styles.muted}>{profile.email}</Text>
+              {profile.onboardingCompletedAt && !editing && (
+                <>
+                  <Text style={styles.muted}>{profile.email}</Text>
+                  <Action
+                    secondary
+                    label="Edit display name"
+                    disabled={busy}
+                    onPress={() => {
+                      setName(profile.displayName ?? "");
+                      setNotice("");
+                      setEditing("name");
+                    }}
+                  />
+                  <Action
+                    secondary
+                    label="Edit time zone"
+                    disabled={busy}
+                    onPress={() => {
+                      setTimezone(profile.timezone ?? "UTC");
+                      setNotice("");
+                      setEditing("timezone");
+                    }}
+                  />
+                </>
               )}
               <Action
                 secondary
-                label="Sign out"
+                label={editing ? "Cancel" : "Sign out"}
                 disabled={busy}
                 onPress={() =>
-                  void run(async () => {
-                    await signOut();
-                    return null;
-                  }, "Couldn’t sign out. Check your connection and try again.")
+                  editing
+                    ? (setEditing(null), setNotice(""))
+                    : void run(async () => {
+                        await signOut();
+                        return null;
+                      }, "Couldn’t sign out. Check your connection and try again.")
                 }
               />
             </>

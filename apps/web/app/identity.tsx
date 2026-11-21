@@ -152,6 +152,8 @@ export default function Identity() {
   const [mode, setMode] = useState<Mode>("login");
   const [account, setAccount] = useState<Account | null>(null);
   const [pending, setPending] = useState(true);
+  const [editing, setEditing] = useState<"name" | "timezone" | null>(null);
+  const editName = editing ? editing === "name" : !account?.displayName;
   const [notice, setNotice] = useState("");
   const googleEnabled =
     process.env.NEXT_PUBLIC_ALMOSTFLOW_GOOGLE_SIGN_IN === "true";
@@ -213,7 +215,7 @@ export default function Identity() {
     event.preventDefault();
     if (!account) return;
     const fields = new FormData(event.currentTarget);
-    const payload = account.displayName
+    const payload = !editName
       ? { step: "timezone", timezone: fields.get("timezone") }
       : { step: "name", displayName: fields.get("displayName") };
     setNotice("");
@@ -225,8 +227,11 @@ export default function Identity() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      if (response.ok) setAccount(await readAccount(response));
-      else if (response.status === 401) {
+      if (response.ok) {
+        setAccount(await readAccount(response));
+        setEditing(null);
+      } else if (response.status === 401) {
+        setEditing(null);
         setAccount(null);
         setNotice("Your session expired. Sign in to continue.");
       } else setNotice("Check the entered value and try again.");
@@ -289,33 +294,32 @@ export default function Identity() {
         aria-labelledby="identity-title"
         aria-busy={pending}
       >
-        {account && !account.onboardingCompletedAt ? (
+        {account && (!account.onboardingCompletedAt || editing) ? (
           <>
-            <p className={styles.hint}>
-              Step {account.displayName ? 2 : 1} of 2
-            </p>
+            {!editing && (
+              <p className={styles.hint}>Step {editName ? 1 : 2} of 2</p>
+            )}
             <h2 id="identity-title">
-              {account.displayName
-                ? "Set your time zone"
-                : "What should we call you?"}
+              {!editName ? "Set your time zone" : "What should we call you?"}
             </h2>
             <p className={styles.description}>
-              {account.displayName
+              {!editName
                 ? "Your time zone keeps dates and reminders aligned with your day."
                 : "This name appears in your workspace."}
             </p>
             <form
-              key={account.displayName ? "timezone" : "name"}
+              key={editName ? "name" : "timezone"}
               className={styles.form}
               onSubmit={saveProfile}
             >
-              {account.displayName ? (
+              {!editName ? (
                 <>
                   <label htmlFor="timezone">Time zone</label>
                   <input
                     id="timezone"
                     name="timezone"
                     defaultValue={
+                      account.timezone ??
                       Intl.DateTimeFormat().resolvedOptions().timeZone
                     }
                     maxLength={100}
@@ -332,6 +336,7 @@ export default function Identity() {
                   <input
                     id="displayName"
                     name="displayName"
+                    defaultValue={account.displayName ?? ""}
                     autoComplete="nickname"
                     maxLength={80}
                     required
@@ -343,16 +348,27 @@ export default function Identity() {
                 className={styles.primary}
                 disabled={pending}
               >
-                {account.displayName ? "Finish setup" : "Continue"}
+                {editing
+                  ? "Save changes"
+                  : editName
+                    ? "Continue"
+                    : "Finish setup"}
               </button>
             </form>
             <button
               type="button"
               className={styles.toggle}
               disabled={pending}
-              onClick={signOut}
+              onClick={
+                editing
+                  ? () => {
+                      setEditing(null);
+                      setNotice("");
+                    }
+                  : signOut
+              }
             >
-              Sign out
+              {editing ? "Cancel" : "Sign out"}
             </button>
           </>
         ) : account ? (
@@ -363,6 +379,22 @@ export default function Identity() {
                 : "You’re signed in"}
             </h2>
             <p className={styles.description}>{account.email}</p>
+            <button
+              type="button"
+              className={styles.toggle}
+              disabled={pending}
+              onClick={() => setEditing("name")}
+            >
+              Edit display name
+            </button>
+            <button
+              type="button"
+              className={styles.toggle}
+              disabled={pending}
+              onClick={() => setEditing("timezone")}
+            >
+              Edit time zone
+            </button>
             <DeviceSessions />
             <button
               className={styles.primary}
