@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { Pool } from "pg";
+import { analyticsReportSchema } from "@almostflow/contracts/analytics";
 import {
   calendarDayRecordSchema,
   calendarEventRecordSchema,
@@ -2148,5 +2149,211 @@ test(
       204,
     );
     assert.equal((await owner(links)).status, 404);
+  },
+);
+
+test(
+  "execution analytics derives owned local periods and atomically rebuilds daily snapshots",
+  { skip: !databaseUrl },
+  async (t) => {
+    const { request, account, pool } = await fixture(t);
+    const a = await account();
+    const b = await account();
+    const owner = (path, options) =>
+      request(path, { ...options, token: a.token });
+    const other = (path, options) =>
+      request(path, { ...options, token: b.token });
+    const day = "2024-11-03";
+    const timezone = "America/New_York";
+    await pool.query('UPDATE "User" SET "timezone" = $2 WHERE "id" = $1', [
+      a.userId,
+      timezone,
+    ]);
+    const task = async (accountId, completedAt, deletedAt = null) => {
+      const id = randomUUID();
+      await pool.query(
+        `INSERT INTO "Task" ("userId", "id", "title", "status", "completedAt", "deletedAt", "creationFingerprint")
+         VALUES ($1, $2, 'Analytics task', 'COMPLETED', $3, $4, 'fixture')`,
+        [accountId, id, completedAt, deletedAt],
+      );
+      return id;
+    };
+    const boundary = await task(a.userId, "2024-11-03T04:00:00Z");
+    await task(a.userId, "2024-11-03T03:59:59.999Z");
+    await task(a.userId, "2024-11-03T05:30:00Z");
+    await task(a.userId, "2024-11-03T06:30:00Z");
+    await task(a.userId, "2024-11-04T05:00:00Z");
+    await task(a.userId, "2024-11-03T09:00:00Z", "2024-11-03T10:00:00Z");
+    await task(b.userId, "2024-11-03T13:00:00Z");
+
+    const habit = randomUUID();
+    await pool.query(
+      `INSERT INTO "DailyHabit" ("userId", "id", "name", "timezone", "archivedAt")
+       VALUES ($1, $2, 'Archived habit', 'Pacific/Auckland', '2024-11-04T04:00:00Z')`,
+      [a.userId, habit],
+    );
+    await pool.query(
+      `INSERT INTO "HabitCheckIn" ("userId", "habitId", "day", "checkedAt")
+       VALUES ($1, $2, $3, '2024-11-02T11:00:00Z')`,
+      [a.userId, habit, day],
+    );
+    await pool.query(
+      `INSERT INTO "DailyPlan" ("userId", "day", "timezone", "approvedAt")
+       VALUES ($1, $2, 'Pacific/Auckland', '2024-11-01T22:00:00Z'),
+              ($1, '2024-11-02', 'UTC', NULL)`,
+      [a.userId, day],
+    );
+    await pool.query(
+      `INSERT INTO "FocusSession" ("userId", "id", "startedAt", "endedAt") VALUES
+       ($1, gen_random_uuid(), '2024-11-03T03:59:00.100Z', '2024-11-03T04:01:00.999Z'),
+       ($1, gen_random_uuid(), '2024-11-03T05:00:00.100Z', '2024-11-03T05:00:02.899Z'),
+       ($1, gen_random_uuid(), '2024-11-03T06:00:00.000Z', '2024-11-03T06:00:01.999Z'),
+       ($1, gen_random_uuid(), '2024-11-03T08:00:00Z', NULL),
+       ($2, gen_random_uuid(), '2024-11-03T08:00:00Z', '2024-11-03T09:00:00Z')`,
+      [a.userId, b.userId],
+    );
+    const activeGoal = randomUUID();
+    const deletedGoal = randomUUID();
+    await pool.query(
+      `INSERT INTO "Goal" ("userId", "id", "title", "completedAt", "completedFromVersion", "version", "creationFingerprint", "deletedAt")
+       VALUES ($1, $2, 'Active goal', '2024-11-03T06:30:00Z', 1, 2, 'fixture', NULL),
+              ($1, $3, 'Deleted goal', '2024-11-03T06:30:00Z', 1, 3, 'fixture', '2024-11-03T08:00:00Z')`,
+      [a.userId, activeGoal, deletedGoal],
+    );
+    await pool.query(
+      `INSERT INTO "GoalMilestone" ("userId", "id", "goalId", "title", "position", "completedAt", "completedFromVersion", "version", "creationFingerprint")
+       VALUES ($1, gen_random_uuid(), $2, 'Active milestone', 1, '2024-11-03T06:30:00Z', 1, 2, 'fixture'),
+              ($1, gen_random_uuid(), $3, 'Hidden milestone', 1, '2024-11-03T06:30:00Z', 1, 2, 'fixture')`,
+      [a.userId, activeGoal, deletedGoal],
+    );
+
+    async function report(period, date = day, via = owner) {
+      return analyticsReportSchema.parse(
+        await data(await via(`/analytics/${period}?day=${date}`), 200),
+      );
+    }
+    async function rebuild(period, date = day) {
+      return analyticsReportSchema.parse(
+        await data(
+          await owner("/analytics/rebuild", {
+            method: "POST",
+            body: { period, day: date },
+          }),
+          200,
+        ),
+      );
+    }
+
+    const daily = await report("daily");
+    const totals = {
+      tasksCompleted: 3,
+      habitCheckIns: 1,
+      focusSeconds: 123,
+      approvedPlans: 1,
+      goalsCompleted: 1,
+      milestonesCompleted: 1,
+    };
+    assert.deepEqual(daily, {
+      period: "daily",
+      timezone,
+      fromDay: day,
+      toDay: day,
+      days: [{ day, ...totals }],
+      totals,
+      rebuiltAt: null,
+    });
+    const weekly = await report("weekly");
+    assert.equal(weekly.fromDay, "2024-10-28");
+    assert.equal(weekly.toDay, day);
+    assert.equal(weekly.days.length, 7);
+    assert.deepEqual(weekly.totals, { ...totals, tasksCompleted: 4 });
+    const monthly = await report("monthly");
+    assert.equal(monthly.fromDay, "2024-11-01");
+    assert.equal(monthly.toDay, "2024-11-30");
+    assert.equal(monthly.days.length, 30);
+    assert.deepEqual(monthly.totals, { ...totals, tasksCompleted: 5 });
+    const foreign = await report("daily", day, other);
+    assert.equal(foreign.timezone, "UTC");
+    assert.deepEqual(foreign.totals, {
+      tasksCompleted: 1,
+      habitCheckIns: 0,
+      focusSeconds: 3600,
+      approvedPlans: 0,
+      goalsCompleted: 0,
+      milestonesCompleted: 0,
+    });
+    assert.equal((await request("/analytics/daily?day=" + day)).status, 401);
+    assert.equal((await owner("/analytics/daily?day=2024-02-30")).status, 400);
+    assert.equal(
+      (await owner("/analytics/daily?day=" + day + "&day=" + day)).status,
+      400,
+    );
+    assert.equal(
+      (
+        await owner("/analytics/rebuild", {
+          method: "POST",
+          expectedOwner: b.userId,
+          body: { period: "daily", day },
+        })
+      ).status,
+      409,
+    );
+
+    const source = async () =>
+      (
+        await pool.query(
+          'SELECT to_jsonb(t) AS value FROM "Task" t WHERE "userId" = $1 AND "id" = $2',
+          [a.userId, boundary],
+        )
+      ).rows[0].value;
+    const prior = await source();
+    const rebuiltDay = await rebuild("daily");
+    assert.ok(rebuiltDay.rebuiltAt);
+    assert.equal((await report("weekly")).rebuiltAt, null);
+    const attempts = await Promise.all([rebuild("weekly"), rebuild("weekly")]);
+    for (const result of attempts) {
+      assert.deepEqual(result.totals, weekly.totals);
+      assert.ok(result.rebuiltAt);
+    }
+    assert.ok((await report("weekly")).rebuiltAt);
+    assert.equal((await report("daily", day, other)).rebuiltAt, null);
+    assert.deepEqual(await source(), prior);
+    const snapshots = async () =>
+      (
+        await pool.query(
+          `SELECT "tasksCompleted" FROM "ExecutionAnalyticsDay" WHERE "userId" = $1 AND "timezone" = $2
+       ORDER BY "day"`,
+          [a.userId, timezone],
+        )
+      ).rows.map(({ tasksCompleted }) => tasksCompleted);
+    assert.deepEqual(await snapshots(), [0, 0, 0, 0, 0, 1, 3]);
+
+    assert.equal(
+      (await owner("/tasks/" + boundary, { method: "DELETE", version: "1" }))
+        .status,
+      204,
+    );
+    assert.equal((await report("daily")).totals.tasksCompleted, 2);
+    assert.equal((await snapshots()).at(-1), 3);
+    assert.equal((await rebuild("daily")).totals.tasksCompleted, 2);
+    assert.equal((await snapshots()).at(-1), 2);
+    assert.ok((await source()).deletedAt);
+
+    await pool.query('UPDATE "User" SET "timezone" = $2 WHERE "id" = $1', [
+      a.userId,
+      "America/St_Johns",
+    ]);
+    await task(a.userId, "2009-11-01T02:30:00Z");
+    await task(a.userId, "2009-11-01T02:31:00Z");
+    await task(a.userId, "2009-11-01T03:30:00Z");
+    assert.equal(
+      (await report("daily", "2009-10-31")).totals.tasksCompleted,
+      1,
+    );
+    assert.equal(
+      (await report("daily", "2009-11-01")).totals.tasksCompleted,
+      2,
+    );
+    assert.equal((await report("daily")).rebuiltAt, null);
   },
 );

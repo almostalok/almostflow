@@ -6,7 +6,8 @@
   "exports": {
     ".": "./dist/identity.js",
     "./execution": "./dist/execution.js",
-    "./goals": "./dist/goals.js"
+    "./goals": "./dist/goals.js",
+    "./analytics": "./dist/analytics.js"
   },
   "types": "./dist/identity.d.ts",
   "scripts": {

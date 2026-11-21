@@ -2,6 +2,8 @@ import "reflect-metadata";
 
 import { Controller, Get, Module } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
+import { AnalyticsController } from "./analytics/controller.js";
+import { AnalyticsStore } from "./analytics/store.js";
 import {
   AUTH_CONFIG,
   AuthController,
@@ -75,6 +77,7 @@ async function bootstrap(): Promise<void> {
   @Module({
     controllers: [
       HealthController,
+      AnalyticsController,
       AuthController,
       GoogleWebController,
       GoogleNativeController,
@@ -90,6 +93,7 @@ async function bootstrap(): Promise<void> {
       GoogleCalendarController,
     ],
     providers: [
+      AnalyticsStore,
       GoalStore,
       GoalLinkStore,
       { provide: AUTH_CONFIG, useValue: auth },

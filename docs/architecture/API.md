@@ -173,3 +173,9 @@ The calendar includes each occurrence's original date in `recurrence.day`. Use t
 `GET /v1/goals/{id}/links` returns the goal's links and derived `taskCount` and `completedTaskCount`. A task contributes once even when linked directly and through a project. Deleted records contribute zero. Their links remain available for removal.
 
 `POST /v1/goals/{id}/links` accepts a client-generated `id`, a `kind` of `TASK` or `PROJECT`, and the owned `recordId`. `DELETE /v1/goals/{id}/links/{linkId}` takes the quoted link version. Removing a link retains its source task or project.
+
+## AF-043 execution analytics
+
+`GET /v1/analytics/daily`, `/weekly`, and `/monthly` accept an optional `day` and use the selected account's time zone. Reports include the inclusive period, daily rows, and totals. Weeks start Monday. Tasks, completed focus sessions, goals, and milestones count on their local completion date. Habit check-ins and approved plans count on their stored date.
+
+`POST /v1/analytics/rebuild` accepts `{ period, day }` and replaces the selected period's day snapshots transactionally. Reports read current source records. `rebuiltAt` is the oldest rebuild timestamp across the covered snapshots and stays null until each covered date has a snapshot in the viewing time zone.
