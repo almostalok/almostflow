@@ -364,6 +364,7 @@ export default function Health() {
           <Link href="/today">Today</Link>
           <Link href="/workouts">Workouts</Link>
           <Link href="/nutrition">Nutrition</Link>
+          <Link href="/health/body">Body measurements</Link>
           <Link href="/">Account</Link>
         </nav>
       </header>

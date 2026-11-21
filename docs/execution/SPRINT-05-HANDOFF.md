@@ -36,3 +36,7 @@ The nutrition browser walkthrough verified creating a food, logging fractional s
 ## AF-053 review
 
 The browser walkthrough confirmed different water totals on adjacent dates, bedtime and wake time across midnight, removal, and reload. Thirty-seven integration tests passed on fresh PostgreSQL with 18 migrations. Tests verified owner isolation, retry behavior, UTC fallback, timestamp preservation, exact daylight-saving boundaries, and spring-forward sleep duration. The production web build and lint and formatting checks passed.
+
+## AF-054 review
+
+The browser verified weight and waist entries, exact change between dates, type filtering, removal, and reload. All 38 integration tests passed on fresh PostgreSQL with 19 migrations, including canonical units, input bounds, owner isolation, repeated midnight, decimal arithmetic, and exact retries. Production build, lint and formatting passed.

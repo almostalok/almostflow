@@ -150,13 +150,23 @@
 
 ## AF-054 Body measurements
 
-**Status** — Active. AF-053 passed the hydration and sleep review.
+**Status** — Accepted. Browser verification, production build, and 38 PostgreSQL integration tests passed.
 
 **Scope** — Record private body weight in kilograms, waist in centimeters, and body fat as a percentage. Keep manual measurement timestamps and stable IDs. Display the date-ordered measurements for one type and the change between the first and latest records in the selected range.
 
 **Acceptance** — Verify canonical units and input bounds, two-account isolation, stable retries, local date boundaries, removal, and the first-to-latest change. Walk through the signed-in measurement log.
 
 **Scheduled separately** — Provider imports and interpretive or clinical recommendations.
+
+## AF-055 Health provider readiness
+
+**Status** — Active. AF-054 passed the measurements review.
+
+**Scope** — Describe Apple HealthKit and Android Health Connect capabilities and bind provider access to explicit account and device consent. Exercise availability, denied permission, consent and revocation with fixtures. Keep unconfigured providers disabled and manual tracking available.
+
+**Acceptance** — Verify platform and scope checks, account ownership, consent repair after newer revocation, and unavailable provider behavior. Preserve source and device attribution in the contract.
+
+**Scheduled separately** — Native bridge installation, physical-device permission and import verification, and live health syncing.
 
 ## Later tickets
 
