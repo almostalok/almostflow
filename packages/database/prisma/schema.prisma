@@ -13,6 +13,7 @@ enum DevicePlatform {
 }
 
 model User {
+  bodyMeasurements      BodyMeasurement[]
   waterLogs             WaterLog[]
   sleepLogs             SleepLog[]
   nutritionFoods        NutritionFood[]
@@ -536,4 +537,24 @@ model SleepLog {
 
   @@id([userId, id])
   @@index([userId, endedAt, id])
+}
+
+enum BodyMeasurementKind {
+  WEIGHT
+  WAIST
+  BODY_FAT
+}
+
+model BodyMeasurement {
+  userId     String              @db.Uuid
+  id         String              @db.Uuid
+  kind       BodyMeasurementKind
+  value      Decimal             @db.Decimal(7, 3)
+  measuredAt DateTime            @db.Timestamptz(3)
+  deletedAt  DateTime?           @db.Timestamptz(3)
+  version    BigInt              @default(1)
+  user       User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, id])
+  @@index([userId, kind, measuredAt, id])
 }

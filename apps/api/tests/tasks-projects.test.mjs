@@ -23,6 +23,8 @@ import {
 } from "@almostflow/contracts/goals";
 
 import {
+  bodyMeasurementHistorySchema,
+  bodyMeasurementRecordSchema,
   foodHistorySchema,
   foodRecordSchema,
   mealRecordSchema,
@@ -2939,5 +2941,160 @@ test(
       items: [],
       totalSeconds: 0,
     });
+  },
+);
+
+test(
+  "body measurements maintain canonical units, local range ordering, exact delta and private retries",
+  { skip: !databaseUrl },
+  async (t) => {
+    const { request, account } = await fixture(t);
+    const a = await account(),
+      b = await account();
+    const owner = { token: a.token },
+      foreign = { token: b.token };
+    await data(
+      await request("/me", {
+        ...owner,
+        method: "PATCH",
+        body: { step: "name", displayName: "Measurement fixture" },
+      }),
+      200,
+    );
+    await data(
+      await request("/me", {
+        ...owner,
+        method: "PATCH",
+        body: { step: "timezone", timezone: "America/St_Johns" },
+      }),
+      200,
+    );
+    const route = "/health/body-measurements";
+    const post = (body, options = owner) =>
+      request(route, { ...options, method: "POST", body });
+    const result = (options, kind, from, to) =>
+      request(route + "?" + new URLSearchParams({ kind, from, to }), options);
+    const add = async (value, measuredAt, kind = "WEIGHT", options = owner) =>
+      bodyMeasurementRecordSchema.parse(
+        await data(
+          await post({ id: randomUUID(), kind, value, measuredAt }, options),
+          201,
+        ),
+      );
+
+    const prior = await add(72.455, "2009-11-01T02:29:59.999Z");
+    const input = {
+      id: randomUUID(),
+      kind: "WEIGHT",
+      value: 72.315,
+      measuredAt: "2009-11-01T00:00:30-02:30",
+    };
+    const retry = await Promise.all([post(input), post(input)]);
+    assert.deepEqual(retry.map((r) => r.status).sort(), [200, 201]);
+    const first = bodyMeasurementRecordSchema.parse(
+      await data(
+        retry.find((r) => r.status === 201),
+        201,
+      ),
+    );
+    assert.equal(first.unit, "kg");
+    assert.equal(first.measuredAt, "2009-11-01T02:30:30.000Z");
+    assert.deepEqual(
+      await data(await post({ ...input, measuredAt: first.measuredAt }), 200),
+      first,
+    );
+    assert.equal((await post({ ...input, value: 72.316 })).status, 409);
+
+    const interleaved = await add(72.25, "2009-11-01T03:00:00Z");
+    const latest = await add(71.999, "2009-11-01T03:30:00Z");
+    await add(70.25, "2009-11-02T03:30:00Z");
+    const waist = await add(84.25, "2009-11-01T04:30:00Z", "WAIST");
+    const fat = await add(100, "2009-11-01T04:30:00Z", "BODY_FAT");
+    const other = await add(73.1, "2009-11-01T03:30:00Z", "WEIGHT", foreign);
+    assert.equal(waist.unit, "cm");
+    assert.equal(fat.unit, "%");
+    for (const criteria of [
+      { value: 0 },
+      { value: 1000.001 },
+      { value: 1.0001 },
+      { kind: "BODY_FAT", value: 100.001 },
+      { kind: "OTHER" },
+      { measuredAt: "2009-11-01" },
+    ]) {
+      assert.equal(
+        (await post({ ...input, id: randomUUID(), ...criteria })).status,
+        400,
+      );
+    }
+
+    const from = "2009-10-31",
+      to = "2009-11-01";
+    const day = bodyMeasurementHistorySchema.parse(
+      await data(await result(owner, "WEIGHT", to, to), 200),
+    );
+    assert.deepEqual(day, {
+      kind: "WEIGHT",
+      unit: "kg",
+      from: to,
+      to,
+      items: [first, latest],
+      change: -0.316,
+    });
+    const history = bodyMeasurementHistorySchema.parse(
+      await data(await result(owner, "WEIGHT", from, to), 200),
+    );
+    assert.deepEqual(history.items, [prior, first, interleaved, latest]);
+    assert.equal(history.change, -0.456);
+
+    for (const [kind, single] of [
+      ["WAIST", waist],
+      ["BODY_FAT", fat],
+    ]) {
+      const reading = bodyMeasurementHistorySchema.parse(
+        await data(await result(owner, kind, from, to), 200),
+      );
+      assert.deepEqual(reading.items, [single]);
+      assert.equal(reading.change, null);
+    }
+    const otherHistory = bodyMeasurementHistorySchema.parse(
+      await data(await result(foreign, "WEIGHT", from, to), 200),
+    );
+    assert.deepEqual(otherHistory.items, [other]);
+    assert.equal(otherHistory.change, null);
+    assert.equal(
+      (await result({ ...owner, expectedOwner: b.userId }, "WEIGHT", from, to))
+        .status,
+      409,
+    );
+    assert.equal((await result(owner, "WEIGHT", to, from)).status, 400);
+    assert.equal(
+      (await result(owner, "WEIGHT", "2026-01-01", "2026-04-03")).status,
+      200,
+    );
+    assert.equal(
+      (await result(owner, "WEIGHT", "2026-01-01", "2026-04-04")).status,
+      400,
+    );
+    assert.equal(
+      (await result(owner, "WEIGHT", "2026-02-30", "2026-03-04")).status,
+      400,
+    );
+
+    const remove = (options = owner, version = "1") =>
+      request(route + "/" + first.id, {
+        ...options,
+        method: "DELETE",
+        version,
+      });
+    assert.equal((await remove(foreign)).status, 404);
+    assert.equal((await remove(owner, "2")).status, 409);
+    assert.equal((await remove()).status, 204);
+    assert.equal((await remove()).status, 204);
+    assert.equal((await post(input)).status, 404);
+    const remaining = bodyMeasurementHistorySchema.parse(
+      await data(await result(owner, "WEIGHT", to, to), 200),
+    );
+    assert.deepEqual(remaining.items, [latest]);
+    assert.equal(remaining.change, null);
   },
 );

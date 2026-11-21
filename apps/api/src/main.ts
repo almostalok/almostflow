@@ -41,6 +41,7 @@ import { GoalController } from "./goals/controller.js";
 import { WorkoutController } from "./health/workouts.js";
 import { NutritionController } from "./health/nutrition.js";
 import { HealthLogsController } from "./health/logs.js";
+import { BodyMeasurementController } from "./health/body-measurements.js";
 import { GoalLinkStore } from "./goals/link-store.js";
 import { GoalStore } from "./goals/store.js";
 import {
@@ -96,6 +97,7 @@ async function bootstrap(): Promise<void> {
       WorkoutController,
       NutritionController,
       HealthLogsController,
+      BodyMeasurementController,
       GoogleCalendarController,
     ],
     providers: [

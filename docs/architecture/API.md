@@ -197,3 +197,9 @@ Foods use `GET` and `POST /v1/nutrition/foods` and versioned `PATCH /v1/nutritio
 `GET /v1/health/water?day=YYYY-MM-DD` returns water entries attributed by their logged time and the total milliliters on that account-local date. `GET /v1/health/sleep?day=YYYY-MM-DD` returns sleep entries attributed by wake time and their total elapsed seconds. UTC is the default time zone.
 
 Use a client-generated UUID and an explicit timestamp to log water. Sleep uses explicit start and wake instants and keeps both source timestamps. Delete a log entry with its quoted version. Exact retries preserve the existing entry or removal.
+
+## AF-054 body measurements
+
+`GET /v1/health/body-measurements` takes `kind`, `from`, and `to` and returns the ordered measurements across up to 93 account-local dates. It includes the canonical unit and the difference between the last and first values when at least two records exist.
+
+`POST /v1/health/body-measurements` takes a client-generated UUID, the measurement kind, value, and measured instant. Weight uses kilograms, waist uses centimeters, and body fat uses a percentage. Delete a measurement with its quoted version.

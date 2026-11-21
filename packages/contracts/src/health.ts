@@ -170,3 +170,65 @@ export type WaterRecord = z.output<typeof waterRecordSchema>;
 export type SleepRecord = z.output<typeof sleepRecordSchema>;
 export type WaterDayRecord = z.output<typeof waterDayRecordSchema>;
 export type SleepDayRecord = z.output<typeof sleepDayRecordSchema>;
+
+const bodyMeasurementKind = z.enum(["WEIGHT", "WAIST", "BODY_FAT"]);
+const bodyMeasurementUnit = z.enum(["kg", "cm", "%"]);
+const maxBodyMeasurementValue = { WEIGHT: 1000, WAIST: 1000, BODY_FAT: 100 };
+export const bodyMeasurementUnits = {
+  WEIGHT: "kg",
+  WAIST: "cm",
+  BODY_FAT: "%",
+} as const;
+const bodyMeasurementFields = {
+  id,
+  kind: bodyMeasurementKind,
+  value: z.number().positive().multipleOf(0.001),
+  measuredAt: timestamp,
+};
+export const bodyMeasurementCreateSchema = z
+  .strictObject(bodyMeasurementFields)
+  .refine(({ kind, value }) => value <= maxBodyMeasurementValue[kind]);
+export const bodyMeasurementRecordSchema = z
+  .strictObject({
+    ...bodyMeasurementFields,
+    unit: bodyMeasurementUnit,
+    version,
+  })
+  .refine(
+    ({ kind, unit, value }) =>
+      unit === bodyMeasurementUnits[kind] &&
+      value <= maxBodyMeasurementValue[kind],
+  );
+
+const bodyMeasurementDates = { from: healthDay, to: healthDay };
+export const bodyMeasurementQuerySchema = z
+  .strictObject({
+    kind: bodyMeasurementKind,
+    ...bodyMeasurementDates,
+  })
+  .refine(({ from, to }) => {
+    const difference =
+      Date.parse(to + "T00:00:00Z") - Date.parse(from + "T00:00:00Z");
+    return difference >= 0 && difference <= 92 * 86_400_000;
+  });
+export const bodyMeasurementHistorySchema = z
+  .strictObject({
+    kind: bodyMeasurementKind,
+    unit: bodyMeasurementUnit,
+    ...bodyMeasurementDates,
+    items: z.array(bodyMeasurementRecordSchema),
+    change: z.number().multipleOf(0.001).nullable(),
+  })
+  .refine(
+    ({ kind, unit, items }) =>
+      unit === bodyMeasurementUnits[kind] &&
+      items.every((item) => item.kind === kind),
+  );
+
+export type BodyMeasurementKind = z.output<typeof bodyMeasurementKind>;
+export type BodyMeasurementRecord = z.output<
+  typeof bodyMeasurementRecordSchema
+>;
+export type BodyMeasurementHistory = z.output<
+  typeof bodyMeasurementHistorySchema
+>;
