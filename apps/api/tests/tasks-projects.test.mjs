@@ -1265,6 +1265,30 @@ test(
       );
     }
     await pool.query('UPDATE "User" SET "timezone" = $1 WHERE "id" = $2', [
+      "America/St_Johns",
+      a.userId,
+    ]);
+    const rolledBack = await data(
+      await request("/events", {
+        token: a.token,
+        method: "POST",
+        body: {
+          id: randomUUID(),
+          title: "Rollback into the prior date",
+          startsAt: "2009-11-01T02:45:00Z",
+          endsAt: "2009-11-01T03:00:00Z",
+        },
+      }),
+      201,
+    );
+    const getDay = (day) =>
+      request("/events?day=" + day, { token: a.token }).then((r) =>
+        data(r, 200),
+      );
+    assert.deepEqual((await getDay("2009-11-01")).items, []);
+    assert.deepEqual((await getDay("2009-10-31")).items, [rolledBack]);
+
+    await pool.query('UPDATE "User" SET "timezone" = $1 WHERE "id" = $2', [
       "Pacific/Apia",
       a.userId,
     ]);
@@ -1292,5 +1316,116 @@ test(
         items: [],
       },
     );
+  },
+);
+
+test(
+  "recurring calendar blocks retain original dates after moves and support isolated cancellation",
+  { skip: !databaseUrl },
+  async (t) => {
+    const { request, account, pool } = await fixture(t);
+    const a = await account();
+    const b = await account();
+    const owner = { token: a.token };
+    const timezone = (zone) =>
+      pool.query('UPDATE "User" SET "timezone" = $1 WHERE "id" = $2', [
+        zone,
+        a.userId,
+      ]);
+    await timezone("America/New_York");
+
+    const id = randomUUID();
+    const input = {
+      id,
+      title: "Daily review",
+      startsAt: "2026-03-07T09:00:00-05:00",
+      endsAt: "2026-03-07T10:00:00-05:00",
+      repeat: { frequency: "DAILY", until: "2026-03-10" },
+    };
+    const create = (body) =>
+      request("/events", { ...owner, method: "POST", body });
+    assert.equal(
+      (
+        await create({
+          ...input,
+          repeat: { ...input.repeat, until: "2026-03-06" },
+        })
+      ).status,
+      400,
+    );
+    assert.equal(
+      (await create({ ...input, endsAt: "2026-03-08T12:00:00-04:00" })).status,
+      400,
+    );
+    const series = calendarEventRecordSchema.parse(
+      await data(await create(input), 201),
+    );
+    assert.deepEqual(await data(await create(input), 200), series);
+    assert.deepEqual(series.recurrence, {
+      day: "2026-03-07",
+      frequency: "DAILY",
+      timezone: "America/New_York",
+      until: "2026-03-10",
+      seriesVersion: "1",
+    });
+
+    const list = (day, auth = owner) =>
+      request("/events?day=" + day, auth)
+        .then((response) => data(response, 200))
+        .then((result) => calendarDayRecordSchema.parse(result).items);
+    const [next] = await list("2026-03-08");
+    assert.equal(next.startsAt, "2026-03-08T13:00:00.000Z");
+    assert.equal(next.recurrence.day, "2026-03-08");
+    assert.deepEqual(await list("2026-03-08", { token: b.token }), []);
+    const occurrence = (day) => "/events/" + id + "/occurrences/" + day;
+    const move = (auth) =>
+      request(occurrence("2026-03-08"), {
+        ...auth,
+        version: next.version,
+        method: "PATCH",
+        body: {
+          title: "Moved review",
+          startsAt: "2026-03-12T13:00:00Z",
+          endsAt: "2026-03-12T14:00:00Z",
+        },
+      });
+    assert.equal((await move({ token: b.token })).status, 404);
+    const moved = calendarEventRecordSchema.parse(
+      await data(await move(owner), 200),
+    );
+    assert.equal(moved.recurrence.day, next.recurrence.day);
+    assert.equal(moved.version, "2");
+    assert.equal((await move(owner)).status, 409);
+    assert.deepEqual(await list("2026-03-08"), []);
+    assert.deepEqual(await list("2026-03-12"), [moved]);
+
+    const cancel = () =>
+      request(occurrence("2026-03-09"), {
+        ...owner,
+        method: "DELETE",
+        version: "1",
+      });
+    assert.equal((await cancel()).status, 204);
+    assert.equal((await cancel()).status, 204);
+    assert.deepEqual(await list("2026-03-09"), []);
+    const [last] = await list("2026-03-10");
+    assert.equal(last.title, series.title);
+    assert.deepEqual(await list("2026-03-11"), []);
+
+    await timezone("Pacific/Kiritimati");
+    const [sameOccurrence] = await list("2026-03-11");
+    assert.deepEqual(sameOccurrence, last);
+    assert.equal(
+      (
+        await request("/events/" + id, {
+          ...owner,
+          method: "DELETE",
+          version: last.recurrence.seriesVersion,
+        })
+      ).status,
+      204,
+    );
+    assert.deepEqual(await list("2026-03-11"), []);
+    assert.deepEqual(await list("2026-03-13"), []);
   },
 );

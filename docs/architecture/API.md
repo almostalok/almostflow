@@ -155,3 +155,9 @@ Authenticated `GET /v1/events?day=YYYY-MM-DD` returns time blocks overlapping th
 `POST /v1/events` accepts a client-generated ID, title, start, end, and optional task ID. A new block returns 201 and an exact create replay returns 200. `GET /v1/events/{id}` retrieves an owned block. Pass the quoted block version in `If-Match` with `PATCH` or `DELETE`. Moving or deleting a block leaves the linked task's state and completion unchanged.
 
 The web form uses account-local time. It rejects times skipped during a clock change and uses the earlier occurrence when a newly entered wall time repeats.
+
+## AF-033 recurring time blocks
+
+Creating a block can include `repeat: { frequency: "DAILY" | "WEEKLY", until: "YYYY-MM-DD" | null }`. The series keeps the account's time zone from creation and repeats at the anchor's local start time. `until` includes that date in the series time zone. Each occurrence preserves elapsed duration up to 24 hours. A skipped wall time omits that occurrence. A repeated wall time picks the earlier instant for generated occurrences.
+
+The calendar includes each occurrence's original date in `recurrence.day`. Use that date and the occurrence version with `PATCH` or `DELETE /v1/events/{id}/occurrences/{day}`. Moving a date leaves its original key unchanged. Deleting the entire series uses `DELETE /v1/events/{id}` with `recurrence.seriesVersion`.

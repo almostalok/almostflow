@@ -22,6 +22,7 @@ import {
   type CalendarDayRecord,
   type CalendarEventRecord,
   type TimeBlockCreate,
+  type TimeBlockUpdate,
 } from "@almostflow/contracts/execution";
 import type { Pool, PoolClient } from "pg";
 import { AUTH_CONFIG } from "../auth/controller.js";
@@ -35,10 +36,23 @@ import {
   requireExpectedOwner,
   requireJson,
 } from "./controller.js";
+import {
+  calendarDayWindows,
+  recurrenceOccurrence,
+  recurrenceOccurrences,
+  seriesLocalDay,
+} from "./calendar-recurrence.js";
 
-type BlockRow = Omit<CalendarEventRecord, "startsAt" | "endsAt"> & {
+type Repeat = NonNullable<CalendarEventRecord["recurrence"]>;
+type BlockRow = Omit<
+  CalendarEventRecord,
+  "startsAt" | "endsAt" | "recurrence"
+> & {
   startsAt: Date;
   endsAt: Date;
+  recurrenceFrequency: Repeat["frequency"] | null;
+  recurrenceTimezone: string | null;
+  recurrenceUntil: string | null;
 };
 
 type StoredBlock = BlockRow & {
@@ -47,11 +61,41 @@ type StoredBlock = BlockRow & {
 };
 
 type BlockKey = [owner: string, id: string];
+type OccurrenceKey = [...BlockKey, day: string];
 
-const columns = '"id", "title", "taskId", "startsAt", "endsAt", "version"';
+type ExceptionRow = {
+  blockId: string;
+  day: string;
+  cancelled: boolean;
+  title: string | null;
+  taskId: string | null;
+  startsAt: Date | null;
+  endsAt: Date | null;
+  version: string;
+};
+
+const columns = `"id", "title", "taskId", "startsAt", "endsAt", "version",
+   "recurrenceFrequency", "recurrenceTimezone",
+   to_char("recurrenceUntil", 'YYYY-MM-DD') AS "recurrenceUntil"`;
+const exceptionColumns = `"blockId", to_char("originalDay", 'YYYY-MM-DD') AS day,
+    "cancelled", "title", "taskId", "startsAt", "endsAt", "version"`;
+
+function repeatFor(row: BlockRow, day?: string): Repeat | undefined {
+  const { recurrenceFrequency, recurrenceTimezone, recurrenceUntil, startsAt } =
+    row;
+  if (!recurrenceFrequency || !recurrenceTimezone) return undefined;
+  return {
+    day: day ?? seriesLocalDay(startsAt, recurrenceTimezone),
+    frequency: recurrenceFrequency,
+    timezone: recurrenceTimezone,
+    until: recurrenceUntil,
+    seriesVersion: row.version,
+  };
+}
 
 function serialize(row: BlockRow): CalendarEventRecord {
   const { id, title, taskId, startsAt, endsAt, version } = row;
+  const recurrence = repeatFor(row);
   return {
     id,
     title,
@@ -59,6 +103,7 @@ function serialize(row: BlockRow): CalendarEventRecord {
     startsAt: startsAt.toISOString(),
     endsAt: endsAt.toISOString(),
     version,
+    ...(recurrence && { recurrence }),
   };
 }
 
@@ -90,46 +135,116 @@ async function requireTask(
     throw authError(404, "NOT_FOUND", "Task not found.");
 }
 
-// An ambiguous midnight starts at the first occurrence. A missing midnight
-// starts at the first instant after the gap, or at the next date if skipped.
-const localDayBlocks = `WITH RECURSIVE midnights(midnight) AS (
-  VALUES ($2::date::timestamp), (($2::date + 1)::timestamp)
-), guesses AS (
-  SELECT midnight,
-         midnight AT TIME ZONE $3 AS normal,
-         ((midnight - interval '2 days') AT TIME ZONE $3) + interval '48 hours' AS prior,
-         ((midnight + interval '2 days') AT TIME ZONE $3) - interval '48 hours' AS following
-  FROM midnights
-), candidates AS (
-  SELECT *,
-         (SELECT min(candidate) FROM (VALUES (normal), (prior), (following)) AS v(candidate)
-          WHERE candidate AT TIME ZONE $3 = midnight) AS exact,
-         least(normal, prior, following) AS lo,
-         greatest(normal, prior, following) AS hi
-  FROM guesses
-), gap_search(midnight, lo, hi) AS (
-  SELECT midnight, lo, hi FROM candidates
-  WHERE exact IS NULL AND lo AT TIME ZONE $3 < midnight AND hi AT TIME ZONE $3 > midnight
-  UNION ALL
-  SELECT midnight,
-         CASE WHEN mid.value AT TIME ZONE $3 < midnight THEN mid.value ELSE lo END,
-         CASE WHEN mid.value AT TIME ZONE $3 < midnight THEN hi ELSE mid.value END
-  FROM gap_search
-  CROSS JOIN LATERAL (SELECT date_trunc('milliseconds', lo + (hi - lo) / 2) AS value) AS mid
-  WHERE hi - lo > interval '1 millisecond'
-), boundaries AS (
-  SELECT coalesce(exact, (
-    SELECT hi FROM gap_search g WHERE g.midnight = c.midnight
-      AND hi - lo <= interval '1 millisecond'
-  ), normal) AS boundary
-  FROM candidates c
-), bounds AS (
-  SELECT min(boundary) AS from_at, max(boundary) AS to_at FROM boundaries
-)
-SELECT ${columns} FROM "TimeBlock" CROSS JOIN bounds
-WHERE "userId" = $1 AND "deletedAt" IS NULL
-  AND from_at < to_at AND "startsAt" < to_at AND "endsAt" > from_at
-ORDER BY "startsAt", "endsAt", "id"`;
+function overrideRecord(
+  series: BlockRow,
+  exception: ExceptionRow,
+): CalendarEventRecord | undefined {
+  const recurrence = repeatFor(series, exception.day);
+  if (
+    !recurrence ||
+    exception.cancelled ||
+    exception.title === null ||
+    !exception.startsAt ||
+    !exception.endsAt
+  )
+    return undefined;
+  return {
+    id: series.id,
+    title: exception.title,
+    taskId: exception.taskId,
+    startsAt: exception.startsAt.toISOString(),
+    endsAt: exception.endsAt.toISOString(),
+    version: exception.version,
+    recurrence,
+  };
+}
+
+async function listBlocks(
+  client: PoolClient,
+  owner: string,
+  day: string,
+  timezone: string,
+): Promise<CalendarEventRecord[]> {
+  await client.query(
+    "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY",
+  );
+  const windows = calendarDayWindows(day, timezone);
+  if (windows.length === 0) return [];
+  const { fromAt } = windows[0];
+  const { toAt } = windows[windows.length - 1];
+  const overlaps = (startsAt: Date, endsAt: Date) =>
+    windows.some((window) => startsAt < window.toAt && endsAt > window.fromAt);
+
+  // A series date can differ from the viewing date. Include nearby exception keys
+  // for suppression and every moved occurrence that overlaps the actual view.
+  const { rows: exceptions } = await client.query<ExceptionRow>(
+    `SELECT ${exceptionColumns} FROM "TimeBlockException"
+     WHERE "userId" = $1 AND (
+       "originalDay" BETWEEN ($2::date - 3) AND ($2::date + 3)
+       OR ("startsAt" < $4 AND "endsAt" > $3)
+     )`,
+    [owner, day, fromAt, toAt],
+  );
+  const exceptionKeys = new Set(
+    exceptions.map(({ blockId, day }) => blockId + "." + day),
+  );
+  const moved = exceptions.filter(
+    ({ startsAt, endsAt, cancelled }) =>
+      !cancelled && startsAt && endsAt && overlaps(startsAt, endsAt),
+  );
+  const { rows } = await client.query<BlockRow>(
+    `SELECT ${columns} FROM "TimeBlock" WHERE "userId" = $1 AND "deletedAt" IS NULL
+     AND (
+       ("recurrenceFrequency" IS NULL AND "startsAt" < $4 AND "endsAt" > $3)
+       OR ("recurrenceFrequency" IS NOT NULL AND (
+         ("startsAt" < $4 AND ("recurrenceUntil" IS NULL OR "recurrenceUntil" >= $2::date - 3))
+         OR "id" = ANY($5::uuid[])
+       ))
+     )`,
+    [owner, day, fromAt, toAt, moved.map(({ blockId }) => blockId)],
+  );
+
+  const seriesById = new Map<string, BlockRow>();
+  const items: CalendarEventRecord[] = [];
+  for (const row of rows) {
+    const base = serialize(row);
+    if (!base.recurrence) {
+      if (overlaps(row.startsAt, row.endsAt)) items.push(base);
+      continue;
+    }
+    const { recurrence } = base;
+    seriesById.set(row.id, row);
+    for (const { day, startsAt, endsAt } of recurrenceOccurrences(
+      { ...base, ...recurrence },
+      fromAt,
+      toAt,
+    )) {
+      if (
+        !exceptionKeys.has(row.id + "." + day) &&
+        overlaps(new Date(startsAt), new Date(endsAt))
+      ) {
+        items.push({
+          ...base,
+          startsAt,
+          endsAt,
+          recurrence: { ...recurrence, day },
+        });
+      }
+    }
+  }
+  for (const exception of moved) {
+    const series = seriesById.get(exception.blockId);
+    const item = series && overrideRecord(series, exception);
+    if (item) items.push(item);
+  }
+  return items.sort(
+    (a, b) =>
+      a.startsAt.localeCompare(b.startsAt) ||
+      a.endsAt.localeCompare(b.endsAt) ||
+      a.id.localeCompare(b.id) ||
+      (a.recurrence?.day ?? "").localeCompare(b.recurrence?.day ?? ""),
+  );
+}
 
 function replayCreation(row: StoredBlock, fingerprint: string) {
   if (row.deletedAt) throw missing();
@@ -146,28 +261,133 @@ async function createBlock(
   client: PoolClient,
   owner: string,
   input: TimeBlockCreate,
+  timezone: string,
 ) {
-  const { id, title, startsAt, endsAt, taskId = null } = input;
+  const { id, title, startsAt, endsAt, taskId = null, repeat } = input;
   const key: BlockKey = [owner, id];
   const fingerprint = createHash("sha256")
-    .update(JSON.stringify([title, taskId, startsAt, endsAt]))
+    .update(
+      JSON.stringify([
+        title,
+        taskId,
+        startsAt,
+        endsAt,
+        ...(repeat ? [repeat.frequency, repeat.until] : []),
+      ]),
+    )
     .digest("hex");
   const existing = await lockBlock(client, key);
   if (existing) return replayCreation(existing, fingerprint);
 
+  if (repeat) {
+    const anchorDay = seriesLocalDay(new Date(startsAt), timezone);
+    if (
+      !planDateSchema.safeParse(anchorDay).success ||
+      Date.parse(endsAt) - Date.parse(startsAt) > 86_400_000 ||
+      (repeat.until && repeat.until < anchorDay)
+    )
+      throw invalidRequest();
+  }
   await requireTask(client, owner, taskId);
   const result = await client.query<BlockRow>(
     `INSERT INTO "TimeBlock"
-      ("userId", "id", "title", "taskId", "startsAt", "endsAt", "creationFingerprint")
-     VALUES ($1, $2, $3, $4, $5, $6, $7)
+      ("userId", "id", "title", "taskId", "startsAt", "endsAt", "creationFingerprint",
+       "recurrenceFrequency", "recurrenceTimezone", "recurrenceUntil")
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
      ON CONFLICT ("userId", "id") DO NOTHING RETURNING ${columns}`,
-    [...key, title, taskId, startsAt, endsAt, fingerprint],
+    [
+      ...key,
+      title,
+      taskId,
+      startsAt,
+      endsAt,
+      fingerprint,
+      repeat?.frequency ?? null,
+      repeat ? timezone : null,
+      repeat?.until ?? null,
+    ],
   );
   if (result.rows[0])
     return { record: serialize(result.rows[0]), created: true };
   const winner = await lockBlock(client, key);
   if (!winner) throw missing();
   return replayCreation(winner, fingerprint);
+}
+
+async function changeOccurrence(
+  client: PoolClient,
+  key: OccurrenceKey,
+  expectedVersion: string,
+  changes: TimeBlockUpdate | null,
+): Promise<CalendarEventRecord | undefined> {
+  const [owner, id, day] = key;
+  const row = await lockBlock(client, [owner, id]);
+  if (!row || row.deletedAt) throw missing();
+  const base = serialize(row);
+  const { recurrence } = base;
+  const original =
+    recurrence && recurrenceOccurrence({ ...base, ...recurrence }, day);
+  if (!original || !recurrence) throw missing();
+  const { rows } = await client.query<ExceptionRow>(
+    `SELECT ${exceptionColumns} FROM "TimeBlockException"
+     WHERE "userId" = $1 AND "blockId" = $2 AND "originalDay" = $3`,
+    key,
+  );
+  const exception = rows[0];
+  if (exception?.cancelled) {
+    if (!changes && BigInt(exception.version) === BigInt(expectedVersion) + 1n)
+      return;
+    throw missing();
+  }
+  const current = (exception && overrideRecord(row, exception)) ?? {
+    ...base,
+    startsAt: original.startsAt,
+    endsAt: original.endsAt,
+    recurrence: { ...recurrence, day },
+  };
+  if (current.version !== expectedVersion) throw changed();
+  const updated = changes ? { ...current, ...changes } : undefined;
+  if (updated) {
+    if (
+      updated.startsAt >= updated.endsAt ||
+      Date.parse(updated.endsAt) - Date.parse(updated.startsAt) > 86_400_000
+    )
+      throw invalidRequest();
+    if (
+      updated.title === current.title &&
+      updated.taskId === current.taskId &&
+      updated.startsAt === current.startsAt &&
+      updated.endsAt === current.endsAt
+    )
+      return current;
+    if (updated.taskId !== current.taskId)
+      await requireTask(client, owner, updated.taskId);
+  }
+  const nextVersion = String(BigInt(current.version) + 1n);
+  await client.query(
+    `INSERT INTO "TimeBlockException" ("userId", "blockId", "originalDay", "cancelled",
+        "title", "taskId", "startsAt", "endsAt", "version")
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+     ON CONFLICT ("userId", "blockId", "originalDay") DO UPDATE SET
+        "cancelled" = EXCLUDED."cancelled", "title" = EXCLUDED."title", "taskId" = EXCLUDED."taskId",
+        "startsAt" = EXCLUDED."startsAt", "endsAt" = EXCLUDED."endsAt", "version" = EXCLUDED."version"`,
+    [
+      ...key,
+      !updated,
+      updated?.title ?? null,
+      updated?.taskId ?? null,
+      updated?.startsAt ?? null,
+      updated?.endsAt ?? null,
+      nextVersion,
+    ],
+  );
+  return updated && { ...updated, version: nextVersion };
+}
+
+function occurrenceDay(value: string) {
+  const result = planDateSchema.safeParse(value);
+  if (!result.success) throw invalidRequest();
+  return result.data;
 }
 
 @Controller("v1/events")
@@ -196,12 +416,10 @@ export class TimeBlockController {
 
     const day = input.data;
     const timezone = user.timezone ?? "UTC";
-    const result = await this.pool.query<BlockRow>(localDayBlocks, [
-      user.id,
-      day,
-      timezone,
-    ]);
-    return { data: { day, timezone, items: result.rows.map(serialize) } };
+    const items = await transaction(this.pool, (client) =>
+      listBlocks(client, user.id, day, timezone),
+    );
+    return { data: { day, timezone, items } };
   }
 
   @Get(":id")
@@ -232,7 +450,7 @@ export class TimeBlockController {
     const input = timeBlockCreateSchema.safeParse(body);
     if (!input.success) throw invalidRequest();
     const { record, created } = await transaction(this.pool, (client) =>
-      createBlock(client, user.id, input.data),
+      createBlock(client, user.id, input.data, user.timezone ?? "UTC"),
     );
     response.statusCode = created ? 201 : 200;
     return { data: record };
@@ -256,6 +474,8 @@ export class TimeBlockController {
       const row = await lockBlock(client, key);
       if (!row || row.deletedAt) throw missing();
       if (row.version !== version) throw changed();
+      if (row.recurrenceFrequency)
+        throw authError(409, "RECURRING_BLOCK", "Edit a specific occurrence.");
       const original = serialize(row);
       const updated = { ...original, ...input.data };
       if (updated.startsAt >= updated.endsAt) throw invalidRequest();
@@ -308,5 +528,43 @@ export class TimeBlockController {
         key,
       );
     });
+  }
+
+  @Patch(":id/occurrences/:day")
+  @Header("Cache-Control", "no-store")
+  async editOccurrence(
+    @Req() request: IncomingMessage,
+    @Param("id") id: string,
+    @Param("day") day: string,
+    @Body() body: unknown,
+  ) {
+    const { user } = await this.auth.authenticated(request, true);
+    requireExpectedOwner(request, user.id);
+    requireJson(request);
+    const input = timeBlockUpdateSchema.safeParse(body);
+    if (!input.success) throw invalidRequest();
+    const key: OccurrenceKey = [user.id, recordId(id), occurrenceDay(day)];
+    const version = readVersion(request);
+    const data = await transaction(this.pool, (client) =>
+      changeOccurrence(client, key, version, input.data),
+    );
+    return { data };
+  }
+
+  @Delete(":id/occurrences/:day")
+  @HttpCode(204)
+  @Header("Cache-Control", "no-store")
+  async cancelOccurrence(
+    @Req() request: IncomingMessage,
+    @Param("id") id: string,
+    @Param("day") day: string,
+  ) {
+    const { user } = await this.auth.authenticated(request, true);
+    requireExpectedOwner(request, user.id);
+    const key: OccurrenceKey = [user.id, recordId(id), occurrenceDay(day)];
+    const version = readVersion(request);
+    await transaction(this.pool, (client) =>
+      changeOccurrence(client, key, version, null),
+    );
   }
 }

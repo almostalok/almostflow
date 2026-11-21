@@ -105,8 +105,19 @@ const blockInOrder = ({
   endsAt?: string;
 }) => startsAt === undefined || endsAt === undefined || startsAt < endsAt;
 
+const recurrenceFrequencySchema = z.enum(["DAILY", "WEEKLY"]);
+const repeatRuleSchema = z.strictObject({
+  frequency: recurrenceFrequencySchema,
+  until: planDateSchema.nullable().default(null),
+});
+
 export const timeBlockCreateSchema = z
-  .strictObject({ ...blockFields, id, taskId: blockFields.taskId.optional() })
+  .strictObject({
+    ...blockFields,
+    id,
+    taskId: blockFields.taskId.optional(),
+    repeat: repeatRuleSchema.optional(),
+  })
   .refine(blockInOrder);
 
 export const timeBlockUpdateSchema = z
@@ -116,7 +127,20 @@ export const timeBlockUpdateSchema = z
   .refine(blockInOrder);
 
 export const calendarEventRecordSchema = z
-  .strictObject({ ...blockFields, id, version: recordMetadata.version })
+  .strictObject({
+    ...blockFields,
+    id,
+    version: recordMetadata.version,
+    recurrence: z
+      .strictObject({
+        day: planDateSchema,
+        frequency: recurrenceFrequencySchema,
+        timezone: z.string().min(1),
+        until: planDateSchema.nullable(),
+        seriesVersion: recordMetadata.version,
+      })
+      .optional(),
+  })
   .refine(blockInOrder);
 
 export const calendarDayRecordSchema = z.strictObject({

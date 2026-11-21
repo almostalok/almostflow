@@ -151,48 +151,72 @@ model Project {
 }
 
 model Task {
+  timeBlockExceptions TimeBlockException[]
   timeBlocks          TimeBlock[]
   dailyPlanItems      DailyPlanItem[]
   focusSessions       FocusSession[]
-  userId              String          @db.Uuid
-  id                  String          @db.Uuid
-  projectId           String?         @db.Uuid
+  userId              String               @db.Uuid
+  id                  String               @db.Uuid
+  projectId           String?              @db.Uuid
   title               String
   description         String?
-  dueAt               DateTime?       @db.Timestamptz(3)
-  priority            TaskPriority    @default(NORMAL)
-  status              TaskStatus      @default(OPEN)
-  completedAt         DateTime?       @db.Timestamptz(3)
-  createdAt           DateTime        @default(now()) @db.Timestamptz(3)
-  updatedAt           DateTime        @default(now()) @updatedAt @db.Timestamptz(3)
-  deletedAt           DateTime?       @db.Timestamptz(3)
-  version             BigInt          @default(1)
+  dueAt               DateTime?            @db.Timestamptz(3)
+  priority            TaskPriority         @default(NORMAL)
+  status              TaskStatus           @default(OPEN)
+  completedAt         DateTime?            @db.Timestamptz(3)
+  createdAt           DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime             @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt           DateTime?            @db.Timestamptz(3)
+  version             BigInt               @default(1)
   creationFingerprint String
-  user                User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  project             Project?        @relation(fields: [userId, projectId], references: [userId, id], onDelete: NoAction, onUpdate: NoAction)
+  user                User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project             Project?             @relation(fields: [userId, projectId], references: [userId, id], onDelete: NoAction, onUpdate: NoAction)
 
   @@id([userId, id])
   @@index([userId, createdAt, id])
   @@index([userId, projectId])
+  @@index([userId, dueAt, id])
 }
 
 model TimeBlock {
-  userId              String    @db.Uuid
-  id                  String    @db.Uuid
-  taskId              String?   @db.Uuid
+  recurrenceFrequency String?
+  recurrenceTimezone  String?
+  recurrenceUntil     DateTime?            @db.Date
+  exceptions          TimeBlockException[]
+  userId              String               @db.Uuid
+  id                  String               @db.Uuid
+  taskId              String?              @db.Uuid
   title               String
-  startsAt            DateTime  @db.Timestamptz(3)
-  endsAt              DateTime  @db.Timestamptz(3)
-  createdAt           DateTime  @default(now()) @db.Timestamptz(3)
-  updatedAt           DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
-  deletedAt           DateTime? @db.Timestamptz(3)
-  version             BigInt    @default(1)
+  startsAt            DateTime             @db.Timestamptz(3)
+  endsAt              DateTime             @db.Timestamptz(3)
+  createdAt           DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime             @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt           DateTime?            @db.Timestamptz(3)
+  version             BigInt               @default(1)
   creationFingerprint String
-  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  task                Task?     @relation(fields: [userId, taskId], references: [userId, id], onDelete: NoAction, onUpdate: NoAction)
+  user                User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  task                Task?                @relation(fields: [userId, taskId], references: [userId, id], onDelete: NoAction, onUpdate: NoAction)
 
   @@id([userId, id])
   @@index([userId, startsAt, endsAt, id])
+  @@index([userId, taskId])
+}
+
+model TimeBlockException {
+  userId      String    @db.Uuid
+  blockId     String    @db.Uuid
+  originalDay DateTime  @db.Date
+  cancelled   Boolean   @default(false)
+  title       String?
+  taskId      String?   @db.Uuid
+  startsAt    DateTime? @db.Timestamptz(3)
+  endsAt      DateTime? @db.Timestamptz(3)
+  version     BigInt
+  block       TimeBlock @relation(fields: [userId, blockId], references: [userId, id], onDelete: Cascade)
+  task        Task?     @relation(fields: [userId, taskId], references: [userId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([userId, blockId, originalDay])
+  @@index([userId, startsAt, endsAt])
   @@index([userId, taskId])
 }
 

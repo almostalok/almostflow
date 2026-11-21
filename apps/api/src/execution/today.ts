@@ -7,6 +7,7 @@ import type { AuthConfig } from "../auth/policy.js";
 import { AuthenticatedRequests } from "../auth/requests.js";
 import { AuthStore } from "../auth/store.js";
 import { DATABASE_POOL, transaction } from "../database.js";
+import { seriesLocalDay } from "./calendar-recurrence.js";
 import { requireExpectedOwner } from "./controller.js";
 import { readDailyPlan } from "./plans.js";
 import { readDueTasks } from "./store.js";
@@ -30,11 +31,7 @@ export class TodayController {
     requireExpectedOwner(request, user.id);
     const timezone = user.timezone ?? "UTC";
     return transaction(this.pool, async (client) => {
-      const date = await client.query<{ day: string }>(
-        "SELECT to_char((CURRENT_TIMESTAMP AT TIME ZONE $1)::date, 'YYYY-MM-DD') AS day",
-        [timezone],
-      );
-      const { day } = date.rows[0];
+      const day = seriesLocalDay(new Date(), timezone);
       const plan = await readDailyPlan(client, [user.id, day], true);
       const { dueTasks, hasMoreDueTasks } = await readDueTasks(
         client,

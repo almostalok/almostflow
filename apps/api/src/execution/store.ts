@@ -12,6 +12,7 @@ import type {
 } from "@almostflow/contracts/execution";
 import { authError } from "../auth/policy.js";
 import { transaction } from "../database.js";
+import { calendarDayWindows } from "./calendar-recurrence.js";
 
 type Resource = "Project" | "Task";
 type Output = { Project: ProjectRecord; Task: TaskRecord };
@@ -89,16 +90,20 @@ export async function readDueTasks(
   day: string,
   timezone: string,
 ) {
-  // A wider UTC range lets the database narrow candidates before checking the exact local date,
-  // even where a time zone changes offset at midnight.
+  const windows = calendarDayWindows(day, timezone);
+  if (windows.length === 0) return { dueTasks: [], hasMoreDueTasks: false };
   const result = await client.query<Row<"Task">>(
     `SELECT ${columns.Task} FROM "Task"
+     JOIN unnest($2::timestamptz[], $3::timestamptz[]) AS bounds(from_at, to_at)
+       ON "dueAt" >= bounds.from_at AND "dueAt" < bounds.to_at
      WHERE "userId" = $1 AND "deletedAt" IS NULL
-       AND "dueAt" >= (($2::date - 1)::timestamp AT TIME ZONE 'UTC')
-       AND "dueAt" < (($2::date + 2)::timestamp AT TIME ZONE 'UTC')
-       AND ("dueAt" AT TIME ZONE $3)::date = $2::date
      ORDER BY "dueAt", "id" LIMIT $4`,
-    [owner, day, timezone, TODAY_TASK_LIMIT + 1],
+    [
+      owner,
+      windows.map(({ fromAt }) => fromAt),
+      windows.map(({ toAt }) => toAt),
+      TODAY_TASK_LIMIT + 1,
+    ],
   );
   return {
     dueTasks: result.rows.slice(0, TODAY_TASK_LIMIT).map(serialize<"Task">),
