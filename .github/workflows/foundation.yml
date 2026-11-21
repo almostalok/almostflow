@@ -36,6 +36,10 @@ jobs:
           pnpm --filter @almostflow/database exec prisma migrate deploy
           pnpm --filter @almostflow/database exec prisma migrate status
           docker compose -f infra/compose.yaml exec -T postgres psql -U almostflow -d almostflow -v ON_ERROR_STOP=1 < packages/database/prisma/identity-smoke.sql
+      - name: Test identity API against PostgreSQL
+        env:
+          IDENTITY_TEST_DATABASE_URL: postgresql://almostflow:almostflow_local@127.0.0.1:5432/almostflow
+        run: node --test tests/identity-api.integration.mjs
       - name: Check worker startup and shutdown
         run: |
           node apps/worker/dist/main.js > "$RUNNER_TEMP/almostflow-worker.log" 2>&1 &

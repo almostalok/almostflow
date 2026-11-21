@@ -1,6 +1,6 @@
 # Sprint 01 — Identity handoff
 
-**Status** — Active. AF-011 adds the initial Prisma identity schema and shared validation. Auth endpoints and sign-in flows are subsequent tickets.
+**Status** — Active. AF-011 passed on clean PostgreSQL. AF-012 implements password authentication and session management and passed local integration tests on PostgreSQL 17. Google sign-in and onboarding remain in this sprint.
 
 ## Work order
 

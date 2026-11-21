@@ -79,3 +79,11 @@ Native desktop and mobile sign-in should use system-browser authentication rathe
 Session revocation must invalidate refresh capability and prevent further authorized API operations according to the session model.
 
 Define methods, schemas, authorization rules, native callbacks and OpenAPI per ticket before feature implementation.
+
+## AF-012 password and sessions
+
+Registration and login accept the shared contracts for email, password and device. Registration returns 201, sign-in and refresh return 200, logout and deletion of an owned session return 204. Read the caller's account at `/v1/me` and session summaries at `/v1/auth/sessions`. Revoke one session with `DELETE /v1/auth/sessions/{id}`.
+
+A sign-in or refresh response contains `data.user`. Native responses also include `data.accessToken` and `data.refreshToken`. Native clients use bearer access credentials and send the refresh credential in a JSON request. Browser sessions use HttpOnly, SameSite=Strict cookies and an explicit origin check on writes.
+
+Access credentials expire after 15 minutes. Refresh rotation preserves the session's absolute 30-day expiry. Reusing a consumed refresh credential revokes the session. Authenticated requests check current session state. Invalid credentials return a generic 401. A request to revoke another account's session returns 404.

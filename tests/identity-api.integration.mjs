@@ -1,0 +1,232 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { createServer } from "node:net";
+import { once } from "node:events";
+import { test } from "node:test";
+import { setTimeout } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
+
+const main = fileURLToPath(
+  new URL("../apps/api/dist/main.js", import.meta.url),
+);
+const password = "almostflow integration password";
+const webOrigin = "http://127.0.0.1:3000";
+
+async function startApi(t) {
+  const databaseUrl = process.env.IDENTITY_TEST_DATABASE_URL;
+  assert.ok(
+    databaseUrl,
+    "Set IDENTITY_TEST_DATABASE_URL to a migrated test database",
+  );
+  assert.equal(
+    new URL(databaseUrl).hostname,
+    "127.0.0.1",
+    "Use an isolated local test database",
+  );
+  const socket = createServer();
+  socket.listen(0, "127.0.0.1");
+  await once(socket, "listening");
+  const { port } = socket.address();
+  await new Promise((resolve, reject) =>
+    socket.close((error) => (error ? reject(error) : resolve())),
+  );
+  const service = spawn(process.execPath, [main], {
+    env: {
+      ...process.env,
+      DATABASE_URL: databaseUrl,
+      NODE_ENV: "test",
+      PORT: String(port),
+      HOST: "127.0.0.1",
+      AUTH_WEB_ORIGIN: webOrigin,
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  t.after(() => service.kill());
+  let logs = "";
+  for (const stream of [service.stdout, service.stderr]) {
+    stream.on("data", (data) => (logs += data.toString()));
+  }
+
+  const base = `http://127.0.0.1:${port}`;
+  for (let attempt = 0; attempt < 100 && service.exitCode === null; attempt++) {
+    const response = await fetch(`${base}/health`, {
+      signal: AbortSignal.timeout(1000),
+    }).catch(() => null);
+    if (response?.ok) {
+      return (path, { method = "GET", body, token, origin, cookie } = {}) =>
+        fetch(`${base}/v1${path}`, {
+          method,
+          headers: {
+            ...(body !== undefined && { "content-type": "application/json" }),
+            ...(token && { authorization: `Bearer ${token}` }),
+            ...(origin && { origin }),
+            ...(cookie && { cookie }),
+          },
+          body: body === undefined ? undefined : JSON.stringify(body),
+          signal: AbortSignal.timeout(10000),
+        });
+    }
+    await setTimeout(200);
+  }
+  assert.fail(`Auth API did not start.\n${logs}`);
+}
+
+function account(platform = "MOBILE") {
+  return {
+    email: `test-${randomUUID()}@example.com`,
+    password,
+    device: { platform },
+  };
+}
+
+async function json(response, status) {
+  const body = await response.json();
+  assert.equal(response.status, status, JSON.stringify(body));
+  return status >= 400 ? body.error : body.data;
+}
+
+test("native identity rotates credentials and scopes revocation to the owner", async (t) => {
+  const request = await startApi(t);
+  const first = account();
+  const second = account("DESKTOP");
+  const a = await json(
+    await request("/auth/register", { method: "POST", body: first }),
+    201,
+  );
+  const b = await json(
+    await request("/auth/register", { method: "POST", body: second }),
+    201,
+  );
+  assert.ok(a.accessToken && a.refreshToken && b.accessToken);
+  const profile = await json(
+    await request("/me", { token: a.accessToken }),
+    200,
+  );
+  assert.equal(profile.email, first.email);
+  assert.equal("passwordHash" in profile, false);
+
+  const wrongPassword = { ...first, password: "invalid login password" };
+  const wrongEmail = {
+    ...wrongPassword,
+    email: `missing-${randomUUID()}@example.com`,
+  };
+  const errors = await Promise.all(
+    [wrongPassword, wrongEmail].map((body) =>
+      request("/auth/login", { method: "POST", body }).then((response) =>
+        json(response, 401),
+      ),
+    ),
+  );
+  assert.equal(errors[0].code, errors[1].code);
+  assert.equal(errors[0].message, errors[1].message);
+
+  const sessions = await json(
+    await request("/auth/sessions", { token: a.accessToken }),
+    200,
+  );
+  const current = sessions.find((session) => session.current);
+  assert.ok(current);
+  assert.equal("digest" in current, false);
+  const route = `/auth/sessions/${current.id}`;
+  const denied = await request(route, {
+    method: "DELETE",
+    token: b.accessToken,
+  });
+  assert.equal(denied.status, 404);
+
+  const refresh = (refreshToken) =>
+    request("/auth/refresh", {
+      method: "POST",
+      body: { refreshToken },
+    });
+  const rotated = await json(await refresh(a.refreshToken), 200);
+  assert.notEqual(rotated.refreshToken, a.refreshToken);
+  assert.equal((await refresh(a.refreshToken)).status, 401);
+  assert.equal(
+    (await request("/me", { token: rotated.accessToken })).status,
+    401,
+  );
+  assert.equal((await refresh(rotated.refreshToken)).status, 401);
+
+  const signedIn = await json(
+    await request("/auth/login", { method: "POST", body: first }),
+    200,
+  );
+  const newSessions = await json(
+    await request("/auth/sessions", { token: signedIn.accessToken }),
+    200,
+  );
+  const next = newSessions.find((session) => session.current);
+  assert.ok(next);
+  assert.equal(
+    (
+      await request(`/auth/sessions/${next.id}`, {
+        method: "DELETE",
+        token: signedIn.accessToken,
+      })
+    ).status,
+    204,
+  );
+  assert.equal(
+    (await request("/me", { token: signedIn.accessToken })).status,
+    401,
+  );
+});
+
+test("browser identity requires the approved origin for cookie-backed writes", async (t) => {
+  const request = await startApi(t);
+  const input = account("WEB");
+  assert.equal(
+    (await request("/auth/register", { method: "POST", body: input })).status,
+    403,
+  );
+  const signedIn = await request("/auth/register", {
+    method: "POST",
+    body: input,
+    origin: webOrigin,
+  });
+  const payload = await json(signedIn, 201);
+  assert.equal("refreshToken" in payload, false);
+  assert.equal("accessToken" in payload, false);
+  const cookies = signedIn.headers.getSetCookie();
+  assert.ok(cookies.length >= 1);
+  for (const cookie of cookies) assert.match(cookie, /;\s*HttpOnly/i);
+  const cookie = cookies.map((part) => part.split(";", 1)[0]).join("; ");
+  assert.equal((await request("/me", { cookie })).status, 200);
+  const logout = (origin) =>
+    request("/auth/logout", { method: "POST", cookie, origin });
+  assert.equal((await logout("https://untrusted.example")).status, 403);
+  assert.equal((await request("/me", { cookie })).status, 200);
+  assert.equal((await logout(webOrigin)).status, 204);
+  assert.equal((await request("/me", { cookie })).status, 401);
+});
+
+test("concurrent refresh accepts one request and revokes the session on reuse", async (t) => {
+  const request = await startApi(t);
+  const signedIn = await json(
+    await request("/auth/register", {
+      method: "POST",
+      body: account(),
+    }),
+    201,
+  );
+  const refresh = (refreshToken) =>
+    request("/auth/refresh", {
+      method: "POST",
+      body: { refreshToken },
+    });
+  const responses = await Promise.all([
+    refresh(signedIn.refreshToken),
+    refresh(signedIn.refreshToken),
+  ]);
+  assert.deepEqual(
+    responses.map((response) => response.status).sort(),
+    [200, 401],
+  );
+  const winner = await json(
+    responses.find((response) => response.status === 200),
+    200,
+  );
+  assert.equal((await refresh(winner.refreshToken)).status, 401);
+});

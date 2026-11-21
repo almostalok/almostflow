@@ -28,9 +28,23 @@ pnpm test
 | App     | Command                                 | Result                                              |
 | ------- | --------------------------------------- | --------------------------------------------------- |
 | Web     | `pnpm --filter @almostflow/web dev`     | Web shell on port 3000                              |
-| API     | `pnpm --filter @almostflow/api dev`     | Health endpoint on port 3001 at `/health`           |
+| API     | `pnpm dev --filter=@almostflow/api`     | Health endpoint on port 3001 at `/health`           |
 | Worker  | `pnpm --filter @almostflow/worker dev`  | Redis readiness, with no business jobs              |
 | Desktop | `pnpm --filter @almostflow/desktop dev` | Tauri window on a machine with native prerequisites |
 | Mobile  | `pnpm --filter @almostflow/mobile dev`  | Expo development server                             |
 
 Use [local infrastructure](infra/README.md) for PostgreSQL and Redis. The workspace build compiles the desktop frontend and exports the mobile bundles. Native verification also requires the Tauri platform toolchain or a supported Android/iOS device or simulator.
+
+### Identity API configuration
+
+The API health endpoint can run without a database. To exercise authentication locally, start PostgreSQL and apply the identity migration:
+
+```powershell
+$env:DATABASE_URL = "postgresql://almostflow:almostflow_local@127.0.0.1:5432/almostflow"
+pnpm --filter @almostflow/database exec prisma migrate deploy
+pnpm dev --filter=@almostflow/api
+```
+
+Development web origins default to localhost and IPv4 loopback on port 3000. Set `AUTH_WEB_ORIGIN` to an exact origin for other environments. Set `AUTH_ACCESS_SECRET` to a stable, randomly generated value if local access tokens should survive API restarts. Production requires an explicit PostgreSQL connection string, an HTTPS web origin and a secret of at least 32 bytes. Serve the web application and API on the same site for cookie-backed authentication.
+
+Run the identity integration tests with `IDENTITY_TEST_DATABASE_URL` pointing to a **disposable**, migrated PostgreSQL database on IPv4 loopback. Build the API before running `node --test tests/identity-api.integration.mjs`. The tests create fixture accounts.

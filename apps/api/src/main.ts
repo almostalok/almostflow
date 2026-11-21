@@ -2,6 +2,13 @@ import "reflect-metadata";
 
 import { Controller, Get, Module } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
+import {
+  AUTH_CONFIG,
+  AuthController,
+  AuthErrorFilter,
+} from "./auth/controller.js";
+import { readAuthConfig } from "./auth/policy.js";
+import { AuthStore } from "./auth/store.js";
 
 @Controller()
 class HealthController {
@@ -11,16 +18,25 @@ class HealthController {
   }
 }
 
-@Module({ controllers: [HealthController] })
-class AppModule {}
-
 async function bootstrap(): Promise<void> {
   const port = Number(process.env.PORT ?? 3001);
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     throw new Error("PORT must be an integer between 1 and 65535.");
   }
 
+  const auth = readAuthConfig(process.env);
+  @Module({
+    controllers: [HealthController, AuthController],
+    providers: [
+      { provide: AUTH_CONFIG, useValue: auth },
+      { provide: AuthStore, useFactory: () => new AuthStore(auth.databaseUrl) },
+    ],
+  })
+  class AppModule {}
+
   const app = await NestFactory.create(AppModule, { abortOnError: false });
+  app.enableCors({ origin: auth.webOrigins, credentials: true });
+  app.useGlobalFilters(new AuthErrorFilter());
   try {
     app.enableShutdownHooks();
     await app.listen(port, process.env.HOST ?? "127.0.0.1");
