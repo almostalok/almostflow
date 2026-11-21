@@ -105,3 +105,28 @@ export const planDraftSchema = z.strictObject({
 export const planApprovalSchema = z.strictObject({
   version: planVersion.min(1),
 });
+
+export const dailyPlanRecordSchema = z.strictObject({
+  day: planDateSchema,
+  timezone: z.string().min(1),
+  version: z.int().min(0),
+  approvedAt: z.iso.datetime().nullable(),
+  items: z
+    .array(
+      z.strictObject({
+        taskId: id,
+        title,
+        plannedMinutes: z.int().min(1).max(1440),
+      }),
+    )
+    .max(100),
+});
+export const todayRecordSchema = z.strictObject({
+  day: planDateSchema,
+  timezone: z.string().min(1),
+  plan: dailyPlanRecordSchema.nullable(),
+  dueTasks: z.array(taskRecordSchema).max(50),
+  hasMoreDueTasks: z.boolean(),
+});
+export type DailyPlanRecord = z.output<typeof dailyPlanRecordSchema>;
+export type TodayRecord = z.output<typeof todayRecordSchema>;

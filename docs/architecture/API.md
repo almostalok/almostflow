@@ -143,3 +143,7 @@ This ticket covers daily check-ins. Custom schedules and measurement targets are
 `GET /v1/daily-plans/{day}` returns the account’s plan for the ISO calendar date. An unsaved plan has version 0. `PUT /v1/daily-plans/{day}` saves an ordered list of owned task IDs and planned minutes against the current version. Stale drafts return 409.
 
 `POST /v1/daily-plans/{day}/approve` approves a saved nonempty draft against its version. Replaying the approval preserves the approval timestamp. Approved plans cannot be edited in this slice.
+
+## AF-031 Today workspace
+
+`GET /v1/home/today` returns the account's current ISO date and time zone, with UTC as the fallback. The response includes the saved plan for that date or `null`, and up to 50 tasks due on that local date. Tasks are ordered by due time and ID. Deleted tasks are excluded from both sections. `hasMoreDueTasks` indicates whether the task list has additional records. The view supports the existing expected-account check.

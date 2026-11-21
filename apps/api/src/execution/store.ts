@@ -81,6 +81,31 @@ function projectUnavailable() {
   return authError(404, "NOT_FOUND", "Project not found.");
 }
 
+const TODAY_TASK_LIMIT = 50;
+
+export async function readDueTasks(
+  client: PoolClient,
+  owner: string,
+  day: string,
+  timezone: string,
+) {
+  // A wider UTC range lets the database narrow candidates before checking the exact local date,
+  // even where a time zone changes offset at midnight.
+  const result = await client.query<Row<"Task">>(
+    `SELECT ${columns.Task} FROM "Task"
+     WHERE "userId" = $1 AND "deletedAt" IS NULL
+       AND "dueAt" >= (($2::date - 1)::timestamp AT TIME ZONE 'UTC')
+       AND "dueAt" < (($2::date + 2)::timestamp AT TIME ZONE 'UTC')
+       AND ("dueAt" AT TIME ZONE $3)::date = $2::date
+     ORDER BY "dueAt", "id" LIMIT $4`,
+    [owner, day, timezone, TODAY_TASK_LIMIT + 1],
+  );
+  return {
+    dueTasks: result.rows.slice(0, TODAY_TASK_LIMIT).map(serialize<"Task">),
+    hasMoreDueTasks: result.rows.length > TODAY_TASK_LIMIT,
+  };
+}
+
 export class ExecutionStore {
   constructor(private readonly pool: Pool) {}
 

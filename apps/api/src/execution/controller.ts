@@ -176,7 +176,7 @@ export class ProjectController {
   }
 }
 
-function requireExpectedOwner(request: IncomingMessage, userId: string) {
+export function requireExpectedOwner(request: IncomingMessage, userId: string) {
   const owner = request.headers["x-almostflow-account"];
   if (owner !== undefined && owner !== userId)
     throw authError(

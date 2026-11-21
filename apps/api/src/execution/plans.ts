@@ -14,6 +14,7 @@ import {
   planDateSchema,
   planDraftSchema,
   planApprovalSchema,
+  type DailyPlanRecord,
 } from "@almostflow/contracts/execution";
 import type { IncomingMessage } from "node:http";
 import type { Pool, PoolClient } from "pg";
@@ -40,14 +41,37 @@ function planDate(value: string) {
   return result.data;
 }
 
-async function items(db: Pool | PoolClient, key: [string, string]) {
-  const result = await db.query(
+async function items(
+  db: Pool | PoolClient,
+  key: [string, string],
+  activeOnly = false,
+) {
+  const result = await db.query<DailyPlanRecord["items"][number]>(
     `SELECT i."taskId", i."plannedMinutes", t."title"
      FROM "DailyPlanItem" i JOIN "Task" t ON t."userId" = i."userId" AND t."id" = i."taskId"
-     WHERE i."userId" = $1 AND i."day" = $2 ORDER BY i."position"`,
-    key,
+     WHERE i."userId" = $1 AND i."day" = $2
+       AND (NOT $3::boolean OR t."deletedAt" IS NULL) ORDER BY i."position"`,
+    [...key, activeOnly],
   );
   return result.rows;
+}
+
+export async function readDailyPlan(
+  client: PoolClient,
+  key: [string, string],
+  activeItemsOnly = false,
+): Promise<DailyPlanRecord | null> {
+  const result = await client.query<PlanRow>(
+    `SELECT ${fields} FROM "DailyPlan" WHERE "userId" = $1 AND "day" = $2 FOR SHARE`,
+    key,
+  );
+  const plan = result.rows[0];
+  if (!plan) return null;
+  return {
+    ...plan,
+    approvedAt: plan.approvedAt?.toISOString() ?? null,
+    items: await items(client, key, activeItemsOnly),
+  };
 }
 
 @Controller("v1/daily-plans")
@@ -68,21 +92,15 @@ export class DailyPlanController {
     const { user } = await this.auth.authenticated(request);
     const key: [string, string] = [user.id, planDate(day)];
     return transaction(this.pool, async (client) => {
-      const result = await client.query<PlanRow>(
-        `SELECT ${fields} FROM "DailyPlan" WHERE "userId" = $1 AND "day" = $2 FOR SHARE`,
-        key,
-      );
-      const plan = result.rows[0];
+      const plan = await readDailyPlan(client, key);
       return {
-        data: plan
-          ? { ...plan, items: await items(client, key) }
-          : {
-              day,
-              version: 0,
-              timezone: user.timezone ?? "UTC",
-              approvedAt: null,
-              items: [],
-            },
+        data: plan ?? {
+          day,
+          version: 0,
+          timezone: user.timezone ?? "UTC",
+          approvedAt: null,
+          items: [],
+        },
       };
     });
   }

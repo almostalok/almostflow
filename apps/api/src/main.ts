@@ -29,6 +29,7 @@ import { AuthStore } from "./auth/store.js";
 import { createDatabasePool, DATABASE_POOL } from "./database.js";
 import { ProjectController, TaskController } from "./execution/controller.js";
 import { DailyPlanController } from "./execution/plans.js";
+import { TodayController } from "./execution/today.js";
 import { FocusController } from "./execution/focus.js";
 import { HabitController } from "./execution/habits.js";
 import { TaskSyncController } from "./execution/sync.js";
@@ -68,6 +69,7 @@ async function bootstrap(): Promise<void> {
       HabitController,
       FocusController,
       DailyPlanController,
+      TodayController,
     ],
     providers: [
       { provide: AUTH_CONFIG, useValue: auth },

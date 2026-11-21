@@ -10,6 +10,7 @@ import { Pool } from "pg";
 import {
   projectRecordSchema,
   taskRecordSchema,
+  todayRecordSchema,
 } from "@almostflow/contracts/execution";
 
 const main = fileURLToPath(new URL("../dist/main.js", import.meta.url));
@@ -806,6 +807,208 @@ test(
       await second.query("ROLLBACK").catch(() => {});
       first.release();
       second.release();
+    }
+  },
+);
+
+test(
+  "Today uses the saved calendar day, orders the plan, bounds due tasks, and checks ownership",
+  { skip: !databaseUrl },
+  async (t) => {
+    const { request, pool, account } = await fixture(t);
+    const a = await account();
+    const b = await account();
+    const owner = { token: a.token };
+    const timezone = "Pacific/Kiritimati";
+    await data(
+      await request("/me", {
+        ...owner,
+        method: "PATCH",
+        body: { step: "name", displayName: "Today Fixture" },
+      }),
+      200,
+    );
+    await data(
+      await request("/me", {
+        ...owner,
+        method: "PATCH",
+        body: { step: "timezone", timezone },
+      }),
+      200,
+    );
+    const parts = new Intl.DateTimeFormat("en", {
+      timeZone: timezone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(new Date());
+    const day = ["year", "month", "day"]
+      .map((part) => parts.find(({ type }) => type === part).value)
+      .join("-");
+    const start = Date.parse(day + "T00:00:00Z") - 14 * 3_600_000;
+    const end = start + 24 * 3_600_000;
+    const instant = (value) => new Date(value).toISOString();
+    const add = async (title, dueAt) =>
+      data(
+        await request("/tasks", {
+          ...owner,
+          method: "POST",
+          body: { id: randomUUID(), title, dueAt: instant(dueAt) },
+        }),
+        201,
+      );
+
+    const previous = await add("Prior local day", start - 1);
+    const first = await add("First instant", start);
+    const deleted = await add("Deleted", start + 500);
+    const last = await add("Last instant", end - 1);
+    const tomorrow = await add("Tomorrow", end);
+    const foreign = await data(
+      await request("/tasks", {
+        token: b.token,
+        method: "POST",
+        body: {
+          id: randomUUID(),
+          title: "Other account",
+          dueAt: instant(start + 3_600_000),
+        },
+      }),
+      201,
+    );
+    await data(
+      await request("/daily-plans/" + day, {
+        ...owner,
+        method: "PUT",
+        body: {
+          version: 0,
+          items: [
+            { taskId: last.id, plannedMinutes: 30 },
+            { taskId: deleted.id, plannedMinutes: 25 },
+            { taskId: previous.id, plannedMinutes: 10 },
+          ],
+        },
+      }),
+      200,
+    );
+    assert.equal(
+      (
+        await request("/tasks/" + deleted.id, {
+          ...owner,
+          method: "DELETE",
+          version: deleted.version,
+        })
+      ).status,
+      204,
+    );
+    const initialResponse = await request("/home/today", owner);
+    assert.equal(initialResponse.headers.get("cache-control"), "no-store");
+    const initial = todayRecordSchema.parse(await data(initialResponse, 200));
+    assert.equal(initial.day, day);
+    assert.equal(initial.timezone, timezone);
+    assert.deepEqual(
+      initial.plan.items.map((item) => item.taskId),
+      [last.id, previous.id],
+    );
+    assert.deepEqual(
+      initial.dueTasks.map((task) => task.id),
+      [first.id, last.id],
+    );
+    assert.equal(initial.hasMoreDueTasks, false);
+    const standalone = await data(
+      await request("/daily-plans/" + day, owner),
+      200,
+    );
+    assert.deepEqual(
+      standalone.items.map((item) => item.taskId),
+      [last.id, deleted.id, previous.id],
+    );
+
+    const extraIds = Array.from({ length: 52 }, () => randomUUID());
+    await pool.query(
+      `INSERT INTO "Task" ("userId", "id", "title", "dueAt", "creationFingerprint")
+     SELECT $1, generated_id, 'Overflow fixture', $3, 'fixture'
+     FROM unnest($2::uuid[]) AS generated_id`,
+      [a.userId, extraIds, instant(start + 3_600_000)],
+    );
+    const bounded = todayRecordSchema.parse(
+      await data(await request("/home/today", owner), 200),
+    );
+    assert.equal(bounded.hasMoreDueTasks, true);
+    assert.deepEqual(
+      bounded.dueTasks.map((task) => task.id),
+      [first.id, ...extraIds.sort().slice(0, 49)],
+    );
+    assert.ok(
+      bounded.dueTasks.every(
+        ({ id }) => id !== tomorrow.id && id !== foreign.id,
+      ),
+    );
+
+    const utc = todayRecordSchema.parse(
+      await data(await request("/home/today", { token: b.token }), 200),
+    );
+    assert.equal(utc.timezone, "UTC");
+    assert.equal(utc.day, new Date().toISOString().slice(0, 10));
+    assert.equal(utc.plan, null);
+    assert.ok(utc.dueTasks.every((task) => task.id === foreign.id));
+    assert.equal((await request("/home/today")).status, 401);
+    const mismatch = await data(
+      await request("/home/today", { ...owner, expectedOwner: b.userId }),
+      409,
+    );
+    assert.equal(mismatch.code, "ACCOUNT_CHANGED");
+  },
+);
+
+test(
+  "Today due-task filtering handles short and long local days",
+  { skip: !databaseUrl },
+  async (t) => {
+    const { account, pool } = await fixture(t);
+    const { readDueTasks } = await import("../dist/execution/store.js");
+    const owner = await account();
+    const client = await pool.connect();
+    try {
+      const cases = [
+        {
+          day: "2026-03-08",
+          before: "2026-03-08T04:59:59.999Z",
+          included: ["2026-03-08T05:00:00.000Z", "2026-03-09T03:59:59.999Z"],
+          after: "2026-03-09T04:00:00.000Z",
+        },
+        {
+          day: "2026-11-01",
+          before: "2026-11-01T03:59:59.999Z",
+          included: [
+            "2026-11-01T04:00:00.000Z",
+            "2026-11-01T05:30:00.000Z",
+            "2026-11-01T06:30:00.000Z",
+            "2026-11-02T04:59:59.999Z",
+          ],
+          after: "2026-11-02T05:00:00.000Z",
+        },
+      ];
+      for (const { day, before, included, after } of cases) {
+        const instants = [before, ...included, after];
+        await client.query(
+          `INSERT INTO "Task" ("userId", "id", "title", "dueAt", "creationFingerprint")
+           SELECT $1, gen_random_uuid(), 'DST fixture', due_at, 'fixture'
+           FROM unnest($2::timestamptz[]) AS due_at`,
+          [owner.userId, instants],
+        );
+        const { dueTasks } = await readDueTasks(
+          client,
+          owner.userId,
+          day,
+          "America/New_York",
+        );
+        assert.deepEqual(
+          dueTasks.map(({ dueAt }) => dueAt),
+          included,
+        );
+      }
+    } finally {
+      client.release();
     }
   },
 );
