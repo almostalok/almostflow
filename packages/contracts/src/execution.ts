@@ -85,3 +85,23 @@ export const focusStartSchema = z.strictObject({
   id,
   taskId: id.nullable().default(null),
 });
+
+export const planDateSchema = z.iso
+  .date()
+  .refine((day) => !day.startsWith("0000"));
+const planVersion = z.int().min(0).max(2_147_483_646);
+export const planDraftSchema = z.strictObject({
+  version: planVersion,
+  items: z
+    .array(
+      z.strictObject({ taskId: id, plannedMinutes: z.int().min(1).max(1440) }),
+    )
+    .max(100)
+    .refine(
+      (items) =>
+        new Set(items.map(({ taskId }) => taskId)).size === items.length,
+    ),
+});
+export const planApprovalSchema = z.strictObject({
+  version: planVersion.min(1),
+});

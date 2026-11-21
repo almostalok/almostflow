@@ -555,3 +555,61 @@ test(
     assert.equal(next.endedAt, null);
   },
 );
+
+test(
+  "daily plans persist order, reject foreign tasks and lock approved drafts",
+  { skip: !databaseUrl },
+  async (t) => {
+    const { request, account } = await fixture(t);
+    const a = await account();
+    const b = await account();
+    const owner = (path, options) =>
+      request(path, { ...options, token: a.token });
+    const path = "/daily-plans/2031-04-18";
+    const createTask = (token, title) =>
+      request("/tasks", {
+        token,
+        method: "POST",
+        body: { id: randomUUID(), title },
+      }).then((r) => data(r, 201));
+    const [first, second, foreign] = await Promise.all([
+      createTask(a.token, "First"),
+      createTask(a.token, "Second"),
+      createTask(b.token, "Foreign"),
+    ]);
+    assert.equal((await data(await owner(path), 200)).version, 0);
+    const draft = (version, items) =>
+      owner(path, { method: "PUT", body: { version, items } });
+    assert.equal(
+      (await draft(0, [{ taskId: foreign.id, plannedMinutes: 10 }])).status,
+      404,
+    );
+    const items = [
+      { taskId: second.id, plannedMinutes: 25 },
+      { taskId: first.id, plannedMinutes: 10 },
+    ];
+    const saved = await data(await draft(0, items), 200);
+    assert.deepEqual(
+      saved.items.map(({ taskId }) => taskId),
+      [second.id, first.id],
+    );
+    assert.deepEqual(await data(await owner(path), 200), saved);
+    assert.equal(
+      (await data(await request(path, { token: b.token }), 200)).version,
+      0,
+    );
+    assert.equal((await draft(0, items)).status, 409);
+    const approve = () =>
+      owner(path + "/approve", {
+        method: "POST",
+        body: { version: saved.version },
+      });
+    const approved = await data(await approve(), 200);
+    assert.ok(approved.approvedAt);
+    assert.deepEqual(await data(await approve(), 200), approved);
+    assert.equal(
+      (await draft(approved.version, [...items].reverse())).status,
+      409,
+    );
+  },
+);

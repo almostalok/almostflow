@@ -137,3 +137,9 @@ This ticket covers daily check-ins. Custom schedules and measurement targets are
 `GET /v1/focus-sessions` returns the active timer and recent sessions for the signed-in account. Start with `POST /v1/focus-sessions` and a client-generated `id`. Include `taskId` to link an owned task, or omit it for an unlinked timer. Each account can have one active timer. Retrying the same start returns the original session.
 
 `POST /v1/focus-sessions/{id}/stop` records the end time and returns the finished session. Retrying stop keeps the original end time and duration. The web timer restores the server’s start time after a reload.
+
+## AF-024 night-before plans
+
+`GET /v1/daily-plans/{day}` returns the account’s plan for the ISO calendar date. An unsaved plan has version 0. `PUT /v1/daily-plans/{day}` saves an ordered list of owned task IDs and planned minutes against the current version. Stale drafts return 409.
+
+`POST /v1/daily-plans/{day}/approve` approves a saved nonempty draft against its version. Replaying the approval preserves the approval timestamp. Approved plans cannot be edited in this slice.

@@ -207,6 +207,7 @@ export default function Workspace() {
         <nav className={styles.controls} aria-label="Workspace">
           <Link href="/habits">Habits</Link>
           <Link href="/focus">Focus</Link>
+          <Link href="/plan">Plan</Link>
           <Link href="/">Account</Link>
         </nav>
       </header>

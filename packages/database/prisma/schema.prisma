@@ -13,6 +13,7 @@ enum DevicePlatform {
 }
 
 model User {
+  dailyPlans            DailyPlan[]
   id                    String         @id @default(uuid()) @db.Uuid
   email                 String         @unique
   emailVerifiedAt       DateTime?      @db.Timestamptz(3)
@@ -147,23 +148,24 @@ model Project {
 }
 
 model Task {
+  dailyPlanItems      DailyPlanItem[]
   focusSessions       FocusSession[]
-  userId              String         @db.Uuid
-  id                  String         @db.Uuid
-  projectId           String?        @db.Uuid
+  userId              String          @db.Uuid
+  id                  String          @db.Uuid
+  projectId           String?         @db.Uuid
   title               String
   description         String?
-  dueAt               DateTime?      @db.Timestamptz(3)
-  priority            TaskPriority   @default(NORMAL)
-  status              TaskStatus     @default(OPEN)
-  completedAt         DateTime?      @db.Timestamptz(3)
-  createdAt           DateTime       @default(now()) @db.Timestamptz(3)
-  updatedAt           DateTime       @default(now()) @updatedAt @db.Timestamptz(3)
-  deletedAt           DateTime?      @db.Timestamptz(3)
-  version             BigInt         @default(1)
+  dueAt               DateTime?       @db.Timestamptz(3)
+  priority            TaskPriority    @default(NORMAL)
+  status              TaskStatus      @default(OPEN)
+  completedAt         DateTime?       @db.Timestamptz(3)
+  createdAt           DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime        @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt           DateTime?       @db.Timestamptz(3)
+  version             BigInt          @default(1)
   creationFingerprint String
-  user                User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  project             Project?       @relation(fields: [userId, projectId], references: [userId, id], onDelete: NoAction, onUpdate: NoAction)
+  user                User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project             Project?        @relation(fields: [userId, projectId], references: [userId, id], onDelete: NoAction, onUpdate: NoAction)
 
   @@id([userId, id])
   @@index([userId, createdAt, id])
@@ -210,5 +212,31 @@ model FocusSession {
 
   @@id([userId, id])
   @@index([userId, startedAt])
+  @@index([userId, taskId])
+}
+
+model DailyPlan {
+  userId     String          @db.Uuid
+  day        DateTime        @db.Date
+  timezone   String
+  version    Int             @default(1)
+  approvedAt DateTime?       @db.Timestamptz(3)
+  user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items      DailyPlanItem[]
+
+  @@id([userId, day])
+}
+
+model DailyPlanItem {
+  userId         String    @db.Uuid
+  day            DateTime  @db.Date
+  taskId         String    @db.Uuid
+  position       Int
+  plannedMinutes Int
+  plan           DailyPlan @relation(fields: [userId, day], references: [userId, day], onDelete: Cascade)
+  task           Task      @relation(fields: [userId, taskId], references: [userId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([userId, day, taskId])
+  @@unique([userId, day, position])
   @@index([userId, taskId])
 }

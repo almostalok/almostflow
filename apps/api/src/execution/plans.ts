@@ -1,0 +1,192 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Header,
+  HttpCode,
+  Inject,
+  Param,
+  Post,
+  Put,
+  Req,
+} from "@nestjs/common";
+import {
+  planDateSchema,
+  planDraftSchema,
+  planApprovalSchema,
+} from "@almostflow/contracts/execution";
+import type { IncomingMessage } from "node:http";
+import type { Pool, PoolClient } from "pg";
+import { AUTH_CONFIG } from "../auth/controller.js";
+import { authError, invalidRequest, type AuthConfig } from "../auth/policy.js";
+import { AuthenticatedRequests } from "../auth/requests.js";
+import { AuthStore } from "../auth/store.js";
+import { DATABASE_POOL, transaction } from "../database.js";
+
+type PlanRow = {
+  day: string;
+  timezone: string;
+  version: number;
+  approvedAt: Date | null;
+};
+const fields =
+  'to_char("day", \'YYYY-MM-DD\') AS "day", "timezone", "version", "approvedAt"';
+const conflict = () =>
+  authError(409, "PLAN_CONFLICT", "Refresh the plan before trying again.");
+
+function planDate(value: string) {
+  const result = planDateSchema.safeParse(value);
+  if (!result.success) throw invalidRequest();
+  return result.data;
+}
+
+async function items(db: Pool | PoolClient, key: [string, string]) {
+  const result = await db.query(
+    `SELECT i."taskId", i."plannedMinutes", t."title"
+     FROM "DailyPlanItem" i JOIN "Task" t ON t."userId" = i."userId" AND t."id" = i."taskId"
+     WHERE i."userId" = $1 AND i."day" = $2 ORDER BY i."position"`,
+    key,
+  );
+  return result.rows;
+}
+
+@Controller("v1/daily-plans")
+export class DailyPlanController {
+  private readonly auth: AuthenticatedRequests;
+
+  constructor(
+    @Inject(AUTH_CONFIG) config: AuthConfig,
+    authStore: AuthStore,
+    @Inject(DATABASE_POOL) private readonly pool: Pool,
+  ) {
+    this.auth = new AuthenticatedRequests(config, authStore);
+  }
+
+  @Get(":day")
+  @Header("Cache-Control", "no-store")
+  async get(@Req() request: IncomingMessage, @Param("day") day: string) {
+    const { user } = await this.auth.authenticated(request);
+    const key: [string, string] = [user.id, planDate(day)];
+    return transaction(this.pool, async (client) => {
+      const result = await client.query<PlanRow>(
+        `SELECT ${fields} FROM "DailyPlan" WHERE "userId" = $1 AND "day" = $2 FOR SHARE`,
+        key,
+      );
+      const plan = result.rows[0];
+      return {
+        data: plan
+          ? { ...plan, items: await items(client, key) }
+          : {
+              day,
+              version: 0,
+              timezone: user.timezone ?? "UTC",
+              approvedAt: null,
+              items: [],
+            },
+      };
+    });
+  }
+
+  @Put(":day")
+  @Header("Cache-Control", "no-store")
+  async save(
+    @Req() request: IncomingMessage,
+    @Param("day") day: string,
+    @Body() body: unknown,
+  ) {
+    const { user } = await this.auth.authenticated(request, true);
+    const input = planDraftSchema.safeParse(body);
+    if (!input.success) throw invalidRequest();
+    const key: [string, string] = [user.id, planDate(day)];
+    return transaction(this.pool, async (client) => {
+      const { version, items: planned } = input.data;
+      const result =
+        version === 0
+          ? await client.query<PlanRow>(
+              `INSERT INTO "DailyPlan" ("userId", "day", "timezone") VALUES ($1, $2, $3)
+           ON CONFLICT DO NOTHING RETURNING ${fields}`,
+              [...key, user.timezone ?? "UTC"],
+            )
+          : await client.query<PlanRow>(
+              `UPDATE "DailyPlan" SET "version" = "version" + 1
+           WHERE "userId" = $1 AND "day" = $2 AND "version" = $3 AND "approvedAt" IS NULL RETURNING ${fields}`,
+              [...key, version],
+            );
+      const plan = result.rows[0];
+      if (!plan) throw conflict();
+      const taskIds = planned.map(({ taskId }) => taskId);
+      const owned = await client.query(
+        'SELECT "id" FROM "Task" WHERE "userId" = $1 AND "id" = ANY($2::uuid[]) AND "deletedAt" IS NULL ORDER BY "id" FOR SHARE',
+        [user.id, taskIds],
+      );
+      if (owned.rowCount !== taskIds.length) {
+        throw authError(
+          404,
+          "NOT_FOUND",
+          "A task in the plan could not be found.",
+        );
+      }
+      await client.query(
+        'DELETE FROM "DailyPlanItem" WHERE "userId" = $1 AND "day" = $2',
+        key,
+      );
+      if (planned.length) {
+        await client.query(
+          `INSERT INTO "DailyPlanItem" ("userId", "day", "taskId", "plannedMinutes", "position")
+           SELECT $1, $2, item."taskId", item.minutes, item.position
+           FROM unnest($3::uuid[], $4::int[]) WITH ORDINALITY AS item("taskId", minutes, position)`,
+          [
+            ...key,
+            taskIds,
+            planned.map(({ plannedMinutes }) => plannedMinutes),
+          ],
+        );
+      }
+      return { data: { ...plan, items: await items(client, key) } };
+    });
+  }
+
+  @Post(":day/approve")
+  @HttpCode(200)
+  @Header("Cache-Control", "no-store")
+  async approve(
+    @Req() request: IncomingMessage,
+    @Param("day") day: string,
+    @Body() body: unknown,
+  ) {
+    const { user } = await this.auth.authenticated(request, true);
+    const input = planApprovalSchema.safeParse(body);
+    if (!input.success) throw invalidRequest();
+    const key: [string, string] = [user.id, planDate(day)];
+    return transaction(this.pool, async (client) => {
+      const result = await client.query<PlanRow>(
+        `SELECT ${fields} FROM "DailyPlan" WHERE "userId" = $1 AND "day" = $2 FOR UPDATE`,
+        key,
+      );
+      const plan = result.rows[0];
+      if (!plan) throw authError(404, "NOT_FOUND", "Plan not found.");
+      if (
+        plan.approvedAt &&
+        (input.data.version === plan.version ||
+          input.data.version + 1 === plan.version)
+      ) {
+        return { data: { ...plan, items: await items(client, key) } };
+      }
+      if (plan.version !== input.data.version || plan.approvedAt)
+        throw conflict();
+      const savedItems = await items(client, key);
+      if (!savedItems.length)
+        throw authError(
+          409,
+          "PLAN_EMPTY",
+          "Add at least one task before approving.",
+        );
+      const updated = await client.query<PlanRow>(
+        `UPDATE "DailyPlan" SET "approvedAt" = CURRENT_TIMESTAMP, "version" = "version" + 1
+         WHERE "userId" = $1 AND "day" = $2 RETURNING ${fields}`,
+        key,
+      );
+      return { data: { ...updated.rows[0], items: savedItems } };
+    });
+  }
+}
