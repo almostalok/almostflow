@@ -114,4 +114,4 @@ The Google project registers the same HTTPS API callback used by web sign-in. Se
 
 The client opens the authorization URL in the system browser and validates the state in its app callback. The callback carries a short-lived app code. The app redeems it over HTTPS using the original PKCE verifier. The API creates a device session after successful redemption.
 
-Enable the mobile Google button at build time with `EXPO_PUBLIC_ALMOSTFLOW_GOOGLE_SIGN_IN=true` once the API is configured. Use a development or release build with the app scheme registered. Live acceptance requires a Google Cloud test client and configured test users.
+Enable the mobile Google button at build time with `EXPO_PUBLIC_ALMOSTFLOW_GOOGLE_SIGN_IN=true` once the API is configured. Use a development or release build with the app scheme registered. Enable the desktop Google button at build time with `ALMOSTFLOW_DESKTOP_GOOGLE_SIGN_IN=true`. macOS callback testing requires an installed app bundle that registers the scheme. Live acceptance requires a Google Cloud test client and configured test users.

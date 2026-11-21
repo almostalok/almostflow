@@ -76,3 +76,4 @@ jobs:
       - run: corepack enable pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @almostflow/desktop build:native
+      - run: cargo test --release --locked --manifest-path apps/desktop/src-tauri/Cargo.toml

@@ -2,6 +2,9 @@ import { StrictMode, useEffect, useRef, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import {
   authenticate,
+  authenticateGoogle,
+  cancelGoogle,
+  googleAvailable,
   identityNotice,
   restoreIdentity,
   saveProfile,
@@ -19,6 +22,8 @@ function Identity() {
   const [loadState, setLoadState] = useState<LoadState>("loading");
   const [restoreAttempt, setRestoreAttempt] = useState(0);
   const [pending, setPending] = useState(false);
+  const [googleEnabled, setGoogleEnabled] = useState(false);
+  const [googlePending, setGooglePending] = useState(false);
   const [notice, setNotice] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
 
@@ -40,6 +45,19 @@ function Identity() {
       current = false;
     };
   }, [restoreAttempt]);
+
+  useEffect(() => {
+    let current = true;
+    void googleAvailable().then(
+      (enabled) => {
+        if (current) setGoogleEnabled(enabled);
+      },
+      () => {},
+    );
+    return () => {
+      current = false;
+    };
+  }, []);
 
   const step = account?.onboardingCompletedAt
     ? "complete"
@@ -66,6 +84,7 @@ function Identity() {
 
   async function submitAuth(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (googlePending || pending) return;
     const form = event.currentTarget;
     const fields = new FormData(form);
     const email = String(fields.get("email") ?? "");
@@ -80,6 +99,27 @@ function Identity() {
       setNotice(identityNotice(error, mode));
     } finally {
       setPending(false);
+    }
+  }
+
+  async function startGoogle() {
+    setNotice("");
+    setGooglePending(true);
+    try {
+      const user = await authenticateGoogle();
+      if (user) setAccount(user);
+    } catch (error) {
+      setNotice(identityNotice(error, "google"));
+    } finally {
+      setGooglePending(false);
+    }
+  }
+
+  async function stopGoogle() {
+    try {
+      await cancelGoogle();
+    } catch (error) {
+      setNotice(identityNotice(error, "google"));
     }
   }
 
@@ -169,7 +209,11 @@ function Identity() {
               {registering && (
                 <span id="password-hint">Use at least 12 characters.</span>
               )}
-              <button className="primary" type="submit" disabled={pending}>
+              <button
+                className="primary"
+                type="submit"
+                disabled={pending || googlePending}
+              >
                 {pending
                   ? "Please wait…"
                   : registering
@@ -180,7 +224,7 @@ function Identity() {
             <button
               type="button"
               className="secondary"
-              disabled={pending}
+              disabled={pending || googlePending}
               onClick={() => {
                 setMode(registering ? "login" : "register");
                 setNotice("");
@@ -188,6 +232,28 @@ function Identity() {
             >
               {registering ? "Back to sign in" : "Create an account"}
             </button>
+            {googleEnabled &&
+              (googlePending ? (
+                <div>
+                  <p role="status">Continue with Google in your browser.</p>
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => void stopGoogle()}
+                  >
+                    Cancel Google sign-in
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={pending}
+                  onClick={() => void startGoogle()}
+                >
+                  Continue with Google
+                </button>
+              ))}
           </>
         )}
         {loadState === "ready" && account && (

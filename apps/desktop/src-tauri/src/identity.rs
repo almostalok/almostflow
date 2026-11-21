@@ -15,6 +15,8 @@ pub(crate) enum IdentityError {
     Unauthorized,
     RateLimited,
     Unavailable,
+    GoogleFailed,
+    GoogleExpired,
 }
 
 type Result<T> = std::result::Result<T, IdentityError>;
@@ -74,6 +76,53 @@ pub(crate) struct Identity(Mutex<Result<Session>>);
 impl Identity {
     pub(crate) fn new() -> Self {
         Self(Mutex::new(Session::new()))
+    }
+
+    pub(crate) async fn google_authorization(
+        &self,
+        challenge: &str,
+        client_state: &str,
+    ) -> Result<String> {
+        #[derive(Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct Authorization {
+            authorization_url: String,
+        }
+
+        let state = self.0.lock().await;
+        let session = state.as_ref().map_err(|error| *error)?;
+        session.require_signed_out()?;
+        let request = session
+            .request(Method::POST, "v1/auth/google/native/start")
+            .json(&json!({
+                "platform": "DESKTOP",
+                "codeChallenge": challenge,
+                "clientState": client_state,
+            }));
+        drop(state);
+        let authorization: Authorization = data(request).await?;
+        Ok(authorization.authorization_url)
+    }
+
+    pub(crate) async fn google_redeem(&self, code: &str, verifier: &str) -> Result<Account> {
+        let mut state = self.0.lock().await;
+        let session = state.as_mut().map_err(|error| *error)?;
+        session.require_signed_out()?;
+        let grant = data(
+            session
+                .request(Method::POST, "v1/auth/google/native/redeem")
+                .json(&json!({
+                    "platform": "DESKTOP",
+                    "code": code,
+                    "codeVerifier": verifier,
+                })),
+        )
+        .await
+        .map_err(|error| match error {
+            IdentityError::Unauthorized => IdentityError::GoogleFailed,
+            other => other,
+        })?;
+        session.accept_grant(grant).await
     }
 }
 
@@ -186,11 +235,16 @@ impl Session {
         Ok(grant.user)
     }
 
-    async fn login(&mut self, mode: AuthMode, email: String, password: String) -> Result<Account> {
+    fn require_signed_out(&self) -> Result<()> {
         // If a previous session exists, the renderer must restore or sign it out before replacing it.
         if self.access_token.is_some() || self.stored_token()?.is_some() {
             return Err(IdentityError::Unavailable);
         }
+        Ok(())
+    }
+
+    async fn login(&mut self, mode: AuthMode, email: String, password: String) -> Result<Account> {
+        self.require_signed_out()?;
         let grant = data(
             self.request(Method::POST, mode.endpoint()).json(&json!({
                 "email": email,

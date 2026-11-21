@@ -23,6 +23,13 @@
       "devCsp": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost ws://127.0.0.1:1420"
     }
   },
+  "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": ["dev.almostflow.desktop"]
+      }
+    }
+  },
   "bundle": {
     "active": false,
     "icon": ["icons/icon.png", "icons/icon.ico"]
