@@ -1,0 +1,134 @@
+.shell {
+  min-height: 100dvh;
+  color: #1c2220;
+  background: #f9f7f2;
+  font-family: system-ui, sans-serif;
+}
+.header {
+  background: #182d27;
+  color: #f3f0e6;
+  padding: 1rem clamp(1rem, 5vw, 4rem);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.header a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+.header .wordmark {
+  font:
+    400 2.1rem Georgia,
+    serif;
+  letter-spacing: -0.065em;
+  text-decoration: none;
+}
+.content {
+  box-sizing: border-box;
+  max-width: 82rem;
+  margin: auto;
+  padding: clamp(1rem, 4vw, 3rem);
+}
+.content h1 {
+  margin: 0 0 1.5rem;
+  font:
+    400 clamp(2.5rem, 6vw, 4.4rem)/1 Georgia,
+    serif;
+  letter-spacing: -0.045em;
+}
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+.card {
+  border: 1px solid #c8d0c4;
+  background: #fffefa;
+  border-radius: 0.7rem;
+  padding: clamp(1rem, 3vw, 1.6rem);
+}
+.card h2 {
+  margin: 0;
+  font:
+    400 2rem Georgia,
+    serif;
+}
+.heading,
+.controls,
+.list li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.heading,
+.list li {
+  justify-content: space-between;
+}
+.form {
+  display: grid;
+  gap: 0.65rem;
+  padding: 1rem 0;
+}
+.form > label,
+.controls label {
+  font-weight: 600;
+}
+.shell :is(input, select, button) {
+  color: inherit;
+  background: #fffefa;
+  font: inherit;
+  min-height: 2.5rem;
+  box-sizing: border-box;
+  border: 1px solid #879388;
+  border-radius: 0.4rem;
+  padding: 0.4rem 0.6rem;
+}
+.shell button {
+  cursor: pointer;
+  font-weight: 600;
+}
+.shell button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+.shell .primary {
+  background: #284638;
+  color: #fff;
+  border-color: #284638;
+}
+.shell .textButton {
+  border: 0;
+  background: transparent;
+  text-decoration: underline;
+}
+.shell :is(button, input, select, a):focus-visible {
+  outline: 3px solid #356d52;
+  outline-offset: 3px;
+}
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.list li {
+  border-top: 1px solid #d8ded6;
+  padding: 0.7rem 0;
+  overflow-wrap: anywhere;
+}
+.muted {
+  color: #535f55;
+}
+.notice {
+  padding: 0.75rem;
+  background: #f9e8e2;
+  color: #702c22;
+  border-radius: 0.45rem;
+}
+@media (max-width: 740px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

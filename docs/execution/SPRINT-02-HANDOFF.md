@@ -1,6 +1,6 @@
 # Sprint 02 — Core execution handoff
 
-**Status** — Active. AF-021, tasks and projects, is first.
+**Status** — Active. AF-021 passed clean PostgreSQL integration tests and a browser walkthrough. AF-022 covers habits and daily check-ins.
 
 ## Work order
 

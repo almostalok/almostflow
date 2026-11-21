@@ -1,0 +1,75 @@
+import { z } from "zod";
+
+const id = z.uuid().transform((value) => value.toLowerCase());
+const time = z.iso
+  .datetime({ offset: true })
+  .transform((value) => new Date(value).toISOString());
+const title = z.string().trim().min(1).max(200);
+const description = z.string().max(10_000).nullable();
+const taskPriority = z.enum(["LOW", "NORMAL", "HIGH"]);
+
+const projectFields = {
+  title,
+  description,
+  targetAt: time.nullable(),
+};
+const taskFields = {
+  title,
+  description,
+  projectId: id.nullable(),
+  dueAt: time.nullable(),
+  priority: taskPriority,
+};
+
+export const projectCreateSchema = z.strictObject({
+  ...projectFields,
+  id,
+  description: description.optional(),
+  targetAt: projectFields.targetAt.optional(),
+});
+export const taskCreateSchema = z.strictObject({
+  ...taskFields,
+  id,
+  description: description.optional(),
+  projectId: taskFields.projectId.optional(),
+  dueAt: taskFields.dueAt.optional(),
+  priority: taskPriority.default("NORMAL"),
+});
+export const projectUpdateSchema = z
+  .strictObject(projectFields)
+  .partial()
+  .refine((value) => Object.keys(value).length > 0);
+export const taskUpdateSchema = z
+  .strictObject(taskFields)
+  .partial()
+  .refine((value) => Object.keys(value).length > 0);
+
+const recordMetadata = {
+  id,
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+  version: z.string().regex(/^[1-9][0-9]*$/),
+};
+
+export const projectRecordSchema = z.strictObject({
+  ...projectFields,
+  ...recordMetadata,
+});
+export const taskRecordSchema = z.strictObject({
+  ...taskFields,
+  ...recordMetadata,
+  status: z.enum(["OPEN", "COMPLETED"]),
+  completedAt: z.iso.datetime().nullable(),
+});
+
+export type ProjectCreate = z.output<typeof projectCreateSchema>;
+export type ProjectUpdate = z.output<typeof projectUpdateSchema>;
+export type TaskCreate = z.output<typeof taskCreateSchema>;
+export type TaskUpdate = z.output<typeof taskUpdateSchema>;
+export type ProjectRecord = z.output<typeof projectRecordSchema>;
+export type TaskRecord = z.output<typeof taskRecordSchema>;
+
+export interface ExecutionPage<T> {
+  items: T[];
+  nextCursor: string | null;
+}

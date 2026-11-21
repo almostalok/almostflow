@@ -3,7 +3,10 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "exports": "./dist/identity.js",
+  "exports": {
+    ".": "./dist/identity.js",
+    "./execution": "./dist/execution.js"
+  },
   "types": "./dist/identity.d.ts",
   "scripts": {
     "build": "tsc",

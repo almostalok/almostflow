@@ -26,6 +26,10 @@ import {
 } from "./auth/google-native.js";
 import { readAuthConfig } from "./auth/policy.js";
 import { AuthStore } from "./auth/store.js";
+import { createDatabasePool, DATABASE_POOL } from "./database.js";
+import { ProjectController, TaskController } from "./execution/controller.js";
+import { ExecutionStore } from "./execution/store.js";
+import type { Pool } from "pg";
 
 @Controller()
 class HealthController {
@@ -54,10 +58,25 @@ async function bootstrap(): Promise<void> {
       AuthController,
       GoogleWebController,
       GoogleNativeController,
+      ProjectController,
+      TaskController,
     ],
     providers: [
       { provide: AUTH_CONFIG, useValue: auth },
-      { provide: AuthStore, useFactory: () => new AuthStore(auth.databaseUrl) },
+      {
+        provide: DATABASE_POOL,
+        useFactory: () => createDatabasePool(auth.databaseUrl),
+      },
+      {
+        provide: AuthStore,
+        inject: [DATABASE_POOL],
+        useFactory: (pool: Pool) => new AuthStore(pool),
+      },
+      {
+        provide: ExecutionStore,
+        inject: [DATABASE_POOL],
+        useFactory: (pool: Pool) => new ExecutionStore(pool),
+      },
       {
         provide: GOOGLE_WEB_FLOW,
         inject: [AuthStore],

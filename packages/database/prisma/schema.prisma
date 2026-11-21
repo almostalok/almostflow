@@ -24,6 +24,8 @@ model User {
   updatedAt             DateTime       @updatedAt @db.Timestamptz(3)
   identities            AuthIdentity[]
   devices               Device[]
+  projects              Project[]
+  tasks                 Task[]
 }
 
 model AuthIdentity {
@@ -109,4 +111,56 @@ model GoogleNativeExchange {
   expiresAt       DateTime       @db.Timestamptz(3)
 
   @@index([expiresAt])
+}
+
+enum TaskStatus {
+  OPEN
+  COMPLETED
+}
+
+enum TaskPriority {
+  LOW
+  NORMAL
+  HIGH
+}
+
+model Project {
+  userId              String    @db.Uuid
+  id                  String    @db.Uuid
+  title               String
+  description         String?
+  targetAt            DateTime? @db.Timestamptz(3)
+  createdAt           DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt           DateTime? @db.Timestamptz(3)
+  version             BigInt    @default(1)
+  creationFingerprint String
+  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tasks               Task[]
+
+  @@id([userId, id])
+  @@index([userId, createdAt, id])
+}
+
+model Task {
+  userId              String       @db.Uuid
+  id                  String       @db.Uuid
+  projectId           String?      @db.Uuid
+  title               String
+  description         String?
+  dueAt               DateTime?    @db.Timestamptz(3)
+  priority            TaskPriority @default(NORMAL)
+  status              TaskStatus   @default(OPEN)
+  completedAt         DateTime?    @db.Timestamptz(3)
+  createdAt           DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime     @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt           DateTime?    @db.Timestamptz(3)
+  version             BigInt       @default(1)
+  creationFingerprint String
+  user                User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project             Project?     @relation(fields: [userId, projectId], references: [userId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([userId, id])
+  @@index([userId, createdAt, id])
+  @@index([userId, projectId])
 }

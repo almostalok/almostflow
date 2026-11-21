@@ -1,0 +1,421 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { createServer } from "node:net";
+import { test } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
+import { Pool } from "pg";
+import {
+  projectRecordSchema,
+  taskRecordSchema,
+} from "@almostflow/contracts/execution";
+
+const main = fileURLToPath(new URL("../dist/main.js", import.meta.url));
+const origin = "http://127.0.0.1:3000";
+const databaseUrl = process.env.IDENTITY_TEST_DATABASE_URL;
+
+async function startApi(t) {
+  assert.equal(
+    new URL(databaseUrl).hostname,
+    "127.0.0.1",
+    "Use an isolated local database",
+  );
+  const server = createServer().listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const { port } = server.address();
+  await new Promise((resolve, reject) =>
+    server.close((error) => (error ? reject(error) : resolve())),
+  );
+  const service = spawn(process.execPath, [main], {
+    env: {
+      ...process.env,
+      DATABASE_URL: databaseUrl,
+      PORT: String(port),
+      HOST: "127.0.0.1",
+      NODE_ENV: "test",
+      AUTH_WEB_ORIGIN: origin,
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  t.after(() => service.kill());
+  let logs = "";
+  for (const stream of [service.stdout, service.stderr])
+    stream.on("data", (chunk) => {
+      logs += chunk;
+    });
+  const base = "http://127.0.0.1:" + port;
+  for (let i = 0; i < 100 && service.exitCode === null; i++) {
+    const response = await fetch(base + "/health", {
+      signal: AbortSignal.timeout(1000),
+    }).catch(() => null);
+    if (response?.ok) {
+      return (
+        path,
+        { method = "GET", body, token, version, cookie, requestOrigin } = {},
+      ) =>
+        fetch(base + "/v1" + path, {
+          method,
+          headers: {
+            ...(body !== undefined && { "content-type": "application/json" }),
+            ...(token && { authorization: "Bearer " + token }),
+            ...(cookie && { cookie }),
+            ...(requestOrigin && { origin: requestOrigin }),
+            ...(version && { "if-match": `"${version}"` }),
+          },
+          body: body === undefined ? undefined : JSON.stringify(body),
+          signal: AbortSignal.timeout(10000),
+        });
+    }
+    await delay(150);
+  }
+  assert.fail("The API failed to start.\n" + logs);
+}
+
+async function data(response, expected) {
+  const payload = await response.json();
+  assert.equal(response.status, expected, JSON.stringify(payload));
+  return expected >= 400 ? payload.error : payload.data;
+}
+
+async function fixture(t) {
+  const request = await startApi(t);
+  const pool = new Pool({ connectionString: databaseUrl });
+  const emails = [];
+  t.after(async () => {
+    try {
+      await pool.query('DELETE FROM "User" WHERE "email" = ANY($1::text[])', [
+        emails,
+      ]);
+    } finally {
+      await pool.end();
+    }
+  });
+  async function account(platform = "MOBILE") {
+    const email = "execution-" + randomUUID() + "@example.com";
+    emails.push(email);
+    const requestOrigin = platform === "WEB" ? origin : undefined;
+    const response = await request("/auth/register", {
+      method: "POST",
+      requestOrigin,
+      body: {
+        email,
+        password: "almostflow execution password",
+        device: { platform },
+      },
+    });
+    const payload = await data(response, 201);
+    const cookie = response.headers
+      .getSetCookie()
+      .map((part) => part.split(";", 1)[0])
+      .join("; ");
+    return { userId: payload.user.id, token: payload.accessToken, cookie };
+  }
+  return { request, pool, account };
+}
+
+test(
+  "project and task CRUD prevents foreign ownership and handles retry-safe creates",
+  { skip: !databaseUrl },
+  async (t) => {
+    const { request, pool, account } = await fixture(t);
+    const a = await account(),
+      b = await account();
+    const aRequest = (path, options) =>
+      request(path, { ...options, token: a.token });
+    const bRequest = (path, options) =>
+      request(path, { ...options, token: b.token });
+
+    const projectBody = {
+      id: randomUUID(),
+      title: "  Studio  ",
+      targetAt: "2030-04-01T10:00:00+02:00",
+    };
+    const createProject = () =>
+      aRequest("/projects", { method: "POST", body: projectBody });
+    const projectPath = "/projects/" + projectBody.id;
+    const responses = await Promise.all([createProject(), createProject()]);
+    assert.deepEqual(
+      responses.map((response) => response.status).sort(),
+      [200, 201],
+    );
+    const project = projectRecordSchema.parse(
+      await data(
+        responses.find(({ status }) => status === 201),
+        201,
+      ),
+    );
+    const replay = await data(
+      responses.find(({ status }) => status === 200),
+      200,
+    );
+    assert.deepEqual(replay, project);
+    assert.equal(project.title, "Studio");
+    assert.equal(project.targetAt, "2030-04-01T08:00:00.000Z");
+    assert.equal(project.version, "1");
+
+    assert.equal((await bRequest(projectPath)).status, 404);
+    assert.deepEqual(await data(await bRequest("/projects"), 200), {
+      items: [],
+      nextCursor: null,
+    });
+    assert.equal(
+      (
+        await bRequest(projectPath, {
+          method: "PATCH",
+          version: "1",
+          body: { title: "foreign" },
+        })
+      ).status,
+      404,
+    );
+    assert.equal(
+      (await bRequest(projectPath, { method: "DELETE", version: "1" })).status,
+      404,
+    );
+    assert.equal(
+      (
+        await bRequest("/tasks", {
+          method: "POST",
+          body: { id: randomUUID(), title: "foreign", projectId: project.id },
+        })
+      ).status,
+      404,
+    );
+    await assert.rejects(
+      pool.query(
+        'INSERT INTO "Task" ("userId", "id", "projectId", "title", "creationFingerprint") VALUES ($1, $2, $3, $4, $5)',
+        [b.userId, randomUUID(), project.id, "foreign", "fixture"],
+      ),
+      { code: "23503" },
+    );
+
+    const taskBody = {
+      id: randomUUID(),
+      title: "Draft cuts",
+      projectId: project.id,
+    };
+    const taskPath = "/tasks/" + taskBody.id;
+    const task = taskRecordSchema.parse(
+      await data(
+        await aRequest("/tasks", { method: "POST", body: taskBody }),
+        201,
+      ),
+    );
+    assert.equal(task.priority, "NORMAL");
+    assert.deepEqual(
+      await data(
+        await aRequest("/tasks", {
+          method: "POST",
+          body: { ...taskBody, description: null, priority: "NORMAL" },
+        }),
+        200,
+      ),
+      task,
+    );
+    const changedCreate = await data(
+      await aRequest("/tasks", {
+        method: "POST",
+        body: { ...taskBody, title: "Different task" },
+      }),
+      409,
+    );
+    assert.equal(changedCreate.code, "CREATION_CONFLICT");
+    assert.equal((await bRequest(taskPath)).status, 404);
+    assert.equal(
+      (await bRequest(taskPath + "/complete", { method: "POST" })).status,
+      404,
+    );
+    const assigned = await data(
+      await aRequest(projectPath, { method: "DELETE", version: "1" }),
+      409,
+    );
+    assert.equal(assigned.code, "PROJECT_HAS_TASKS");
+
+    const conflict = await data(
+      await aRequest(taskPath, {
+        method: "PATCH",
+        version: "2",
+        body: { title: "new" },
+      }),
+      409,
+    );
+    assert.deepEqual(conflict.details, { currentVersion: "1" });
+    assert.equal(
+      (await aRequest(taskPath, { method: "PATCH", body: { title: "new" } }))
+        .status,
+      428,
+    );
+    assert.equal(
+      (
+        await aRequest(taskPath, {
+          method: "PATCH",
+          version: "1",
+          body: { status: "COMPLETED" },
+        })
+      ).status,
+      400,
+    );
+    assert.equal(
+      (
+        await aRequest(taskPath, {
+          method: "PATCH",
+          version: "1",
+          body: { userId: b.userId },
+        })
+      ).status,
+      400,
+    );
+
+    const patched = await Promise.all(
+      ["a", "b"].map((description) =>
+        aRequest(taskPath, {
+          method: "PATCH",
+          version: "1",
+          body: { description, priority: "HIGH" },
+        }),
+      ),
+    );
+    assert.deepEqual(patched.map(({ status }) => status).sort(), [200, 409]);
+    const winner = await data(
+      patched.find(({ status }) => status === 200),
+      200,
+    );
+    assert.equal(winner.version, "2");
+    assert.equal(winner.priority, "HIGH");
+
+    const completed = await Promise.all(
+      [0, 1].map(async () =>
+        data(await aRequest(taskPath + "/complete", { method: "POST" }), 200),
+      ),
+    );
+    assert.deepEqual(completed[0], completed[1]);
+    assert.equal(completed[0].status, "COMPLETED");
+    assert.equal(completed[0].version, "3");
+    assert.ok(completed[0].completedAt);
+
+    assert.equal(
+      (await aRequest(taskPath, { method: "DELETE", version: "2" })).status,
+      409,
+    );
+    assert.equal(
+      (await aRequest(taskPath, { method: "DELETE", version: "3" })).status,
+      204,
+    );
+    assert.equal((await aRequest(taskPath)).status, 404);
+    assert.equal(
+      (await aRequest("/tasks", { method: "POST", body: taskBody })).status,
+      404,
+    );
+    assert.equal(
+      (await aRequest(projectPath, { method: "DELETE", version: "1" })).status,
+      204,
+    );
+    const tombstones = await pool.query(
+      'SELECT "version", "deletedAt" FROM "Task" WHERE "userId" = $1 AND "id" = $2',
+      [a.userId, task.id],
+    );
+    assert.equal(tombstones.rows[0].version, "4");
+    assert.ok(tombstones.rows[0].deletedAt);
+  },
+);
+
+test(
+  "browser writes enforce origin and authorized lists paginate without gaps",
+  { skip: !databaseUrl },
+  async (t) => {
+    const { request, account } = await fixture(t);
+    const { cookie } = await account("WEB");
+    const created = [];
+    const id = randomUUID();
+    const create = (requestOrigin) =>
+      request("/projects", {
+        method: "POST",
+        body: { id, title: "Workspace" },
+        cookie,
+        requestOrigin,
+      });
+    assert.equal((await create()).status, 403);
+    assert.equal((await create("https://untrusted.example")).status, 403);
+    created.push((await data(await create(origin), 201)).id);
+    for (let i = 0; i < 2; i++) {
+      const response = await request("/projects", {
+        method: "POST",
+        body: { id: randomUUID(), title: "Workspace " + i },
+        cookie,
+        requestOrigin: origin,
+      });
+      created.push((await data(response, 201)).id);
+    }
+    assert.equal(
+      (
+        await request("/projects", {
+          requestOrigin: "https://untrusted.example",
+          cookie,
+        })
+      ).status,
+      403,
+    );
+    const received = [];
+    let cursor;
+    do {
+      const page = await data(
+        await request(
+          "/projects?limit=1" + (cursor ? "&cursor=" + cursor : ""),
+          { cookie },
+        ),
+        200,
+      );
+      assert.equal(page.items.length, 1);
+      received.push(page.items[0].id);
+      cursor = page.nextCursor;
+    } while (cursor);
+    assert.deepEqual(received.sort(), created.sort());
+    assert.equal(
+      (await request("/projects?limit=101", { cookie })).status,
+      400,
+    );
+    assert.equal(
+      (await request("/projects?cursor=not-a-cursor", { cookie })).status,
+      400,
+    );
+  },
+);
+
+test(
+  "project deletion and task assignment never both succeed",
+  { skip: !databaseUrl },
+  async (t) => {
+    const { request, account } = await fixture(t);
+    const { token } = await account();
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const project = { id: randomUUID(), title: "Raced project " + attempt };
+      await data(
+        await request("/projects", { method: "POST", token, body: project }),
+        201,
+      );
+      const [assignment, deletion] = await Promise.all([
+        request("/tasks", {
+          method: "POST",
+          token,
+          body: {
+            id: randomUUID(),
+            title: "Raced task",
+            projectId: project.id,
+          },
+        }),
+        request("/projects/" + project.id, {
+          method: "DELETE",
+          token,
+          version: "1",
+        }),
+      ]);
+      assert.ok(
+        (assignment.status === 201 && deletion.status === 409) ||
+          (assignment.status === 404 && deletion.status === 204),
+        `Assignment ${assignment.status}; deletion ${deletion.status}`,
+      );
+    }
+  },
+);

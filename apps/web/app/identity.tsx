@@ -1,46 +1,11 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { api, readAccount, session, type Account } from "./identity-api";
 import styles from "./identity.module.css";
 
-type Account = {
-  email: string;
-  displayName: string | null;
-  timezone: string | null;
-  onboardingCompletedAt: string | null;
-};
 type Mode = "login" | "register";
-
-function api(path: string, init: RequestInit = {}) {
-  const origin =
-    process.env.NEXT_PUBLIC_ALMOSTFLOW_API_ORIGIN ??
-    (process.env.NODE_ENV === "development"
-      ? `http://${window.location.hostname}:3001`
-      : "");
-  return fetch(`${origin}/v1${path}`, { ...init, credentials: "include" });
-}
-
-async function readAccount(response: Response): Promise<Account> {
-  const { data } = await response.json();
-  return data.user ?? data;
-}
-
-async function session() {
-  let response = await api("/me");
-  if (response.status === 401) {
-    const refresh = async () => {
-      const current = await api("/me");
-      if (current.ok || current.status !== 401) return current;
-      return api("/auth/refresh", { method: "POST" });
-    };
-    response = navigator.locks
-      ? await navigator.locks.request("almostflow-web-session", refresh)
-      : response;
-  }
-  if (response.status === 401) return null;
-  if (!response.ok) throw new Error("Session check failed");
-  return readAccount(response);
-}
 
 type DeviceSession = {
   id: string;
@@ -395,6 +360,9 @@ export default function Identity() {
             >
               Edit time zone
             </button>
+            <Link className={styles.toggle} href="/tasks">
+              Open workspace
+            </Link>
             <DeviceSessions />
             <button
               className={styles.primary}

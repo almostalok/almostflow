@@ -5,7 +5,8 @@ import type {
   SessionSummary,
   ProfileUpdate,
 } from "@almostflow/contracts";
-import { Pool, type PoolClient } from "pg";
+import type { Pool, PoolClient } from "pg";
+import { createDatabasePool, transaction } from "../database.js";
 import {
   digestRefresh,
   newRefreshToken,
@@ -77,39 +78,14 @@ export class AuthStore {
   private googleSweepAfter = 0;
   private nativeGoogleSweepAfter = 0;
 
-  constructor(databaseUrl: string) {
+  constructor(database: string | Pool) {
     // Prisma owns schema and migrations. pg exposes PostgreSQL row locks directly.
-    this.pool = new Pool({
-      connectionString: databaseUrl,
-      connectionTimeoutMillis: 3000,
-    });
-    this.pool.on("error", () =>
-      console.error(
-        "An idle authentication database connection was interrupted.",
-      ),
-    );
+    this.pool =
+      typeof database === "string" ? createDatabasePool(database) : database;
   }
 
   async onApplicationShutdown(): Promise<void> {
     await this.pool.end();
-  }
-
-  private async transaction<T>(
-    operation: (client: PoolClient) => Promise<T>,
-  ): Promise<T> {
-    const client = await this.pool.connect();
-    try {
-      // Each AFTER-lock read must get a fresh snapshot of credential state.
-      await client.query("BEGIN ISOLATION LEVEL READ COMMITTED");
-      const result = await operation(client);
-      await client.query("COMMIT");
-      return result;
-    } catch (error) {
-      await client.query("ROLLBACK");
-      throw error;
-    } finally {
-      client.release();
-    }
   }
 
   async findPassword(email: string): Promise<PasswordRecord | undefined> {
@@ -124,7 +100,7 @@ export class AuthStore {
     input: RegisterRequest,
     passwordHash: string,
   ): Promise<SessionGrant | undefined> {
-    return this.transaction(async (client) => {
+    return transaction(this.pool, async (client) => {
       const created = await client.query<UserProfile>(
         `INSERT INTO "User" ("id", "email", "passwordHash", "updatedAt")
          VALUES ($1, $2, $3, CURRENT_TIMESTAMP)
@@ -141,7 +117,7 @@ export class AuthStore {
     user: PasswordRecord,
     device: Device,
   ): Promise<SessionGrant | undefined> {
-    return this.transaction(async (client) => {
+    return transaction(this.pool, async (client) => {
       // Recheck the verifier inside the session transaction after hashing.
       const current = await client.query(
         'SELECT "id" FROM "User" WHERE "id" = $1 AND "passwordHash" = $2 FOR SHARE',
@@ -269,7 +245,7 @@ export class AuthStore {
     platform: NativePlatform,
     clientChallenge: string,
   ): Promise<SessionGrant | undefined> {
-    return this.transaction(async (client) => {
+    return transaction(this.pool, async (client) => {
       const result = await client.query<{ subject: string; email: string }>(
         `DELETE FROM "GoogleNativeExchange"
          WHERE "codeDigest" = $1 AND "platform" = $2 AND "clientChallenge" = $3 AND "expiresAt" > CURRENT_TIMESTAMP
@@ -291,7 +267,7 @@ export class AuthStore {
     subject: string,
     email: string,
   ): Promise<SessionGrant | undefined> {
-    return this.transaction((client) =>
+    return transaction(this.pool, (client) =>
       this.createGoogleSession(client, subject, email, { platform: "WEB" }),
     );
   }
@@ -376,7 +352,7 @@ export class AuthStore {
     token: string,
     channel: Channel,
   ): Promise<SessionGrant | undefined> {
-    return this.transaction(async (client) => {
+    return transaction(this.pool, async (client) => {
       const digest = digestRefresh(token);
       const lookup = await client.query<{ sessionId: string }>(
         'SELECT "sessionId" FROM "RefreshCredential" WHERE "digest" = $1',

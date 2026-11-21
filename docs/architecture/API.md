@@ -115,3 +115,11 @@ The Google project registers the same HTTPS API callback used by web sign-in. Se
 The client opens the authorization URL in the system browser and validates the state in its app callback. The callback carries a short-lived app code. The app redeems it over HTTPS using the original PKCE verifier. The API creates a device session after successful redemption.
 
 Enable the mobile Google button at build time with `EXPO_PUBLIC_ALMOSTFLOW_GOOGLE_SIGN_IN=true` once the API is configured. Use a development or release build with the app scheme registered. Enable the desktop Google button at build time with `ALMOSTFLOW_DESKTOP_GOOGLE_SIGN_IN=true`. macOS callback testing requires an installed app bundle that registers the scheme. Live acceptance requires a Google Cloud test client and configured test users.
+
+## AF-021 tasks and projects
+
+Use authenticated `GET` and `POST` on `/v1/tasks` and `/v1/projects`. Supply a client-generated UUID on create. Retry an uncertain create with the same UUID and unchanged input. Each collection returns `{ items, nextCursor }` in `data` and supports `limit` and `cursor`.
+
+Read, edit, or delete a single record at `/v1/{tasks,projects}/{id}`. Edits and deletion include the quoted decimal version in `If-Match`. A stale version returns 409. Missing, deleted and other-account records return 404. Project deletion requires moving or deleting every linked task first.
+
+Tasks begin `OPEN`. Set priority to `LOW`, `NORMAL`, or `HIGH`. `POST /v1/tasks/{id}/complete` returns the completed task and does not change the original completion time or increment the version on retries. Web task and project editing is online in this slice. The offline mutation queue remains in AF-025.
