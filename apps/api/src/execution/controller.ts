@@ -108,6 +108,7 @@ export class ProjectController {
     @Query() query: Record<string, unknown>,
   ) {
     const { user } = await this.auth.authenticated(request);
+    requireExpectedOwner(request, user.id);
     return { data: await this.store.list("Project", user.id, readPage(query)) };
   }
 

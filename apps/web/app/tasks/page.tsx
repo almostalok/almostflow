@@ -9,6 +9,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, session } from "../identity-api";
 import styles from "./workspace.module.css";
+import { TaskFeed } from "./task-feed";
 import {
   enqueueTask,
   queuedTasks,
@@ -41,13 +42,15 @@ async function mutation(
   if (!response.ok) throw new WorkspaceError(response.status);
 }
 
-async function list<T>(resource: string): Promise<T[]> {
+async function list<T>(resource: string, owner: string): Promise<T[]> {
   const items: T[] = [];
   let cursor: string | null = null;
   do {
     const params: URLSearchParams = new URLSearchParams({ limit: "50" });
     if (cursor) params.set("cursor", cursor);
-    const response: Response = await api(`/${resource}?${params}`);
+    const response: Response = await api(`/${resource}?${params}`, {
+      headers: { "X-Almostflow-Account": owner },
+    });
     if (!response.ok) throw new WorkspaceError(response.status);
     const { data }: { data: ExecutionPage<T> } = await response.json();
     items.push(...data.items);
@@ -93,6 +96,7 @@ export default function Workspace() {
   const [queued, setQueued] = useState(0);
   const [blockedSequence, setBlockedSequence] = useState<number>();
   const visibleOwner = useRef<string | undefined>(undefined);
+  const taskFeed = useRef<TaskFeed | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [filter, setFilter] = useState<Filter>("open");
@@ -103,10 +107,13 @@ export default function Workspace() {
   const [projectDraftId, setProjectDraftId] = useState<string>();
 
   async function refresh() {
+    const feed = taskFeed.current;
+    if (!feed) return;
     const [nextTasks, nextProjects] = await Promise.all([
-      list<Task>("tasks"),
-      list<Project>("projects"),
+      feed.afterWrite(),
+      list<Project>("projects", feed.owner),
     ]);
+    if (taskFeed.current !== feed) return;
     setTasks(nextTasks);
     setProjects(nextProjects);
   }
@@ -124,6 +131,7 @@ export default function Workspace() {
         }
         if (!account) {
           visibleOwner.current = undefined;
+          taskFeed.current = undefined;
           setOwner(undefined);
           setQueued(0);
           setTasks([]);
@@ -141,6 +149,9 @@ export default function Workspace() {
         }
         setSignedIn(true);
         setOwner(account.id);
+        if (taskFeed.current?.owner !== account.id)
+          taskFeed.current = new TaskFeed(account.id);
+        const feed = taskFeed.current;
         let failedSequence: number | undefined;
         try {
           await syncTasks(account.id);
@@ -155,8 +166,8 @@ export default function Workspace() {
         );
         setBlockedSequence(blocked?.sequence);
         const [nextTasks, nextProjects] = await Promise.all([
-          list<Task>("tasks"),
-          list<Project>("projects"),
+          feed.afterWrite(),
+          list<Project>("projects", feed.owner),
         ]);
         if (live) {
           setTasks(nextTasks);
@@ -181,8 +192,18 @@ export default function Workspace() {
 
   useEffect(() => {
     const reconnect = () => setRefreshAttempt((attempt) => attempt + 1);
+    const updateVisible = () => {
+      if (navigator.onLine && document.visibilityState === "visible")
+        reconnect();
+    };
+    const interval = window.setInterval(updateVisible, 15_000);
     window.addEventListener("online", reconnect);
-    return () => window.removeEventListener("online", reconnect);
+    document.addEventListener("visibilitychange", updateVisible);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("online", reconnect);
+      document.removeEventListener("visibilitychange", updateVisible);
+    };
   }, []);
 
   async function act(action: () => Promise<void>) {

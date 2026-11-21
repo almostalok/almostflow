@@ -21,3 +21,7 @@ Start with tasks and projects. Use the authenticated account from the Sprint 01 
 Confirm task statuses and transitions, ordering, how unfinished subtasks affect completion, local dates for check-ins and plans, and what the client can do while offline. The site and device-specific navigation should follow the approved design baseline and use distinct labels for workspace views, quick actions, and notification settings.
 
 References: [Data model](../architecture/DATA_MODEL.md), [API](../architecture/API.md), [offline sync](../architecture/SYNC.md), [product acceptance](../product/ACCEPTANCE.md).
+
+## AF-025 review update
+
+The task change feed now supports incremental pulls, deletion tombstones, and account-bound cursors. Fresh PostgreSQL integration tests covered paging, account isolation, mutation replay, and concurrent commits. A separate migration check verified that existing tasks are available after upgrade. The web workspace incrementally refreshes open task views from the feed.

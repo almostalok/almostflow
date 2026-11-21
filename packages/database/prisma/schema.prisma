@@ -13,16 +13,18 @@ enum DevicePlatform {
 }
 
 model User {
+  taskSyncHead          TaskSyncHead?
+  taskSyncChanges       TaskSyncChange[]
   dailyPlans            DailyPlan[]
-  id                    String         @id @default(uuid()) @db.Uuid
-  email                 String         @unique
-  emailVerifiedAt       DateTime?      @db.Timestamptz(3)
+  id                    String           @id @default(uuid()) @db.Uuid
+  email                 String           @unique
+  emailVerifiedAt       DateTime?        @db.Timestamptz(3)
   passwordHash          String?
   displayName           String?
   timezone              String?
-  onboardingCompletedAt DateTime?      @db.Timestamptz(3)
-  createdAt             DateTime       @default(now()) @db.Timestamptz(3)
-  updatedAt             DateTime       @updatedAt @db.Timestamptz(3)
+  onboardingCompletedAt DateTime?        @db.Timestamptz(3)
+  createdAt             DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime         @updatedAt @db.Timestamptz(3)
   identities            AuthIdentity[]
   devices               Device[]
   projects              Project[]
@@ -239,4 +241,21 @@ model DailyPlanItem {
   @@id([userId, day, taskId])
   @@unique([userId, day, position])
   @@index([userId, taskId])
+}
+
+model TaskSyncHead {
+  userId   String @id @db.Uuid
+  sequence BigInt
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model TaskSyncChange {
+  userId   String @db.Uuid
+  sequence BigInt
+  taskId   String @db.Uuid
+  version  BigInt
+  record   Json?
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, sequence])
 }

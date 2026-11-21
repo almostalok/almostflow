@@ -58,3 +58,11 @@ Pending details include the wire format, cursor lifetime, retention and full-res
 Web task creation and completion first commit an operation to IndexedDB. Entries are keyed by account and replay in insertion order. The browser loads a signed-in account before draining its queue, and each replay carries that expected account to the server. An account mismatch is rejected before the task is written. Successful acknowledgements remove the saved entry. Unavailable requests stay queued, while a rejected operation can be reviewed and explicitly discarded.
 
 A previously signed-in workspace tab can add a task or mark an existing task complete while disconnected. Saved entries survive reloads and stay local when the account changes. A fresh page load needs network access to establish the current account before showing the workspace and replaying queued changes. Task edits, project edits, other resource types, and native offline storage are separate work.
+
+## AF-025 task change feed
+
+Authenticated clients pull `GET /v1/sync/tasks`. Omit `cursor` for the first page and pass the returned cursor to continue. The endpoint defaults to 50 changes per page and accepts up to 100. A cursor belongs to one account. Each change carries a task ID, version, and task snapshot. A null snapshot represents a deletion.
+
+PostgreSQL records each change in the same transaction as the task write. Per-account cursor allocation follows commit visibility so a client cannot skip a task change published by a concurrent writer. The migration seeds the feed with existing tasks.
+
+The web task workspace holds its cursor and downloaded tasks in memory. It pulls after confirmed writes, on reconnect, when the tab becomes visible, and every 15 seconds while visible and online. Reloading starts a fresh pull. Feed retention, cursor expiration, and persistent client snapshots remain open.

@@ -663,3 +663,126 @@ test(
     assert.equal(first.version, second.version);
   },
 );
+
+test(
+  "task feed pages ordered versions, preserves tombstones, and rejects foreign cursors",
+  { skip: !databaseUrl },
+  async (t) => {
+    const { request, account } = await fixture(t);
+    const a = await account();
+    const b = await account();
+    const owner = (path, options) =>
+      request(path, { ...options, token: a.token });
+    const id = randomUUID();
+    const create = (token) =>
+      request("/tasks", {
+        token,
+        method: "POST",
+        body: { id, title: "Feed task" },
+      });
+    await data(await create(a.token), 201);
+    await data(await create(a.token), 200);
+    const updated = await data(
+      await owner(`/tasks/${id}`, {
+        method: "PATCH",
+        version: "1",
+        body: { title: "Updated task" },
+      }),
+      200,
+    );
+    assert.equal(
+      (
+        await owner(`/tasks/${id}`, {
+          method: "DELETE",
+          version: updated.version,
+        })
+      ).status,
+      204,
+    );
+    await data(await create(b.token), 201);
+
+    const feed = (cursor) =>
+      owner(
+        "/sync/tasks?limit=1" +
+          (cursor ? "&cursor=" + encodeURIComponent(cursor) : ""),
+      ).then((r) => data(r, 200));
+    const first = await feed();
+    assert.equal(first.hasMore, true);
+    assert.equal(first.changes[0].version, "1");
+    assert.equal(
+      taskRecordSchema.parse(first.changes[0].record).title,
+      "Feed task",
+    );
+    const second = await feed(first.cursor);
+    assert.equal(
+      taskRecordSchema.parse(second.changes[0].record).title,
+      "Updated task",
+    );
+    assert.equal(second.changes[0].version, "2");
+    const third = await feed(second.cursor);
+    assert.deepEqual(third.changes, [
+      { taskId: id, version: "3", record: null },
+    ]);
+    assert.equal(third.hasMore, false);
+    assert.deepEqual(await feed(third.cursor), {
+      changes: [],
+      cursor: third.cursor,
+      hasMore: false,
+    });
+    assert.equal(
+      (await request("/sync/tasks?cursor=" + first.cursor, { token: b.token }))
+        .status,
+      400,
+    );
+    assert.equal(
+      (await data(await request("/sync/tasks", { token: b.token }), 200))
+        .changes.length,
+      1,
+    );
+  },
+);
+
+test(
+  "task feed does not expose a later cursor ahead of an uncommitted change",
+  { skip: !databaseUrl },
+  async (t) => {
+    const { request, account, pool } = await fixture(t);
+    const a = await account();
+    const first = await pool.connect(),
+      second = await pool.connect();
+    const path = "/sync/tasks?limit=1";
+    const read = (cursor) =>
+      request(path + (cursor ? "&cursor=" + cursor : ""), {
+        token: a.token,
+      }).then((r) => data(r, 200));
+    const firstId = randomUUID(),
+      secondId = randomUUID();
+    const write = (client, id) =>
+      client.query(
+        'INSERT INTO "Task" ("userId", "id", "title", "creationFingerprint") VALUES ($1, $2, $3, $3)',
+        [a.userId, id, "Feed fixture"],
+      );
+    let later;
+    try {
+      await first.query("BEGIN");
+      await write(first, firstId);
+      await second.query("BEGIN");
+      later = write(second, secondId);
+      const unseen = await read();
+      assert.deepEqual(unseen.changes, []);
+      assert.match(unseen.cursor, /\.0$/);
+      await first.query("COMMIT");
+      await later;
+      await second.query("COMMIT");
+      const visible = await read(unseen.cursor);
+      assert.equal(visible.changes[0].taskId, firstId);
+      assert.equal((await read(visible.cursor)).changes[0].taskId, secondId);
+    } finally {
+      await first.query("ROLLBACK").catch(() => {});
+      await later?.catch(() => {});
+      await second.query("ROLLBACK").catch(() => {});
+      first.release();
+      second.release();
+    }
+  },
+);

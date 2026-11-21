@@ -31,6 +31,7 @@ import { ProjectController, TaskController } from "./execution/controller.js";
 import { DailyPlanController } from "./execution/plans.js";
 import { FocusController } from "./execution/focus.js";
 import { HabitController } from "./execution/habits.js";
+import { TaskSyncController } from "./execution/sync.js";
 import { ExecutionStore } from "./execution/store.js";
 import type { Pool } from "pg";
 
@@ -63,6 +64,7 @@ async function bootstrap(): Promise<void> {
       GoogleNativeController,
       ProjectController,
       TaskController,
+      TaskSyncController,
       HabitController,
       FocusController,
       DailyPlanController,
