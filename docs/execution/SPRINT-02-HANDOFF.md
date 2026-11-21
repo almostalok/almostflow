@@ -1,6 +1,6 @@
 # Sprint 02 — Core execution handoff
 
-**Status** — Active. AF-021 passed clean PostgreSQL integration tests and a browser walkthrough. AF-022 daily habits passed fresh PostgreSQL and browser checks. AF-023 focus sessions passed browser reload and PostgreSQL concurrency checks. AF-024 night-before plans passed ordering, save, reload, and approval checks. AF-025 now has a web task queue for offline creation and completion. A browser test covered reload, account isolation, reconnect, and explicit discard on conflict. Desktop and mobile now have signed-in task and project views, task creation, and task completion. Android and iOS bundles and the mocked desktop interaction test passed. Native compilation in hosted CI and broader offline syncing remain open.
+**Status** — Active. AF-021 passed clean PostgreSQL integration tests and a browser walkthrough. AF-022 daily habits passed fresh PostgreSQL and browser checks. AF-023 focus sessions passed browser reload and PostgreSQL concurrency checks. AF-024 night-before plans passed ordering, save, reload, and approval checks. AF-025 now has a web task queue for offline creation and completion. A browser test covered reload, account isolation, reconnect, and explicit discard on conflict. Desktop and mobile now have signed-in task and project views, task creation, and task completion. Android and iOS bundles and the mocked desktop interaction test passed. The online desktop revision passed both hosted native builds. Native offline work is under review.
 
 ## Work order
 
@@ -24,4 +24,4 @@ References: [Data model](../architecture/DATA_MODEL.md), [API](../architecture/A
 
 ## AF-025 review update
 
-The task change feed now supports incremental pulls, deletion tombstones, and account-bound cursors. Fresh PostgreSQL integration tests covered paging, account isolation, mutation replay, and concurrent commits. A separate migration check verified that existing tasks are available after upgrade. The web workspace incrementally refreshes open task views from the feed.
+The task change feed now supports incremental pulls, deletion tombstones, and account-bound cursors. Fresh PostgreSQL integration tests covered paging, account isolation, mutation replay, and concurrent commits. A separate migration check verified that existing tasks are available after upgrade. A browser walkthrough confirmed that the open web workspace receives a task created and deleted by a second signed-in session without reloading. The walkthrough also covered an IndexedDB operation remaining blocked after reload until explicit discard. The API and web type checks, the two foundation smoke tests, and the 25 PostgreSQL integration tests passed.
