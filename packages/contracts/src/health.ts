@@ -232,3 +232,63 @@ export type BodyMeasurementRecord = z.output<
 export type BodyMeasurementHistory = z.output<
   typeof bodyMeasurementHistorySchema
 >;
+
+export const healthProviderSchema = z.enum([
+  "APPLE_HEALTHKIT",
+  "ANDROID_HEALTH_CONNECT",
+]);
+export const healthProviderReadScopeSchema = z.enum([
+  "SLEEP",
+  "WEIGHT",
+  "BODY_FAT",
+]);
+const healthProviderScopes = z
+  .array(healthProviderReadScopeSchema)
+  .max(3)
+  .refine((scopes) => new Set(scopes).size === scopes.length);
+const consentVersion = z
+  .string()
+  .refine(
+    (value) =>
+      /^(?:0|[1-9][0-9]{0,18})$/.test(value) &&
+      BigInt(value) <= 9_223_372_036_854_775_807n,
+  );
+export const healthProviderConsentSchema = z.strictObject({
+  version: consentVersion,
+  scopes: healthProviderScopes,
+});
+export const healthProviderCapabilitySchema = z.strictObject({
+  provider: healthProviderSchema,
+  platform: z.enum(["IOS", "ANDROID"]),
+  availability: z.enum([
+    "DISABLED",
+    "PLATFORM_UNSUPPORTED",
+    "FIXTURE_UNAVAILABLE",
+    "FIXTURE_AVAILABLE",
+  ]),
+  supportedReadScopes: healthProviderScopes,
+  osReadPermission: z.enum([
+    "NOT_CHECKED",
+    "NOT_OBSERVABLE",
+    "RUNTIME_CHECK_REQUIRED",
+    "FIXTURE_DENIED",
+  ]),
+  importEnabled: z.literal(false),
+  consent: healthProviderConsentSchema,
+});
+export const healthProviderCapabilitiesSchema = z.strictObject({
+  providers: z.array(healthProviderCapabilitySchema).length(2),
+});
+export type HealthProvider = z.output<typeof healthProviderSchema>;
+export type HealthProviderReadScope = z.output<
+  typeof healthProviderReadScopeSchema
+>;
+export type HealthProviderConsent = z.output<
+  typeof healthProviderConsentSchema
+>;
+export type HealthProviderCapability = z.output<
+  typeof healthProviderCapabilitySchema
+>;
+export type HealthProviderCapabilities = z.output<
+  typeof healthProviderCapabilitiesSchema
+>;

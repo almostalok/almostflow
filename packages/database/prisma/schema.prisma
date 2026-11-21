@@ -56,14 +56,16 @@ model AuthIdentity {
 }
 
 model Device {
-  id         String         @id @default(uuid()) @db.Uuid
-  userId     String         @db.Uuid
-  platform   DevicePlatform
-  name       String?
-  createdAt  DateTime       @default(now()) @db.Timestamptz(3)
-  lastSeenAt DateTime       @default(now()) @db.Timestamptz(3)
-  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  sessions   Session[]
+  healthPlatform HealthProviderPlatform?
+  healthConsents HealthProviderConsent[]
+  id             String                  @id @default(uuid()) @db.Uuid
+  userId         String                  @db.Uuid
+  platform       DevicePlatform
+  name           String?
+  createdAt      DateTime                @default(now()) @db.Timestamptz(3)
+  lastSeenAt     DateTime                @default(now()) @db.Timestamptz(3)
+  user           User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessions       Session[]
 
   @@unique([id, userId])
   @@index([userId])
@@ -557,4 +559,32 @@ model BodyMeasurement {
 
   @@id([userId, id])
   @@index([userId, kind, measuredAt, id])
+}
+
+enum HealthProvider {
+  APPLE_HEALTHKIT
+  ANDROID_HEALTH_CONNECT
+}
+
+enum HealthProviderPlatform {
+  IOS
+  ANDROID
+}
+
+enum HealthProviderReadScope {
+  SLEEP
+  WEIGHT
+  BODY_FAT
+}
+
+model HealthProviderConsent {
+  userId    String                    @db.Uuid
+  deviceId  String                    @db.Uuid
+  provider  HealthProvider
+  scopes    HealthProviderReadScope[] @default([])
+  version   BigInt                    @default(1)
+  updatedAt DateTime                  @default(now()) @updatedAt @db.Timestamptz(3)
+  device    Device                    @relation(fields: [deviceId, userId], references: [id, userId], onDelete: Cascade)
+
+  @@id([userId, deviceId, provider])
 }

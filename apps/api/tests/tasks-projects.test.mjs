@@ -27,6 +27,8 @@ import {
   bodyMeasurementRecordSchema,
   foodHistorySchema,
   foodRecordSchema,
+  healthProviderCapabilitiesSchema,
+  healthProviderCapabilitySchema,
   mealRecordSchema,
   nutritionDayRecordSchema,
   sleepDayRecordSchema,
@@ -42,7 +44,7 @@ const main = fileURLToPath(new URL("../dist/main.js", import.meta.url));
 const origin = "http://127.0.0.1:3000";
 const databaseUrl = process.env.IDENTITY_TEST_DATABASE_URL;
 
-async function startApi(t) {
+async function startApi(t, environment = {}) {
   assert.equal(
     new URL(databaseUrl).hostname,
     "127.0.0.1",
@@ -62,6 +64,7 @@ async function startApi(t) {
       HOST: "127.0.0.1",
       NODE_ENV: "test",
       AUTH_WEB_ORIGIN: origin,
+      ...environment,
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -114,8 +117,8 @@ async function data(response, expected) {
   return expected >= 400 ? payload.error : payload.data;
 }
 
-async function fixture(t) {
-  const request = await startApi(t);
+async function fixture(t, environment) {
+  const request = await startApi(t, environment);
   const pool = new Pool({ connectionString: databaseUrl });
   const emails = [];
   t.after(async () => {
@@ -3096,5 +3099,278 @@ test(
     );
     assert.deepEqual(remaining.items, [latest]);
     assert.equal(remaining.change, null);
+  },
+);
+
+test("health provider fixtures fail closed in production and reject impossible Apple read-denial fixtures", async () => {
+  const { readHealthProviderFixtures } =
+    await import("../dist/health/providers.js");
+  const env = {
+    HEALTH_APPLE_HEALTHKIT_FIXTURE: "true",
+    HEALTH_ANDROID_HEALTH_CONNECT_FIXTURE: "true",
+    HEALTH_ANDROID_HEALTH_CONNECT_FIXTURE_STATE: "DENIED",
+  };
+  assert.deepEqual(
+    readHealthProviderFixtures({ ...env, NODE_ENV: "production" }),
+    {},
+  );
+  assert.deepEqual(readHealthProviderFixtures({}), {});
+  assert.deepEqual(readHealthProviderFixtures(env), {
+    APPLE_HEALTHKIT: "AVAILABLE",
+    ANDROID_HEALTH_CONNECT: "DENIED",
+  });
+  assert.throws(() =>
+    readHealthProviderFixtures({
+      ...env,
+      HEALTH_APPLE_HEALTHKIT_FIXTURE_STATE: "DENIED",
+    }),
+  );
+});
+
+test(
+  "unconfigured or explicitly unavailable health providers do not accept app consent",
+  { skip: !databaseUrl },
+  async (t) => {
+    const { request, pool, account } = await fixture(t, {
+      HEALTH_APPLE_HEALTHKIT_FIXTURE: "",
+      HEALTH_ANDROID_HEALTH_CONNECT_FIXTURE: "true",
+      HEALTH_ANDROID_HEALTH_CONNECT_FIXTURE_STATE: "UNAVAILABLE",
+    });
+    const { token, userId } = await account();
+    const owner = { token };
+    await pool.query(
+      'UPDATE "Device" SET "healthPlatform" = \'ANDROID\' WHERE "userId" = $1',
+      [userId],
+    );
+    const root = "/health/providers";
+    const dataFor = (provider) => root + "/" + provider + "/consent";
+    const result = await request(root, owner);
+    assert.equal(result.headers.get("cache-control"), "no-store");
+    const { providers } = healthProviderCapabilitiesSchema.parse(
+      await data(result, 200),
+    );
+    assert.deepEqual(
+      providers.map((provider) => [
+        provider.availability,
+        provider.osReadPermission,
+        provider.importEnabled,
+      ]),
+      [
+        ["DISABLED", "NOT_OBSERVABLE", false],
+        ["FIXTURE_UNAVAILABLE", "NOT_CHECKED", false],
+      ],
+    );
+    for (const { provider } of providers) {
+      assert.equal(
+        (
+          await request(dataFor(provider), {
+            ...owner,
+            method: "PUT",
+            body: { version: "0", scopes: ["SLEEP"] },
+          })
+        ).status,
+        409,
+      );
+    }
+    assert.equal((await request(root)).status, 401);
+  },
+);
+
+test(
+  "health provider consent distinguishes OS permissions and enforces revisions, platform and ownership",
+  { skip: !databaseUrl },
+  async (t) => {
+    const { request, pool, account } = await fixture(t, {
+      HEALTH_APPLE_HEALTHKIT_FIXTURE: "true",
+      HEALTH_APPLE_HEALTHKIT_FIXTURE_STATE: "AVAILABLE",
+      HEALTH_ANDROID_HEALTH_CONNECT_FIXTURE: "true",
+      HEALTH_ANDROID_HEALTH_CONNECT_FIXTURE_STATE: "DENIED",
+    });
+    const a = await account(),
+      b = await account(),
+      web = await account("WEB"),
+      desktop = await account("DESKTOP");
+    const owner = { token: a.token },
+      android = { token: b.token };
+    const root = "/health/providers";
+    const apple = "APPLE_HEALTHKIT",
+      google = "ANDROID_HEALTH_CONNECT";
+    const update = (options, provider, version, scopes) =>
+      request(root + "/" + provider + "/consent", {
+        ...options,
+        method: "PUT",
+        body: { version, scopes },
+      });
+    const reads = async (options) =>
+      healthProviderCapabilitiesSchema.parse(
+        await data(await request(root, options), 200),
+      ).providers;
+    const unbound = await reads(owner);
+    assert.ok(
+      unbound.every((item) => item.availability === "PLATFORM_UNSUPPORTED"),
+    );
+    assert.equal((await update(owner, apple, "0", ["WEIGHT"])).status, 409);
+    for (const [userId, platform] of [
+      [a.userId, "IOS"],
+      [b.userId, "ANDROID"],
+    ]) {
+      await pool.query(
+        'UPDATE "Device" SET "healthPlatform"=$2 WHERE "userId"=$1',
+        [userId, platform],
+      );
+    }
+    await assert.rejects(
+      pool.query(
+        'UPDATE "Device" SET "healthPlatform"=\'IOS\' WHERE "userId"=$1',
+        [web.userId],
+      ),
+      { code: "23514" },
+    );
+    assert.equal(
+      (
+        await update(
+          { cookie: web.cookie, requestOrigin: origin },
+          apple,
+          "0",
+          ["SLEEP"],
+        )
+      ).status,
+      409,
+    );
+    assert.equal(
+      (await update({ token: desktop.token }, apple, "0", ["SLEEP"])).status,
+      409,
+    );
+    assert.equal((await update(owner, google, "0", ["SLEEP"])).status, 409);
+    assert.equal((await update(android, apple, "0", ["SLEEP"])).status, 409);
+    assert.equal((await update(owner, apple, "0", ["HEART_RATE"])).status, 400);
+    assert.equal(
+      (await update(owner, apple, "0", ["SLEEP", "SLEEP"])).status,
+      400,
+    );
+    assert.equal((await update(owner, apple, "092", ["SLEEP"])).status, 400);
+    assert.equal(
+      (await update(owner, apple, "9223372036854775808", ["SLEEP"])).status,
+      400,
+    );
+    assert.equal(
+      (
+        await update({ ...owner, expectedOwner: b.userId }, apple, "0", [
+          "SLEEP",
+        ])
+      ).status,
+      409,
+    );
+    assert.equal(
+      (
+        await request(root + "/" + apple + "/consent", {
+          ...owner,
+          method: "PUT",
+          body: { version: "0", scopes: ["SLEEP"], deviceId: randomUUID() },
+        })
+      ).status,
+      400,
+    );
+
+    const androidConsent = healthProviderCapabilitySchema.parse(
+      await data(
+        await update(android, google, "0", ["BODY_FAT", "SLEEP"]),
+        200,
+      ),
+    );
+    assert.equal(androidConsent.availability, "FIXTURE_AVAILABLE");
+    assert.equal(androidConsent.osReadPermission, "FIXTURE_DENIED");
+    assert.equal(androidConsent.importEnabled, false);
+    assert.deepEqual(androidConsent.consent, {
+      version: "1",
+      scopes: ["SLEEP", "BODY_FAT"],
+    });
+
+    const grant = healthProviderCapabilitySchema.parse(
+      await data(await update(owner, apple, "0", ["WEIGHT"]), 200),
+    );
+    assert.equal(grant.osReadPermission, "NOT_OBSERVABLE");
+    assert.equal(grant.importEnabled, false);
+    assert.deepEqual(grant.consent, { version: "1", scopes: ["WEIGHT"] });
+    assert.deepEqual(
+      (await reads(android)).find((item) => item.provider === apple).consent,
+      { version: "0", scopes: [] },
+    );
+
+    const accountEmail = await pool.query(
+      'SELECT "email" FROM "User" WHERE "id"=$1',
+      [a.userId],
+    );
+    const otherDevice = await data(
+      await request("/auth/login", {
+        method: "POST",
+        body: {
+          email: accountEmail.rows[0].email,
+          password: "almostflow execution password",
+          device: { platform: "MOBILE" },
+        },
+      }),
+      200,
+    );
+    const otherSession = { token: otherDevice.accessToken };
+    assert.ok(
+      (await reads(otherSession)).every((item) => item.consent.version === "0"),
+    );
+    assert.equal((await update(otherSession, apple, "1", [])).status, 409);
+    const device = await pool.query(
+      'SELECT "id" FROM "Device" WHERE "userId"=$1 AND "healthPlatform"=\'IOS\'',
+      [a.userId],
+    );
+    await assert.rejects(
+      pool.query(
+        `INSERT INTO "HealthProviderConsent" ("userId","deviceId","provider")
+     VALUES ($1,$2,'APPLE_HEALTHKIT')`,
+        [b.userId, device.rows[0].id],
+      ),
+      { code: "23503" },
+    );
+
+    const raced = await Promise.all([
+      update(owner, apple, "1", []),
+      update(owner, apple, "1", ["SLEEP", "WEIGHT"]),
+    ]);
+    assert.deepEqual(
+      raced.map((response) => response.status).sort(),
+      [200, 409],
+    );
+    const anticipated = await reads(owner);
+    const accepted = anticipated.find(
+      (item) => item.provider === apple,
+    ).consent;
+    assert.equal(accepted.version, "2");
+    const cleared = accepted.scopes.length
+      ? (await data(await update(owner, apple, accepted.version, []), 200))
+          .consent
+      : accepted;
+    assert.deepEqual(cleared.scopes, []);
+    const stale = await data(await update(owner, apple, "1", ["WEIGHT"]), 409);
+    assert.equal(stale.code, "VERSION_CONFLICT");
+    assert.equal(stale.details.currentVersion, cleared.version);
+    assert.equal((await update(owner, apple, "1", [])).status, 409);
+
+    const renewed = await data(
+      await update(owner, apple, cleared.version, ["SLEEP"]),
+      200,
+    );
+    await pool.query(
+      'UPDATE "Device" SET "healthPlatform"=NULL WHERE "id"=$1',
+      [device.rows[0].id],
+    );
+    assert.equal(
+      (await update(owner, apple, renewed.consent.version, ["WEIGHT"])).status,
+      409,
+    );
+    const revoked = await data(
+      await update(owner, apple, renewed.consent.version, []),
+      200,
+    );
+    assert.deepEqual(revoked.consent.scopes, []);
+    assert.equal(revoked.availability, "PLATFORM_UNSUPPORTED");
+    assert.equal(revoked.importEnabled, false);
   },
 );

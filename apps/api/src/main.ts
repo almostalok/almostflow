@@ -41,6 +41,11 @@ import { GoalController } from "./goals/controller.js";
 import { WorkoutController } from "./health/workouts.js";
 import { NutritionController } from "./health/nutrition.js";
 import { HealthLogsController } from "./health/logs.js";
+import {
+  HEALTH_PROVIDER_FIXTURES,
+  HealthProviderController,
+  readHealthProviderFixtures,
+} from "./health/providers.js";
 import { BodyMeasurementController } from "./health/body-measurements.js";
 import { GoalLinkStore } from "./goals/link-store.js";
 import { GoalStore } from "./goals/store.js";
@@ -97,6 +102,7 @@ async function bootstrap(): Promise<void> {
       WorkoutController,
       NutritionController,
       HealthLogsController,
+      HealthProviderController,
       BodyMeasurementController,
       GoogleCalendarController,
     ],
@@ -105,6 +111,10 @@ async function bootstrap(): Promise<void> {
       GoalStore,
       GoalLinkStore,
       { provide: AUTH_CONFIG, useValue: auth },
+      {
+        provide: HEALTH_PROVIDER_FIXTURES,
+        useValue: readHealthProviderFixtures(process.env),
+      },
       {
         provide: DATABASE_POOL,
         useFactory: () => createDatabasePool(auth.databaseUrl),
