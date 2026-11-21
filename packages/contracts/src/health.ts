@@ -65,7 +65,7 @@ export type WorkoutSession = z.output<typeof workoutSessionSchema>;
 export type WorkoutHistory = z.output<typeof workoutHistorySchema>;
 
 const version = z.string().regex(/^[1-9][0-9]*$/);
-const nutritionDay = z.iso.date().refine((value) => !value.startsWith("0000"));
+const healthDay = z.iso.date().refine((value) => !value.startsWith("0000"));
 const servingDescription = z
   .string()
   .trim()
@@ -113,7 +113,7 @@ export const foodHistorySchema = z.strictObject({
 const mealFields = {
   id,
   foodId: id,
-  day: nutritionDay,
+  day: healthDay,
   mealType: z.enum(["BREAKFAST", "LUNCH", "DINNER", "SNACK"]),
   servings: z.number().min(0.001).max(1000).multipleOf(0.001),
 };
@@ -124,9 +124,9 @@ export const mealRecordSchema = z.strictObject({
   snapshot: z.strictObject(foodFields),
   totals: nutrientTotalSchema,
 });
-export const nutritionDayQuerySchema = z.strictObject({ day: nutritionDay });
+export const nutritionDayQuerySchema = z.strictObject({ day: healthDay });
 export const nutritionDayRecordSchema = z.strictObject({
-  day: nutritionDay,
+  day: healthDay,
   items: z.array(mealRecordSchema).max(200),
   totals: nutrientTotalSchema,
 });
@@ -135,3 +135,38 @@ export type FoodRecord = z.output<typeof foodRecordSchema>;
 export type FoodHistory = z.output<typeof foodHistorySchema>;
 export type MealRecord = z.output<typeof mealRecordSchema>;
 export type NutritionDayRecord = z.output<typeof nutritionDayRecordSchema>;
+
+const waterFields = {
+  id,
+  milliliters: z.int().min(1).max(10000),
+  loggedAt: timestamp,
+};
+const sleepFields = { id, startedAt: timestamp, endedAt: timestamp };
+export const waterCreateSchema = z.strictObject(waterFields);
+export const sleepCreateSchema = z
+  .strictObject(sleepFields)
+  .refine(
+    ({ startedAt, endedAt }) =>
+      Date.parse(endedAt) - Date.parse(startedAt) >= 1000,
+  );
+export const waterRecordSchema = z.strictObject({ ...waterFields, version });
+export const sleepRecordSchema = z.strictObject({
+  ...sleepFields,
+  version,
+  durationSeconds: z.int().min(1),
+});
+export const healthDayQuerySchema = z.strictObject({ day: healthDay });
+export const waterDayRecordSchema = z.strictObject({
+  day: healthDay,
+  items: z.array(waterRecordSchema),
+  totalMilliliters: z.int().nonnegative(),
+});
+export const sleepDayRecordSchema = z.strictObject({
+  day: healthDay,
+  items: z.array(sleepRecordSchema),
+  totalSeconds: z.int().nonnegative(),
+});
+export type WaterRecord = z.output<typeof waterRecordSchema>;
+export type SleepRecord = z.output<typeof sleepRecordSchema>;
+export type WaterDayRecord = z.output<typeof waterDayRecordSchema>;
+export type SleepDayRecord = z.output<typeof sleepDayRecordSchema>;

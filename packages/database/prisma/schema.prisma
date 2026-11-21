@@ -13,6 +13,8 @@ enum DevicePlatform {
 }
 
 model User {
+  waterLogs             WaterLog[]
+  sleepLogs             SleepLog[]
   nutritionFoods        NutritionFood[]
   workouts              WorkoutSession[]
   analyticsDays         ExecutionAnalyticsDay[]
@@ -508,4 +510,30 @@ model NutritionMeal {
   @@id([userId, id])
   @@index([userId, day, mealType, createdAt, id])
   @@index([userId, foodId])
+}
+
+model WaterLog {
+  userId      String    @db.Uuid
+  id          String    @db.Uuid
+  milliliters Int
+  loggedAt    DateTime  @db.Timestamptz(3)
+  deletedAt   DateTime? @db.Timestamptz(3)
+  version     BigInt    @default(1)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, id])
+  @@index([userId, loggedAt, id])
+}
+
+model SleepLog {
+  userId    String    @db.Uuid
+  id        String    @db.Uuid
+  startedAt DateTime  @db.Timestamptz(3)
+  endedAt   DateTime  @db.Timestamptz(3)
+  deletedAt DateTime? @db.Timestamptz(3)
+  version   BigInt    @default(1)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, id])
+  @@index([userId, endedAt, id])
 }

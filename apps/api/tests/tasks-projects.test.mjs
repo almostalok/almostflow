@@ -27,6 +27,10 @@ import {
   foodRecordSchema,
   mealRecordSchema,
   nutritionDayRecordSchema,
+  sleepDayRecordSchema,
+  sleepRecordSchema,
+  waterDayRecordSchema,
+  waterRecordSchema,
   workoutHistorySchema,
   workoutSessionSchema,
   workoutSetSchema,
@@ -2696,5 +2700,244 @@ test(
     );
     assert.deepEqual(remaining.items, [current]);
     assert.deepEqual(remaining.totals, current.totals);
+  },
+);
+
+test(
+  "water and sleep logs preserve source instants, local days, elapsed DST duration and private retries",
+  { skip: !databaseUrl },
+  async (t) => {
+    const { request, account } = await fixture(t);
+    const a = await account(),
+      b = await account();
+    const owner = { token: a.token };
+    const foreign = { token: b.token };
+    await data(
+      await request("/me", {
+        ...owner,
+        method: "PATCH",
+        body: { step: "name", displayName: "Health owner" },
+      }),
+      200,
+    );
+    await data(
+      await request("/me", {
+        ...owner,
+        method: "PATCH",
+        body: { step: "timezone", timezone: "America/New_York" },
+      }),
+      200,
+    );
+    const water = "/health/water",
+      sleep = "/health/sleep";
+    const day = "2026-03-08",
+      prior = "2026-03-07",
+      next = "2026-03-09";
+    const post = (root, body, options = owner) =>
+      request(root, { ...options, method: "POST", body });
+    const list = (root, date, options = owner) =>
+      request(root + "?day=" + date, options);
+    const remove = (root, id, version = "1", options = owner) =>
+      request(root + "/" + id, { ...options, method: "DELETE", version });
+    const waterInput = {
+      id: randomUUID(),
+      milliliters: 250,
+      loggedAt: "2026-03-08T00:00:00-05:00",
+    };
+    const duplicate = await Promise.all([
+      post(water, waterInput),
+      post(water, waterInput),
+    ]);
+    assert.deepEqual(
+      duplicate.map((response) => response.status).sort(),
+      [200, 201],
+    );
+    const first = waterRecordSchema.parse(
+      await data(
+        duplicate.find((response) => response.status === 201),
+        201,
+      ),
+    );
+    assert.equal(first.loggedAt, "2026-03-08T05:00:00.000Z");
+    assert.deepEqual(
+      await data(
+        await post(water, { ...waterInput, loggedAt: first.loggedAt }),
+        200,
+      ),
+      first,
+    );
+    assert.equal(
+      (await post(water, { ...waterInput, milliliters: 251 })).status,
+      409,
+    );
+    assert.equal(
+      (await post(water, { ...waterInput, id: randomUUID(), milliliters: 0 }))
+        .status,
+      400,
+    );
+    assert.equal(
+      (
+        await post(water, {
+          ...waterInput,
+          id: randomUUID(),
+          milliliters: 150.5,
+        })
+      ).status,
+      400,
+    );
+
+    const justBefore = waterRecordSchema.parse(
+      await data(
+        await post(water, {
+          id: randomUUID(),
+          milliliters: 125,
+          loggedAt: "2026-03-08T04:59:59.999Z",
+        }),
+        201,
+      ),
+    );
+    const last = waterRecordSchema.parse(
+      await data(
+        await post(water, {
+          id: randomUUID(),
+          milliliters: 200,
+          loggedAt: "2026-03-09T03:59:59.999Z",
+        }),
+        201,
+      ),
+    );
+    const following = waterRecordSchema.parse(
+      await data(
+        await post(water, {
+          id: randomUUID(),
+          milliliters: 300,
+          loggedAt: "2026-03-09T04:00:00.000Z",
+        }),
+        201,
+      ),
+    );
+    assert.deepEqual(
+      waterDayRecordSchema.parse(await data(await list(water, prior), 200)),
+      { day: prior, items: [justBefore], totalMilliliters: 125 },
+    );
+    assert.deepEqual(
+      waterDayRecordSchema.parse(await data(await list(water, day), 200)),
+      { day, items: [last, first], totalMilliliters: 450 },
+    );
+    assert.deepEqual(
+      waterDayRecordSchema.parse(await data(await list(water, next), 200)),
+      { day: next, items: [following], totalMilliliters: 300 },
+    );
+    const utc = waterRecordSchema.parse(
+      await data(
+        await post(
+          water,
+          {
+            id: randomUUID(),
+            milliliters: 500,
+            loggedAt: justBefore.loggedAt,
+          },
+          foreign,
+        ),
+        201,
+      ),
+    );
+    assert.deepEqual(await data(await list(water, day, foreign), 200), {
+      day,
+      items: [utc],
+      totalMilliliters: 500,
+    });
+    assert.deepEqual(await data(await list(water, prior, foreign), 200), {
+      day: prior,
+      items: [],
+      totalMilliliters: 0,
+    });
+    assert.equal((await list(water, "2026-02-30")).status, 400);
+    assert.equal(
+      (await list(water, day, { ...owner, expectedOwner: b.userId })).status,
+      409,
+    );
+
+    const night = {
+      id: randomUUID(),
+      startedAt: "2026-03-07T23:30:00-05:00",
+      endedAt: "2026-03-08T07:30:00-04:00",
+    };
+    const nightRecord = sleepRecordSchema.parse(
+      await data(await post(sleep, night), 201),
+    );
+    assert.equal(nightRecord.durationSeconds, 7 * 3600);
+    assert.deepEqual(await data(await post(sleep, night), 200), nightRecord);
+    assert.equal(
+      (await post(sleep, { ...night, endedAt: "2026-03-08T08:00:00-04:00" }))
+        .status,
+      409,
+    );
+    assert.equal(
+      (
+        await post(sleep, {
+          ...night,
+          id: randomUUID(),
+          endedAt: night.startedAt,
+        })
+      ).status,
+      400,
+    );
+    assert.equal(
+      (
+        await post(sleep, {
+          id: randomUUID(),
+          startedAt: "2026-03-08T00:00:00.000Z",
+          endedAt: "2026-03-08T00:00:00.999Z",
+        })
+      ).status,
+      400,
+    );
+    const morning = sleepRecordSchema.parse(
+      await data(
+        await post(sleep, {
+          id: randomUUID(),
+          startedAt: "2026-03-09T03:00:00Z",
+          endedAt: "2026-03-09T04:00:00Z",
+        }),
+        201,
+      ),
+    );
+    assert.deepEqual(
+      sleepDayRecordSchema.parse(await data(await list(sleep, prior), 200)),
+      { day: prior, items: [], totalSeconds: 0 },
+    );
+    assert.deepEqual(
+      sleepDayRecordSchema.parse(await data(await list(sleep, day), 200)),
+      { day, items: [nightRecord], totalSeconds: 7 * 3600 },
+    );
+    assert.deepEqual(
+      sleepDayRecordSchema.parse(await data(await list(sleep, next), 200)),
+      { day: next, items: [morning], totalSeconds: 3600 },
+    );
+    assert.deepEqual(
+      sleepDayRecordSchema.parse(
+        await data(await list(sleep, day, foreign), 200),
+      ),
+      { day, items: [], totalSeconds: 0 },
+    );
+    assert.equal((await remove(sleep, night.id, "1", foreign)).status, 404);
+    assert.equal((await remove(water, first.id, "1", foreign)).status, 404);
+    assert.equal((await remove(water, first.id, "2")).status, 409);
+    assert.equal((await remove(water, first.id)).status, 204);
+    assert.equal((await remove(water, first.id)).status, 204);
+    assert.equal((await post(water, waterInput)).status, 404);
+    assert.equal((await remove(sleep, night.id)).status, 204);
+    assert.equal((await remove(sleep, night.id)).status, 204);
+    assert.deepEqual(await data(await list(water, day), 200), {
+      day,
+      items: [last],
+      totalMilliliters: 200,
+    });
+    assert.deepEqual(await data(await list(sleep, day), 200), {
+      day,
+      items: [],
+      totalSeconds: 0,
+    });
   },
 );

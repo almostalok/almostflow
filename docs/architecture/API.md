@@ -191,3 +191,9 @@ The calendar includes each occurrence's original date in `recurrence.day`. Use t
 Foods use `GET` and `POST /v1/nutrition/foods` and versioned `PATCH /v1/nutrition/foods/{id}`. Each food has a serving description and per-serving energy, protein, carbohydrates, fat, and fiber. Energy uses kilocalories and macros use grams.
 
 `GET /v1/nutrition/meals?day=YYYY-MM-DD` returns the day's portions and totals. `POST /v1/nutrition/meals` logs an owned food ID, meal type and decimal serving count with a client-generated entry ID. A logged portion keeps a snapshot of the food name, serving description and nutrients. Food edits apply to future portions. Removing a portion uses its quoted version with `DELETE /v1/nutrition/meals/{id}`.
+
+## AF-053 water and sleep logs
+
+`GET /v1/health/water?day=YYYY-MM-DD` returns water entries attributed by their logged time and the total milliliters on that account-local date. `GET /v1/health/sleep?day=YYYY-MM-DD` returns sleep entries attributed by wake time and their total elapsed seconds. UTC is the default time zone.
+
+Use a client-generated UUID and an explicit timestamp to log water. Sleep uses explicit start and wake instants and keeps both source timestamps. Delete a log entry with its quoted version. Exact retries preserve the existing entry or removal.
