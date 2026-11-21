@@ -34,6 +34,30 @@
 
 **Scheduled separately** — Mutations for other task fields and resource types, feed retention and cursor expiry, and native device launch under Sprint 09. Closed-browser operation and background mobile sync are outside this ticket.
 
+## AF-031 Today workspace
+
+**Status** — Accepted. The signed-in browser walkthrough, production web build, and 27 PostgreSQL integration tests passed.
+
+**Specifications** — [Sprint 03 handoff](SPRINT-03-HANDOFF.md), [API](../architecture/API.md), and [screen inventory](../design/SCREEN_INVENTORY.md).
+
+**Scope** — Open the Today view from the signed-in web workspace. Show the current date in the account's time zone, the day's saved plan in its saved order, and up to 50 tasks due that local day. Use UTC when the account has no time zone. Include loading, empty, signed-out, and recoverable error states. The plan link opens the same local date.
+
+**Acceptance** — Verify account isolation, due tasks around midnight and DST transitions, deleted task exclusion, plan order, and UTC fallback. Walk through sign-in to Today, empty and populated views, retry after a failed request, and opening the same day's plan.
+
+**Scheduled separately** — Calendar blocks, recurrence, provider access, and a task due-date editor.
+
+## AF-032 Internal calendar and time blocks
+
+**Status** — Active. AF-031 passed the Today review.
+
+**Prerequisites** — Today API and workspace, task ownership checks, and account time zone preferences.
+
+**Scope** — List the account's internal blocks for a selected local date. Create, edit, and delete one timed block at a time, optionally linked to an owned task. Use explicit start and end instants and require the end to follow the start. Include overlapping blocks that extend across midnight. Preserve task status and completion when any linked block moves or is deleted.
+
+**Acceptance** — Verify same-account task links and other-account rejection, retry of task-block creation with the same client ID, stale version conflicts, empty calendar, and local date overlap across DST. Walk through create, move, inspect a linked task, and delete from the signed-in web client.
+
+**Scheduled separately** — Recurring blocks, all-day events, provider sign-in and synchronization.
+
 ## Later tickets
 
 Define an ID, title, prerequisites and dependencies, specification references, implementation scope, database changes, API and client behavior, tests, acceptance, exclusions and completion report for each approved unit of work. The roadmap establishes their ordering.

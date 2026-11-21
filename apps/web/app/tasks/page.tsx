@@ -364,6 +364,7 @@ export default function Workspace() {
           almostflow.
         </Link>
         <nav className={styles.controls} aria-label="Workspace">
+          <Link href="/today">Today</Link>
           <Link href="/habits">Habits</Link>
           <Link href="/focus">Focus</Link>
           <Link href="/plan">Plan</Link>

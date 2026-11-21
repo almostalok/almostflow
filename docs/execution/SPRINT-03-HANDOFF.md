@@ -25,3 +25,7 @@ Define the response contracts and recurrence semantics before implementing their
 - [API](../architecture/API.md)
 - [Integrations](../architecture/INTEGRATIONS.md)
 - [Product acceptance](../product/ACCEPTANCE.md)
+
+## AF-031 review
+
+The signed-in browser walkthrough passed the empty workspace, populated plan and due list, recoverable failure, retry, and same-day plan navigation. The production web build and 27 PostgreSQL tests passed, including short and long local days, task boundaries, ordering, deleted items, and account isolation.

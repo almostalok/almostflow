@@ -1,18 +1,12 @@
 "use client";
 
+import type { DailyPlanRecord as Plan } from "@almostflow/contracts/execution";
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { api, session } from "../identity-api";
 import styles from "../tasks/workspace.module.css";
 
-type Item = { taskId: string; title: string; plannedMinutes: number };
-type Plan = {
-  day: string;
-  version: number;
-  timezone: string;
-  approvedAt: string | null;
-  items: Item[];
-};
+type Item = Plan["items"][number];
 type Task = { id: string; title: string; status: string };
 
 function tomorrow(timeZone: string) {
@@ -50,7 +44,25 @@ export default function Planner() {
         if (!alive) return;
         setSignedIn(!!account);
         if (account)
-          setDay((current) => current || tomorrow(account.timezone ?? "UTC"));
+          setDay((current) => {
+            if (current) return current;
+            const requested = new URLSearchParams(window.location.search).get(
+              "day",
+            );
+            if (
+              requested &&
+              !requested.startsWith("0000") &&
+              /^\d{4}-\d{2}-\d{2}$/.test(requested)
+            ) {
+              const date = new Date(requested + "T00:00:00Z");
+              if (
+                !Number.isNaN(date.valueOf()) &&
+                date.toISOString().slice(0, 10) === requested
+              )
+                return requested;
+            }
+            return tomorrow(account.timezone ?? "UTC");
+          });
       })
       .catch(() => {
         if (alive) setNotice("Couldn’t connect to your workspace.");

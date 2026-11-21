@@ -360,7 +360,7 @@ export default function Identity() {
             >
               Edit time zone
             </button>
-            <Link className={styles.toggle} href="/tasks">
+            <Link className={styles.toggle} href="/today">
               Open workspace
             </Link>
             <DeviceSessions />
