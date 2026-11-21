@@ -1,0 +1,61 @@
+.filters {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  margin: 0 0 1rem;
+}
+.filters > div {
+  display: grid;
+  gap: 0.4rem;
+}
+.filters label {
+  font-weight: 600;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.7rem;
+  margin: 1rem 0 0;
+}
+.metrics > div {
+  min-width: 0;
+  padding: 0.8rem;
+  background: #f4f5ee;
+  border-radius: 0.45rem;
+}
+.metrics dd {
+  margin: 0.3rem 0 0;
+  font:
+    400 1.75rem Georgia,
+    serif;
+  overflow-wrap: anywhere;
+}
+.tableRegion {
+  margin-top: 1rem;
+  overflow: auto;
+}
+.tableRegion:focus-visible {
+  outline: 3px solid #356d52;
+}
+.table {
+  width: 100%;
+  background: #fffefa;
+  border-collapse: collapse;
+}
+.table caption {
+  font:
+    400 1.5rem Georgia,
+    serif;
+  text-align: left;
+  padding: 0.7rem 0;
+}
+.table :is(th, td) {
+  padding: 0.65rem;
+  border: 1px solid #d8ded6;
+  text-align: right;
+}
+.table th:first-child {
+  text-align: left;
+  white-space: nowrap;
+}

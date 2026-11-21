@@ -439,6 +439,7 @@ export default function Goals() {
           <Link href="/today">Today</Link>
           <Link href="/calendar">Calendar</Link>
           <Link href="/tasks">Tasks</Link>
+          <Link href="/analytics">Analytics</Link>
           <Link href="/">Account</Link>
         </nav>
       </header>
