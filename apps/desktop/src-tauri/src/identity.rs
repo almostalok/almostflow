@@ -92,10 +92,11 @@ impl Identity {
     ) -> Result<T> {
         let mut state = self.0.lock().await;
         let session = state.as_mut().map_err(|error| *error)?;
-        let mut request = session.request(method, path);
+        let mut url = session.endpoint(path);
         if let Some(cursor) = cursor {
-            request = request.query(&[("cursor", cursor)]);
+            url.query_pairs_mut().append_pair("cursor", cursor);
         }
+        let mut request = session.client.request(method, url);
         if let Some(owner) = owner {
             request = request.header("X-Almostflow-Account", owner.to_string());
         }
@@ -201,10 +202,14 @@ impl Session {
         })
     }
 
-    fn request(&self, method: Method, path: &str) -> RequestBuilder {
+    fn endpoint(&self, path: &str) -> Url {
         let mut url = self.api.clone();
         url.set_path(path);
-        self.client.request(method, url)
+        url
+    }
+
+    fn request(&self, method: Method, path: &str) -> RequestBuilder {
+        self.client.request(method, self.endpoint(path))
     }
 
     #[cfg(any(windows, target_os = "macos"))]
