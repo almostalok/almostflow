@@ -26,3 +26,7 @@ Use the accepted account, task, project, and calendar contracts. Confirm each go
 ## AF-041 review
 
 The goals page is available from Today. Browser verification covered goal creation, editing, completion and deletion, plus milestone creation, editing, completion and deletion. Thirty-two fresh PostgreSQL integration tests covered two-account isolation, stable ordering, concurrent creation, optimistic versions, exact completion replay, and derived milestone counts. The production build, API and contracts builds, lint and Prisma validation passed.
+
+## AF-042 review
+
+The browser verified direct task and project links, a task reached through both types, and removing each link without modifying the task. Thirty-three fresh PostgreSQL integration tests covered typed ownership, exact and concurrent retries, empty projects, duplicate targets, and progress after source deletion. The production web build, lint, type checking and Prisma validation passed.

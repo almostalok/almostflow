@@ -96,7 +96,7 @@
 
 ## AF-042 Linked goal progress
 
-**Status** — Active. AF-041 passed the goals and milestones review.
+**Status** — Accepted. Browser verification, the production web build, and 33 PostgreSQL integration tests passed.
 
 **Prerequisites** — Accepted goals and milestones, and existing task and project ownership.
 
@@ -105,6 +105,18 @@
 **Acceptance** — Verify typed database references, cross-account rejection, duplicate create retries, no double-counting through direct and project links, completed and deleted tasks, empty projects, and link removal. Walk through the linked progress shown on an existing goal.
 
 **Scheduled separately** — Health and provider contributions, numeric measurements, and analytics snapshots.
+
+## AF-043 Execution analytics
+
+**Status** — Active. AF-042 passed the linked progress review.
+
+**Prerequisites** — Accepted goal links, account-local date handling, and the authoritative task, habit, focus, plan, goal and milestone records.
+
+**Scope** — Report task completions, habit check-ins, completed focus time, approved plans, goal completions, and milestone completions for daily, weekly, and monthly periods. Weeks start Monday. Use the saved account time zone for event timestamps and each stored local date for check-ins and plans. Rebuild persisted day snapshots over a bounded date range while retaining the source records.
+
+**Acceptance** — Verify two-account isolation, period boundaries across DST, repeatable snapshot rebuild, and totals after source changes. Walk through switching periods and explicitly rebuilding the visible period from the signed-in web workspace.
+
+**Scheduled separately** — Health and communication metrics and external analytics exports.
 
 ## Later tickets
 

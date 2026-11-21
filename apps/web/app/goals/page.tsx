@@ -1,6 +1,5 @@
 "use client";
 
-import type { ExecutionPage } from "@almostflow/contracts/execution";
 import type {
   GoalRecord as Goal,
   MilestoneRecord as Milestone,
@@ -9,6 +8,8 @@ import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { api, session } from "../identity-api";
 import styles from "../tasks/workspace.module.css";
+import { GoalLinks } from "./links-panel";
+import { readAll } from "./requests";
 
 type Ready = {
   status: "ready";
@@ -23,24 +24,6 @@ type RecordDraft = {
   targetDate: string | null;
   category?: string | null;
 };
-
-async function readAll<T>(path: string, owner: string, signal: AbortSignal) {
-  const records: T[] = [];
-  let cursor: string | null = null;
-  do {
-    const query = new URLSearchParams({ limit: "50" });
-    if (cursor) query.set("cursor", cursor);
-    const response = await api(path + "?" + query, {
-      signal,
-      headers: { "X-Almostflow-Account": owner },
-    });
-    if (!response.ok) throw new Error("Goal records unavailable");
-    const { data }: { data: ExecutionPage<T> } = await response.json();
-    records.push(...data.items);
-    cursor = data.nextCursor;
-  } while (cursor);
-  return records;
-}
 
 function RecordForm({
   id,
@@ -390,6 +373,7 @@ function Details({
                 editingMilestone && (() => setEditingMilestone(undefined))
               }
             />
+            <GoalLinks owner={owner} goalId={selected.id} />
           </section>
         )}
       </div>
