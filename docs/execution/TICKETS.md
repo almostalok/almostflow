@@ -70,6 +70,18 @@
 
 **Scheduled separately** — Provider-owned recurrence, task recurrence, and advanced recurrence rules.
 
+## AF-034 Google Calendar adapter
+
+**Status** — Fixture implementation accepted. A Google Cloud project is required for live acceptance.
+
+**Prerequisites** — Accepted AF-033 calendar behavior, an authenticated account, and explicit calendar consent separate from sign-in.
+
+**Scope** — Add read-only access to the connected Google account's primary calendar. Use the minimum event-read scope. Keep grant credentials server-side. Fetch pages to completion and only advance the saved cursor after an atomic update. Restart from a full snapshot when the provider expires a cursor. Revoked and disconnected grants must stop local import and remove provider data from the account's calendar view.
+
+**Acceptance** — Use local fixtures for denied consent, callback state ownership, valid and revoked grants, pagination, cancellation events, cursor expiry, transient failures, and disconnect. Confirm that no provider controls are enabled without a configured project. Record live acceptance separately.
+
+**Scheduled separately** — External event writes, additional Google calendars, and other providers.
+
 ## Later tickets
 
 Define an ID, title, prerequisites and dependencies, specification references, implementation scope, database changes, API and client behavior, tests, acceptance, exclusions and completion report for each approved unit of work. The roadmap establishes their ordering.

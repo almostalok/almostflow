@@ -1,6 +1,6 @@
 # Sprint 03 — Today and calendar handoff
 
-**Status** — Active. Sprint 02 passed its acceptance gate. The Google Cloud project stays unconfigured.
+**Status** — Implementation accepted. See the [Sprint 03 review](SPRINT-03-REVIEW.md). The Google Cloud project stays unconfigured.
 
 **Objective** — Give a signed-in account a daily view of their tasks and calendar, with internal time blocks and timezone-aware recurrence. Moving a block must preserve the linked task's status.
 
