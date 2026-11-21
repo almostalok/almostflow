@@ -1,0 +1,27 @@
+# Sprint 03 — Today and calendar handoff
+
+**Status** — Queued behind the Sprint 02 acceptance gate. The Google Cloud project stays unconfigured.
+
+**Objective** — Give a signed-in account a daily view of their tasks and calendar, with internal time blocks and timezone-aware recurrence. Moving a block must preserve the linked task's status.
+
+**Prerequisites** — Accepted Sprint 02 review, task and plan API contracts, account timezone preference, and the existing design baseline.
+
+## Work order
+
+| Ticket | Deliverable                       | Review evidence                                                                                                                                                                            |
+| ------ | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| AF-031 | Today view                        | Verify local day boundaries, task and plan sections, empty and error states, and accessible navigation.                                                                                    |
+| AF-032 | Calendar and internal time blocks | Verify owned CRUD, required start and end, safe retries, local-day queries, and task state remaining stable when linked blocks move or are deleted.                                        |
+| AF-033 | Recurrence                        | Verify supported rules and occurrence identity, DST transitions, timezone changes, and instance edits or cancellations.                                                                    |
+| AF-034 | Google Calendar adapter           | Verify consent, cursor recovery, retries, disconnect and revoked grants using a fixture provider. Keep live connection disabled until a Google Cloud project is authorized and configured. |
+
+## Review gate
+
+Define the response contracts and recurrence semantics before implementing their affected tickets. Run timezone fixtures across midnight, DST gaps, and DST overlaps. Exercise task and calendar operations from the signed-in UI and validate ownership with two accounts. Record the commit, environments, commands, and results for each signed-off ticket. Record the deferred live provider check separately.
+
+## Specifications
+
+- [Data model](../architecture/DATA_MODEL.md)
+- [API](../architecture/API.md)
+- [Integrations](../architecture/INTEGRATIONS.md)
+- [Product acceptance](../product/ACCEPTANCE.md)
