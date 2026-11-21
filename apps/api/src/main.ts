@@ -28,6 +28,7 @@ import { readAuthConfig } from "./auth/policy.js";
 import { AuthStore } from "./auth/store.js";
 import { createDatabasePool, DATABASE_POOL } from "./database.js";
 import { ProjectController, TaskController } from "./execution/controller.js";
+import { HabitController } from "./execution/habits.js";
 import { ExecutionStore } from "./execution/store.js";
 import type { Pool } from "pg";
 
@@ -60,6 +61,7 @@ async function bootstrap(): Promise<void> {
       GoogleNativeController,
       ProjectController,
       TaskController,
+      HabitController,
     ],
     providers: [
       { provide: AUTH_CONFIG, useValue: auth },

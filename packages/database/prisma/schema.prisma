@@ -26,6 +26,7 @@ model User {
   devices               Device[]
   projects              Project[]
   tasks                 Task[]
+  habits                DailyHabit[]
 }
 
 model AuthIdentity {
@@ -125,18 +126,19 @@ enum TaskPriority {
 }
 
 model Project {
-  userId              String    @db.Uuid
-  id                  String    @db.Uuid
+  userId              String       @db.Uuid
+  id                  String       @db.Uuid
   title               String
   description         String?
-  targetAt            DateTime? @db.Timestamptz(3)
-  createdAt           DateTime  @default(now()) @db.Timestamptz(3)
-  updatedAt           DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
-  deletedAt           DateTime? @db.Timestamptz(3)
-  version             BigInt    @default(1)
+  targetAt            DateTime?    @db.Timestamptz(3)
+  createdAt           DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime     @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt           DateTime?    @db.Timestamptz(3)
+  version             BigInt       @default(1)
   creationFingerprint String
-  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user                User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   tasks               Task[]
+  habits              DailyHabit[]
 
   @@id([userId, id])
   @@index([userId, createdAt, id])
@@ -163,4 +165,30 @@ model Task {
   @@id([userId, id])
   @@index([userId, createdAt, id])
   @@index([userId, projectId])
+}
+
+model DailyHabit {
+  userId        String         @db.Uuid
+  id            String         @db.Uuid
+  name          String
+  timezone      String
+  createdAt     DateTime       @default(now()) @db.Timestamptz(3)
+  archivedAt    DateTime?      @db.Timestamptz(3)
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  checkIns      HabitCheckIn[]
+  project       Project?       @relation(fields: [projectUserId, projectId], references: [userId, id])
+  projectUserId String?        @db.Uuid
+  projectId     String?        @db.Uuid
+
+  @@id([userId, id])
+}
+
+model HabitCheckIn {
+  userId    String     @db.Uuid
+  habitId   String     @db.Uuid
+  day       DateTime   @db.Date
+  checkedAt DateTime   @default(now()) @db.Timestamptz(3)
+  habit     DailyHabit @relation(fields: [userId, habitId], references: [userId, id], onDelete: Cascade)
+
+  @@id([userId, habitId, day])
 }

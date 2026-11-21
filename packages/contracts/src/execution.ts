@@ -73,3 +73,10 @@ export interface ExecutionPage<T> {
   items: T[];
   nextCursor: string | null;
 }
+
+export const dailyHabitCreateSchema = z.strictObject({
+  id,
+  name: z.string().trim().min(1).max(120),
+});
+
+export const dailyHabitCheckInSchema = z.strictObject({ day: z.iso.date() });

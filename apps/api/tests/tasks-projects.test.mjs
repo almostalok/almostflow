@@ -419,3 +419,93 @@ test(
     }
   },
 );
+
+test(
+  "daily habit check-ins use the saved time zone and remain retry-safe",
+  { skip: !databaseUrl },
+  async (t) => {
+    const { request, account } = await fixture(t);
+    const a = await account();
+    const b = await account();
+    const owner = (path, options) =>
+      request(path, { ...options, token: a.token });
+    await data(
+      await owner("/me", {
+        method: "PATCH",
+        body: { step: "name", displayName: "Habit Owner" },
+      }),
+      200,
+    );
+    await data(
+      await owner("/me", {
+        method: "PATCH",
+        body: { step: "timezone", timezone: "Pacific/Kiritimati" },
+      }),
+      200,
+    );
+    const id = randomUUID();
+    const body = { id, name: "Read ten pages" };
+    const created = await data(
+      await owner("/habits", { method: "POST", body }),
+      201,
+    );
+    assert.equal(created.timezone, "Pacific/Kiritimati");
+    assert.deepEqual(
+      await data(await owner("/habits", { method: "POST", body }), 201),
+      created,
+    );
+    const path = `/habits/${id}`;
+    const { today: day } = (await data(await owner("/habits"), 200))[0];
+    assert.deepEqual(
+      await data(await request("/habits", { token: b.token }), 200),
+      [],
+    );
+    assert.equal(
+      (
+        await request(path + "/check-in", {
+          token: b.token,
+          method: "PUT",
+          body: { day },
+        })
+      ).status,
+      404,
+    );
+    const log = async () =>
+      data(
+        await owner(path + "/check-in", { method: "PUT", body: { day } }),
+        200,
+      );
+    const stale = await owner(path + "/check-in", {
+      method: "PUT",
+      body: { day: "2000-01-01" },
+    });
+    assert.equal((await data(stale, 409)).code, "HABIT_DAY_CHANGED");
+    const [first, replay] = await Promise.all([log(), log()]);
+    assert.deepEqual(first, replay);
+    const parts = new Intl.DateTimeFormat("en", {
+      timeZone: created.timezone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(new Date(first.checkedAt));
+    const part = (key) => parts.find(({ type }) => type === key).value;
+    assert.equal(first.day, `${part("year")}-${part("month")}-${part("day")}`);
+    assert.deepEqual(await data(await owner(path + "/check-ins"), 200), [
+      first,
+    ]);
+    assert.equal(
+      (await data(await owner("/habits"), 200))[0].checkedToday,
+      true,
+    );
+    assert.equal((await owner(path, { method: "DELETE" })).status, 204);
+    assert.deepEqual(await data(await owner("/habits"), 200), []);
+    assert.equal(
+      (await owner(path + "/check-in", { method: "PUT", body: { day } }))
+        .status,
+      404,
+    );
+    assert.deepEqual(await data(await owner(path + "/check-ins"), 200), [
+      first,
+    ]);
+  },
+);

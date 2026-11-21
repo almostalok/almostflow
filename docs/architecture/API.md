@@ -123,3 +123,11 @@ Use authenticated `GET` and `POST` on `/v1/tasks` and `/v1/projects`. Supply a c
 Read, edit, or delete a single record at `/v1/{tasks,projects}/{id}`. Edits and deletion include the quoted decimal version in `If-Match`. A stale version returns 409. Missing, deleted and other-account records return 404. Project deletion requires moving or deleting every linked task first.
 
 Tasks begin `OPEN`. Set priority to `LOW`, `NORMAL`, or `HIGH`. `POST /v1/tasks/{id}/complete` returns the completed task and does not change the original completion time or increment the version on retries. Web task and project editing is online in this slice. The offline mutation queue remains in AF-025.
+
+## AF-022 daily habits
+
+`GET /v1/habits` lists active habits with the habit’s current local date and check-in status. Create a habit with `POST /v1/habits` and `{ "id": "<client UUID>", "name": "Read ten pages" }`. The habit keeps the account’s time zone at creation, with UTC as the default. Reuse the UUID with the same name to retry creation.
+
+Send `{ "day": "YYYY-MM-DD" }` to `PUT /v1/habits/{id}/check-in` using the date returned by the list. The first request for that date records a check-in, and retries return the existing record. A stale date without a saved check-in returns 409 so a retry never creates a check-in for the following day. History is available at `GET /v1/habits/{id}/check-ins`. `DELETE /v1/habits/{id}` archives the habit and preserves history.
+
+This ticket covers daily check-ins. Custom schedules and measurement targets are outside this daily slice.

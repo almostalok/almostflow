@@ -204,7 +204,10 @@ export default function Workspace() {
         <Link href="/" className={styles.wordmark}>
           almostflow.
         </Link>
-        <Link href="/">Account</Link>
+        <nav className={styles.controls} aria-label="Workspace">
+          <Link href="/habits">Habits</Link>
+          <Link href="/">Account</Link>
+        </nav>
       </header>
       <div className={styles.content}>
         <h1>Your workspace</h1>

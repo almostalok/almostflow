@@ -1,6 +1,6 @@
 # Sprint 02 — Core execution handoff
 
-**Status** — Active. AF-021 passed clean PostgreSQL integration tests and a browser walkthrough. AF-022 covers habits and daily check-ins.
+**Status** — Active. AF-021 passed clean PostgreSQL integration tests and a browser walkthrough. AF-022 daily habits passed fresh PostgreSQL and browser checks. AF-023 focus sessions is next.
 
 ## Work order
 
