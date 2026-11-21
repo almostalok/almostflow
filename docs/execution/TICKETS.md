@@ -22,7 +22,7 @@
 
 ## AF-025 Offline task creation and completion
 
-**Status** — In progress. See the [Sprint 02 handoff](SPRINT-02-HANDOFF.md) for implementation and review evidence.
+**Status** — Accepted. See the [Sprint 02 review](SPRINT-02-REVIEW.md) for evidence and deferred physical-device checks.
 
 **Prerequisites** — AF-021 task and project APIs, Sprint 01 account and device sessions, and working client builds.
 
