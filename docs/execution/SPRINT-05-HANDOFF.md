@@ -32,3 +32,7 @@ Workout logging passed the signed-in browser walkthrough from Today through star
 ## AF-052 review
 
 The nutrition browser walkthrough verified creating a food, logging fractional servings, editing the catalog, preserving earlier totals, removing a portion, and reloading the day's log. All 36 integration tests passed with fresh PostgreSQL and 17 migrations. Tests covered ownership, decimal math, exact retries, historical snapshots, and removal. The production web build, API build, lint, and formatting passed.
+
+## AF-053 review
+
+The browser walkthrough confirmed different water totals on adjacent dates, bedtime and wake time across midnight, removal, and reload. Thirty-seven integration tests passed on fresh PostgreSQL with 18 migrations. Tests verified owner isolation, retry behavior, UTC fallback, timestamp preservation, exact daylight-saving boundaries, and spring-forward sleep duration. The production web build and lint and formatting checks passed.

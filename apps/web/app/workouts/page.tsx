@@ -408,6 +408,7 @@ export default function Workouts() {
           <Link href="/today">Today</Link>
           <Link href="/analytics">Analytics</Link>
           <Link href="/nutrition">Nutrition</Link>
+          <Link href="/health">Health logs</Link>
           <Link href="/">Account</Link>
         </nav>
       </header>

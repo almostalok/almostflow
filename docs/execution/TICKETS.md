@@ -140,13 +140,23 @@
 
 ## AF-053 Hydration and sleep
 
-**Status** — Active. AF-052 passed the nutrition review.
+**Status** — Accepted. Browser verification, production build, and 37 PostgreSQL integration tests passed.
 
 **Scope** — Log water in milliliters and sleep as an explicit start and end interval. Use client-generated IDs for safe retries and the account time zone to place entries on a calendar date. Show daily hydration volume and sleep duration. Each record retains its source timestamps.
 
 **Acceptance** — Verify ownership, replay, removal, nonpositive measurement rejection, sleep across midnight and clock changes, and accurate daily totals on two dates. Walk through logging and reviewing both record types from the signed-in web workspace.
 
 **Scheduled separately** — Advice, targets, and provider import.
+
+## AF-054 Body measurements
+
+**Status** — Active. AF-053 passed the hydration and sleep review.
+
+**Scope** — Record private body weight in kilograms, waist in centimeters, and body fat as a percentage. Keep manual measurement timestamps and stable IDs. Display the date-ordered measurements for one type and the change between the first and latest records in the selected range.
+
+**Acceptance** — Verify canonical units and input bounds, two-account isolation, stable retries, local date boundaries, removal, and the first-to-latest change. Walk through the signed-in measurement log.
+
+**Scheduled separately** — Provider imports and interpretive or clinical recommendations.
 
 ## Later tickets
 
