@@ -129,6 +129,7 @@ export default function Today() {
           almostflow.
         </Link>
         <nav className={styles.controls} aria-label="Workspace">
+          <Link href="/calendar">Calendar</Link>
           <Link href="/tasks">Tasks</Link>
           <Link href="/habits">Habits</Link>
           <Link href="/focus">Focus</Link>

@@ -29,3 +29,7 @@ Define the response contracts and recurrence semantics before implementing their
 ## AF-031 review
 
 The signed-in browser walkthrough passed the empty workspace, populated plan and due list, recoverable failure, retry, and same-day plan navigation. The production web build and 27 PostgreSQL tests passed, including short and long local days, task boundaries, ordering, deleted items, and account isolation.
+
+## AF-032 review
+
+The internal calendar passed 29 fresh PostgreSQL integration tests and a production web build. Tests covered same-account task links, concurrent create replay, optimistic version checks, delete replay, exact local day boundaries, repeated and skipped midnight, and a skipped local date. The browser walkthrough covered creating an overnight block, moving it without changing its linked task, switching dates, and confirming deletion. Three browser-side local time tests passed.

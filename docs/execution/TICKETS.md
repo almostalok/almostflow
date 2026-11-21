@@ -48,7 +48,7 @@
 
 ## AF-032 Internal calendar and time blocks
 
-**Status** — Active. AF-031 passed the Today review.
+**Status** — Accepted. The calendar browser walkthrough, production web build, and 29 PostgreSQL integration tests passed.
 
 **Prerequisites** — Today API and workspace, task ownership checks, and account time zone preferences.
 
@@ -57,6 +57,18 @@
 **Acceptance** — Verify same-account task links and other-account rejection, retry of task-block creation with the same client ID, stale version conflicts, empty calendar, and local date overlap across DST. Walk through create, move, inspect a linked task, and delete from the signed-in web client.
 
 **Scheduled separately** — Recurring blocks, all-day events, provider sign-in and synchronization.
+
+## AF-033 Recurring calendar blocks
+
+**Status** — Active. AF-032 passed the internal calendar review.
+
+**Prerequisites** — Accepted local calendar blocks, independent task links, and account time zone preferences.
+
+**Scope** — Repeat an internal block daily or weekly in the time zone captured at series creation. Keep an occurrence's identity based on its original date in the series time zone. Support viewing a single day, moving one occurrence, and cancelling one occurrence without changing other dates. Changing account time zone changes the view without rewriting existing series.
+
+**Acceptance** — Verify daily and weekly rule boundaries, stable occurrence identity after a move, single-occurrence cancellation, gaps and repeats in local time, and reading the series from a different viewing time zone. Verify one account cannot edit another's series or exceptions.
+
+**Scheduled separately** — Provider-owned recurrence, task recurrence, and advanced recurrence rules.
 
 ## Later tickets
 
