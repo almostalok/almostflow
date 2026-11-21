@@ -60,7 +60,7 @@
 
 ## AF-033 Recurring calendar blocks
 
-**Status** — Active. AF-032 passed the internal calendar review.
+**Status** — Accepted. The recurrence walkthrough, production web build, 30 PostgreSQL integration tests, and seven recurrence and date-window tests passed.
 
 **Prerequisites** — Accepted local calendar blocks, independent task links, and account time zone preferences.
 

@@ -14,6 +14,10 @@ import { calendarDateTime, calendarDay, calendarInstant } from "./local-time";
 
 type TaskOption = Pick<TaskRecord, "id" | "title">;
 
+function blockKey(block: Block) {
+  return block.recurrence ? block.id + "." + block.recurrence.day : block.id;
+}
+
 type View =
   | { status: "loading" | "signedOut" | "error" }
   | { status: "ready"; owner: string; schedule: Schedule; tasks: TaskOption[] };
@@ -50,6 +54,7 @@ function CalendarEditor({
   const [editing, setEditing] = useState<Block | null>(null);
   const [pendingRemoval, setPendingRemoval] = useState<Block | null>(null);
   const [draftId, setDraftId] = useState<string>();
+  const [frequency, setFrequency] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const editorHeading = useRef<HTMLHeadingElement>(null);
@@ -73,16 +78,25 @@ function CalendarEditor({
     block: Block | null,
     method: "POST" | "PATCH" | "DELETE",
     body?: object,
+    wholeSeries = false,
   ) {
     setBusy(true);
     setError("");
     try {
-      const response = await api(block ? "/events/" + block.id : "/events", {
+      const path = block ? "/events/" + block.id : "/events";
+      const occurrence = wholeSeries ? undefined : block?.recurrence;
+      const target = occurrence
+        ? path + "/occurrences/" + occurrence.day
+        : path;
+      const version = wholeSeries
+        ? block?.recurrence?.seriesVersion
+        : block?.version;
+      const response = await api(target, {
         method,
         headers: {
           "X-Almostflow-Account": owner,
           ...(body && { "Content-Type": "application/json" }),
-          ...(block && { "If-Match": `"${block.version}"` }),
+          ...(version && { "If-Match": `"${version}"` }),
         },
         body: body && JSON.stringify(body),
       });
@@ -104,9 +118,10 @@ function CalendarEditor({
         );
         return;
       }
-      onSaved(
-        method === "DELETE" ? "Time block deleted." : "Time block saved.",
-      );
+      if (method !== "DELETE") onSaved("Time block saved.");
+      else if (wholeSeries) onSaved("Series deleted.");
+      else if (occurrence) onSaved("Occurrence cancelled.");
+      else onSaved("Time block deleted.");
     } catch {
       setError("Couldn’t reach the calendar. Try again.");
     } finally {
@@ -142,6 +157,13 @@ function CalendarEditor({
       );
       return;
     }
+    if (
+      (editing ? editing.recurrence : frequency) &&
+      Date.parse(endsAt) - Date.parse(startsAt) > 86_400_000
+    ) {
+      setError("A recurring block can last up to 24 hours.");
+      return;
+    }
     if (editing) {
       const changes = { title, taskId, startsAt, endsAt };
       if (taskId === editing.taskId && taskId && !titles.has(taskId))
@@ -151,7 +173,19 @@ function CalendarEditor({
     }
     const id = draftId ?? crypto.randomUUID();
     setDraftId(id);
-    void mutate(null, "POST", { id, title, taskId, startsAt, endsAt });
+    const until = String(form.get("repeatUntil") ?? "") || null;
+    if (frequency && until && until < start.slice(0, 10)) {
+      setError("The last date must be on or after the first start date.");
+      return;
+    }
+    void mutate(null, "POST", {
+      id,
+      title,
+      taskId,
+      startsAt,
+      endsAt,
+      ...(frequency && { repeat: { frequency, until } }),
+    });
   }
 
   return (
@@ -165,7 +199,7 @@ function CalendarEditor({
         {schedule.items.length ? (
           <ul className={styles.list}>
             {schedule.items.map((block) => (
-              <li key={block.id}>
+              <li key={blockKey(block)}>
                 <div>
                   <strong>{block.title}</strong>
                   <div className={styles.muted}>
@@ -180,6 +214,11 @@ function CalendarEditor({
                   {block.taskId && (
                     <div className={styles.muted}>
                       {titles.get(block.taskId) ?? "Linked task unavailable"}
+                    </div>
+                  )}
+                  {block.recurrence && (
+                    <div className={styles.muted}>
+                      Repeats {block.recurrence.frequency.toLowerCase()}
                     </div>
                   )}
                 </div>
@@ -199,9 +238,9 @@ function CalendarEditor({
                       setError("");
                       setPendingRemoval(block);
                     }}
-                    aria-label={`Delete ${block.title}`}
+                    aria-label={`${block.recurrence ? "Remove" : "Delete"} ${block.title}`}
                   >
-                    Delete
+                    {block.recurrence ? "Remove" : "Delete"}
                   </button>
                 </div>
               </li>
@@ -212,15 +251,32 @@ function CalendarEditor({
         )}
         {pendingRemoval && (
           <div className={styles.notice}>
-            <p>Delete “{pendingRemoval.title}”?</p>
+            <p>
+              {pendingRemoval.recurrence
+                ? `Remove one occurrence or the entire series for “${pendingRemoval.title}”?`
+                : `Delete “${pendingRemoval.title}”?`}
+            </p>
             <div className={styles.controls}>
               <button
                 type="button"
                 disabled={busy}
                 onClick={() => void mutate(pendingRemoval, "DELETE")}
               >
-                Delete time block
+                {pendingRemoval.recurrence
+                  ? "Cancel this occurrence"
+                  : "Delete time block"}
               </button>
+              {pendingRemoval.recurrence && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    void mutate(pendingRemoval, "DELETE", undefined, true)
+                  }
+                >
+                  Delete entire series
+                </button>
+              )}
               <button
                 type="button"
                 disabled={busy}
@@ -234,7 +290,11 @@ function CalendarEditor({
       </section>
       <section className={styles.card} aria-labelledby="calendar-edit">
         <h2 id="calendar-edit" tabIndex={-1} ref={editorHeading}>
-          {editing ? "Edit time block" : "Add a time block"}
+          {editing?.recurrence
+            ? "Edit occurrence"
+            : editing
+              ? "Edit time block"
+              : "Add a time block"}
         </h2>
         {error && (
           <p role="alert" className={styles.notice}>
@@ -243,7 +303,7 @@ function CalendarEditor({
         )}
         <form
           className={styles.form}
-          key={editing?.id ?? "new"}
+          key={editing ? blockKey(editing) : "new"}
           onSubmit={submit}
         >
           <label htmlFor="block-title">Title</label>
@@ -303,6 +363,34 @@ function CalendarEditor({
               </option>
             ))}
           </select>
+          {!editing && (
+            <>
+              <label htmlFor="block-repeat">Repeat</label>
+              <select
+                id="block-repeat"
+                value={frequency}
+                disabled={busy}
+                onChange={(event) => setFrequency(event.target.value)}
+              >
+                <option value="">Doesn’t repeat</option>
+                <option value="DAILY">Daily</option>
+                <option value="WEEKLY">Weekly</option>
+              </select>
+              {frequency && (
+                <>
+                  <label htmlFor="block-repeat-until">
+                    Last date (optional)
+                  </label>
+                  <input
+                    id="block-repeat-until"
+                    type="date"
+                    name="repeatUntil"
+                    disabled={busy}
+                  />
+                </>
+              )}
+            </>
+          )}
           <div className={styles.controls}>
             <button className={styles.primary} disabled={busy} type="submit">
               {editing ? "Save changes" : "Add time block"}

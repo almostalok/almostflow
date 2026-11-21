@@ -33,3 +33,7 @@ The signed-in browser walkthrough passed the empty workspace, populated plan and
 ## AF-032 review
 
 The internal calendar passed 29 fresh PostgreSQL integration tests and a production web build. Tests covered same-account task links, concurrent create replay, optimistic version checks, delete replay, exact local day boundaries, repeated and skipped midnight, and a skipped local date. The browser walkthrough covered creating an overnight block, moving it without changing its linked task, switching dates, and confirming deletion. Three browser-side local time tests passed.
+
+## AF-033 review
+
+Daily and weekly series retain their creation time zone and original occurrence dates. The browser walkthrough verified a bounded series, a single-occurrence edit and cancellation, preserved sibling dates, and series deletion. Thirty PostgreSQL integration tests, seven recurrence and date-window tests, three web local-time tests, and the production build passed. Today and calendar now calculate civil dates in the same server runtime as recurrence. The PostgreSQL suite includes a historical rollback that resumes on the prior civil date before midnight repeats.
