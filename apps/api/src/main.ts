@@ -33,6 +33,7 @@ import { TodayController } from "./execution/today.js";
 import { FocusController } from "./execution/focus.js";
 import { HabitController } from "./execution/habits.js";
 import { TaskSyncController } from "./execution/sync.js";
+import { TimeBlockController } from "./execution/time-blocks.js";
 import { ExecutionStore } from "./execution/store.js";
 import type { Pool } from "pg";
 
@@ -70,6 +71,7 @@ async function bootstrap(): Promise<void> {
       FocusController,
       DailyPlanController,
       TodayController,
+      TimeBlockController,
     ],
     providers: [
       { provide: AUTH_CONFIG, useValue: auth },

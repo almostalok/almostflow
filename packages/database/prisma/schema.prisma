@@ -13,6 +13,7 @@ enum DevicePlatform {
 }
 
 model User {
+  timeBlocks            TimeBlock[]
   taskSyncHead          TaskSyncHead?
   taskSyncChanges       TaskSyncChange[]
   dailyPlans            DailyPlan[]
@@ -150,6 +151,7 @@ model Project {
 }
 
 model Task {
+  timeBlocks          TimeBlock[]
   dailyPlanItems      DailyPlanItem[]
   focusSessions       FocusSession[]
   userId              String          @db.Uuid
@@ -172,6 +174,26 @@ model Task {
   @@id([userId, id])
   @@index([userId, createdAt, id])
   @@index([userId, projectId])
+}
+
+model TimeBlock {
+  userId              String    @db.Uuid
+  id                  String    @db.Uuid
+  taskId              String?   @db.Uuid
+  title               String
+  startsAt            DateTime  @db.Timestamptz(3)
+  endsAt              DateTime  @db.Timestamptz(3)
+  createdAt           DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt           DateTime? @db.Timestamptz(3)
+  version             BigInt    @default(1)
+  creationFingerprint String
+  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  task                Task?     @relation(fields: [userId, taskId], references: [userId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([userId, id])
+  @@index([userId, startsAt, endsAt, id])
+  @@index([userId, taskId])
 }
 
 model DailyHabit {

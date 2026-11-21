@@ -8,6 +8,8 @@ import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { Pool } from "pg";
 import {
+  calendarDayRecordSchema,
+  calendarEventRecordSchema,
   projectRecordSchema,
   taskRecordSchema,
   todayRecordSchema,
@@ -1010,5 +1012,285 @@ test(
     } finally {
       client.release();
     }
+  },
+);
+
+test(
+  "time blocks are owner scoped, retry-safe and independent of linked task state",
+  { skip: !databaseUrl },
+  async (t) => {
+    const { request, account } = await fixture(t);
+    const a = await account();
+    const b = await account();
+    const authA = { token: a.token };
+    const authB = { token: b.token };
+    const task = await data(
+      await request("/tasks", {
+        ...authA,
+        method: "POST",
+        body: { id: randomUUID(), title: "Linked task" },
+      }),
+      201,
+    );
+    const taskPath = "/tasks/" + task.id;
+    const completed = await data(
+      await request(taskPath + "/complete", {
+        ...authA,
+        method: "POST",
+      }),
+      200,
+    );
+    const body = {
+      id: randomUUID(),
+      taskId: task.id,
+      title: "  Work block  ",
+      startsAt: "2026-11-21T08:00:00+05:30",
+      endsAt: "2026-11-21T09:00:00+05:30",
+    };
+    const path = "/events/" + body.id;
+    const requestA = (path, options) => request(path, { ...authA, ...options });
+    const create = (options) =>
+      request("/events", { method: "POST", body, ...options });
+    assert.equal((await create(authB)).status, 404);
+    assert.equal(
+      (await create({ ...authA, body: { ...body, endsAt: body.startsAt } }))
+        .status,
+      400,
+    );
+    const responses = await Promise.all([create(authA), create(authA)]);
+    assert.deepEqual(responses.map(({ status }) => status).sort(), [200, 201]);
+    const block = calendarEventRecordSchema.parse(
+      await data(
+        responses.find(({ status }) => status === 201),
+        201,
+      ),
+    );
+    assert.deepEqual(
+      await data(
+        responses.find(({ status }) => status === 200),
+        200,
+      ),
+      block,
+    );
+    assert.equal(block.title, "Work block");
+    assert.equal(block.startsAt, "2026-11-21T02:30:00.000Z");
+    assert.equal(block.version, "1");
+    assert.equal(
+      (
+        await data(
+          await create({
+            ...authA,
+            body: { ...body, title: "Another intent" },
+          }),
+          409,
+        )
+      ).code,
+      "CREATION_CONFLICT",
+    );
+    assert.equal((await request(path, authB)).status, 404);
+    assert.equal(
+      (
+        await request(path, {
+          ...authB,
+          method: "PATCH",
+          body: { title: "Foreign edit" },
+          version: "1",
+        })
+      ).status,
+      404,
+    );
+    assert.equal(
+      (await request(path, { ...authB, method: "DELETE", version: "1" }))
+        .status,
+      404,
+    );
+
+    const first = calendarDayRecordSchema.parse(
+      await data(await requestA("/events?day=2026-11-21"), 200),
+    );
+    assert.deepEqual(first, {
+      day: "2026-11-21",
+      timezone: "UTC",
+      items: [block],
+    });
+    assert.deepEqual(
+      (await data(await request("/events?day=2026-11-21", authB), 200)).items,
+      [],
+    );
+    assert.equal(
+      (await requestA("/events?day=2026-11-21", { expectedOwner: b.userId }))
+        .status,
+      409,
+    );
+    assert.equal(
+      (await requestA("/events?day=2026-11-21&day=2026-11-22")).status,
+      400,
+    );
+    assert.equal((await requestA("/events?day=2026-02-30")).status, 400);
+    assert.equal((await requestA("/events")).status, 400);
+    assert.equal((await request("/events?day=2026-11-21")).status, 401);
+
+    const update = (body, version) =>
+      requestA(path, { method: "PATCH", body, version });
+    assert.equal((await update({ title: "Updated" })).status, 428);
+    assert.equal((await update({ startsAt: block.endsAt }, "1")).status, 400);
+    const foreignTask = await data(
+      await request("/tasks", {
+        ...authB,
+        method: "POST",
+        body: { id: randomUUID(), title: "Foreign task" },
+      }),
+      201,
+    );
+    assert.equal((await update({ taskId: foreignTask.id }, "1")).status, 404);
+    const moved = await data(
+      await update(
+        {
+          startsAt: "2026-11-22T02:30:00Z",
+          endsAt: "2026-11-22T03:30:00Z",
+        },
+        "1",
+      ),
+      200,
+    );
+    assert.equal(moved.version, "2");
+    assert.deepEqual(
+      await data(await update({ title: moved.title }, "2"), 200),
+      moved,
+    );
+    assert.equal(
+      (await data(await update({ title: "Stale" }, "1"), 409)).code,
+      "VERSION_CONFLICT",
+    );
+    assert.deepEqual(
+      (await data(await requestA("/events?day=2026-11-21"), 200)).items,
+      [],
+    );
+    assert.deepEqual(await data(await requestA(taskPath), 200), completed);
+    assert.deepEqual(await data(await create(authA), 200), moved);
+    assert.equal(
+      (await requestA(path, { method: "DELETE", version: "1" })).status,
+      409,
+    );
+    assert.equal(
+      (await requestA(path, { method: "DELETE", version: "2" })).status,
+      204,
+    );
+    assert.equal(
+      (await requestA(path, { method: "DELETE", version: "2" })).status,
+      204,
+    );
+    assert.equal((await requestA(path)).status, 404);
+    assert.equal((await create(authA)).status, 404);
+    assert.deepEqual(await data(await requestA(taskPath), 200), completed);
+  },
+);
+
+test(
+  "calendar overlap handles DST, repeated midnight, skipped dates and exact endpoints",
+  { skip: !databaseUrl },
+  async (t) => {
+    const { request, pool, account } = await fixture(t);
+    const a = await account();
+    const cases = [
+      {
+        timezone: "America/New_York",
+        day: "2026-03-08",
+        start: "2026-03-08T05:00:00Z",
+        end: "2026-03-09T04:00:00Z",
+      },
+      {
+        timezone: "America/New_York",
+        day: "2026-11-01",
+        start: "2026-11-01T04:00:00Z",
+        end: "2026-11-02T05:00:00Z",
+      },
+      {
+        timezone: "America/Havana",
+        day: "2024-11-03",
+        start: "2024-11-03T04:00:00Z",
+        end: "2024-11-04T05:00:00Z",
+      },
+      {
+        timezone: "America/Havana",
+        day: "2026-03-08",
+        start: "2026-03-08T05:00:00Z",
+        end: "2026-03-09T04:00:00Z",
+      },
+    ];
+    for (const { timezone, day, start, end } of cases) {
+      await pool.query('UPDATE "User" SET "timezone" = $1 WHERE "id" = $2', [
+        timezone,
+        a.userId,
+      ]);
+      await pool.query('DELETE FROM "TimeBlock" WHERE "userId" = $1', [
+        a.userId,
+      ]);
+      const startMs = Date.parse(start);
+      const endMs = Date.parse(end);
+      const add = async (title, from, to) =>
+        data(
+          await request("/events", {
+            token: a.token,
+            method: "POST",
+            body: {
+              id: randomUUID(),
+              title,
+              startsAt: new Date(from).toISOString(),
+              endsAt: new Date(to).toISOString(),
+            },
+          }),
+          201,
+        );
+      await add("Ended at start", startMs - 60_000, startMs);
+      const crossing = await add(
+        "Crosses start",
+        startMs - 1000,
+        startMs + 1000,
+      );
+      const first = await add("First minute", startMs, startMs + 60_000);
+      const last = await add("Crosses end", endMs - 1000, endMs + 1000);
+      await add("Starts at end", endMs, endMs + 1000);
+      const listing = calendarDayRecordSchema.parse(
+        await data(
+          await request("/events?day=" + day, { token: a.token }),
+          200,
+        ),
+      );
+      assert.equal(listing.timezone, timezone);
+      assert.deepEqual(
+        listing.items.map(({ id }) => id),
+        [crossing.id, first.id, last.id],
+        `${timezone} ${day}`,
+      );
+    }
+    await pool.query('UPDATE "User" SET "timezone" = $1 WHERE "id" = $2', [
+      "Pacific/Apia",
+      a.userId,
+    ]);
+    await data(
+      await request("/events", {
+        token: a.token,
+        method: "POST",
+        body: {
+          id: randomUUID(),
+          title: "Crosses skipped day",
+          startsAt: "2011-12-30T09:00:00Z",
+          endsAt: "2011-12-30T11:00:00Z",
+        },
+      }),
+      201,
+    );
+    assert.deepEqual(
+      await data(
+        await request("/events?day=2011-12-30", { token: a.token }),
+        200,
+      ),
+      {
+        day: "2011-12-30",
+        timezone: "Pacific/Apia",
+        items: [],
+      },
+    );
   },
 );

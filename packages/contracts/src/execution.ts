@@ -89,6 +89,46 @@ export const focusStartSchema = z.strictObject({
 export const planDateSchema = z.iso
   .date()
   .refine((day) => !day.startsWith("0000"));
+
+const blockInstant = time.refine((value) => /^(?!0000)\d{4}-/.test(value));
+const blockFields = {
+  title: title.refine((value) => !value.includes("\0")),
+  taskId: id.nullable(),
+  startsAt: blockInstant,
+  endsAt: blockInstant,
+};
+const blockInOrder = ({
+  startsAt,
+  endsAt,
+}: {
+  startsAt?: string;
+  endsAt?: string;
+}) => startsAt === undefined || endsAt === undefined || startsAt < endsAt;
+
+export const timeBlockCreateSchema = z
+  .strictObject({ ...blockFields, id, taskId: blockFields.taskId.optional() })
+  .refine(blockInOrder);
+
+export const timeBlockUpdateSchema = z
+  .strictObject(blockFields)
+  .partial()
+  .refine((value) => Object.keys(value).length > 0)
+  .refine(blockInOrder);
+
+export const calendarEventRecordSchema = z
+  .strictObject({ ...blockFields, id, version: recordMetadata.version })
+  .refine(blockInOrder);
+
+export const calendarDayRecordSchema = z.strictObject({
+  day: planDateSchema,
+  timezone: z.string().min(1),
+  items: z.array(calendarEventRecordSchema),
+});
+
+export type TimeBlockCreate = z.output<typeof timeBlockCreateSchema>;
+export type TimeBlockUpdate = z.output<typeof timeBlockUpdateSchema>;
+export type CalendarEventRecord = z.output<typeof calendarEventRecordSchema>;
+export type CalendarDayRecord = z.output<typeof calendarDayRecordSchema>;
 const planVersion = z.int().min(0).max(2_147_483_646);
 export const planDraftSchema = z.strictObject({
   version: planVersion,

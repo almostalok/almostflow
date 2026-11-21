@@ -147,3 +147,11 @@ This ticket covers daily check-ins. Custom schedules and measurement targets are
 ## AF-031 Today workspace
 
 `GET /v1/home/today` returns the account's current ISO date and time zone, with UTC as the fallback. The response includes the saved plan for that date or `null`, and up to 50 tasks due on that local date. Tasks are ordered by due time and ID. Deleted tasks are excluded from both sections. `hasMoreDueTasks` indicates whether the task list has additional records. The view supports the existing expected-account check.
+
+## AF-032 internal calendar
+
+Authenticated `GET /v1/events?day=YYYY-MM-DD` returns time blocks overlapping that local date in the account's time zone. UTC is the fallback. The schedule orders blocks by start, end, and ID. Each block has an independent interval and an optional linked task.
+
+`POST /v1/events` accepts a client-generated ID, title, start, end, and optional task ID. A new block returns 201 and an exact create replay returns 200. `GET /v1/events/{id}` retrieves an owned block. Pass the quoted block version in `If-Match` with `PATCH` or `DELETE`. Moving or deleting a block leaves the linked task's state and completion unchanged.
+
+The web form uses account-local time. It rejects times skipped during a clock change and uses the earlier occurrence when a newly entered wall time repeats.

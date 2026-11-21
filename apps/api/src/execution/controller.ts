@@ -31,13 +31,13 @@ import { AuthenticatedRequests } from "../auth/requests.js";
 import { AuthStore } from "../auth/store.js";
 import { ExecutionStore, type PageOptions } from "./store.js";
 
-function recordId(id: string): string {
+export function recordId(id: string): string {
   if (!validSessionId(id))
     throw authError(404, "NOT_FOUND", "Record not found.");
   return id;
 }
 
-function requireJson(request: IncomingMessage): void {
+export function requireJson(request: IncomingMessage): void {
   if (
     request.headers["content-type"]?.split(";")[0]?.trim().toLowerCase() !==
     "application/json"
@@ -46,7 +46,7 @@ function requireJson(request: IncomingMessage): void {
   }
 }
 
-function readVersion(request: IncomingMessage): string {
+export function readVersion(request: IncomingMessage): string {
   const header = request.headers["if-match"];
   if (header === undefined)
     throw authError(428, "VERSION_REQUIRED", "If-Match version is required.");
