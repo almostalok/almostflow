@@ -40,3 +40,33 @@ export const sessionSummarySchema = z.strictObject({
 export type RegisterRequest = z.infer<typeof registerRequestSchema>;
 export type LoginRequest = z.infer<typeof loginRequestSchema>;
 export type SessionSummary = z.infer<typeof sessionSummarySchema>;
+
+export const profileUpdateSchema = z.discriminatedUnion("step", [
+  z.strictObject({
+    step: z.literal("name"),
+    displayName: z.string().trim().min(1).max(80),
+  }),
+  z.strictObject({
+    step: z.literal("timezone"),
+    timezone: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .refine((value) => {
+        if (
+          !/^[A-Za-z_]+(?:\/[A-Za-z0-9_+\-]+)+$/.test(value) &&
+          value !== "UTC"
+        )
+          return false;
+        try {
+          new Intl.DateTimeFormat("en", { timeZone: value });
+          return true;
+        } catch {
+          return false;
+        }
+      }),
+  }),
+]);
+
+export type ProfileUpdate = z.infer<typeof profileUpdateSchema>;

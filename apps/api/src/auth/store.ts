@@ -3,6 +3,7 @@ import type {
   RegisterRequest,
   LoginRequest,
   SessionSummary,
+  ProfileUpdate,
 } from "@almostflow/contracts";
 import { Pool, type PoolClient } from "pg";
 import {
@@ -19,6 +20,8 @@ export interface UserProfile {
   id: string;
   email: string;
   displayName: string | null;
+  timezone: string | null;
+  onboardingCompletedAt: Date | null;
   emailVerifiedAt: Date | null;
 }
 
@@ -50,8 +53,22 @@ export function sessionChannel(platform: Platform): Channel {
 }
 
 function profile(user: UserProfile): UserProfile {
-  const { id, email, displayName, emailVerifiedAt } = user;
-  return { id, email, displayName, emailVerifiedAt };
+  const {
+    id,
+    email,
+    displayName,
+    emailVerifiedAt,
+    timezone,
+    onboardingCompletedAt,
+  } = user;
+  return {
+    id,
+    email,
+    displayName,
+    emailVerifiedAt,
+    timezone,
+    onboardingCompletedAt,
+  };
 }
 
 export class AuthStore {
@@ -95,7 +112,7 @@ export class AuthStore {
 
   async findPassword(email: string): Promise<PasswordRecord | undefined> {
     const result = await this.pool.query<PasswordRecord>(
-      'SELECT "id", "email", "displayName", "emailVerifiedAt", "passwordHash" FROM "User" WHERE "email" = $1',
+      'SELECT "id", "email", "displayName", "emailVerifiedAt", "timezone", "onboardingCompletedAt", "passwordHash" FROM "User" WHERE "email" = $1',
       [email],
     );
     return result.rows[0];
@@ -110,7 +127,7 @@ export class AuthStore {
         `INSERT INTO "User" ("id", "email", "passwordHash", "updatedAt")
          VALUES ($1, $2, $3, CURRENT_TIMESTAMP)
          ON CONFLICT ("email") DO NOTHING
-         RETURNING "id", "email", "displayName", "emailVerifiedAt"`,
+         RETURNING "id", "email", "displayName", "emailVerifiedAt", "timezone", "onboardingCompletedAt"`,
         [randomUUID(), input.email, passwordHash],
       );
       const user = created.rows[0];
@@ -184,7 +201,7 @@ export class AuthStore {
         ["google:" + subject],
       );
       const linked = await client.query<UserProfile>(
-        `SELECT u."id", u."email", u."displayName", u."emailVerifiedAt"
+        `SELECT u."id", u."email", u."displayName", u."emailVerifiedAt", u."timezone", u."onboardingCompletedAt"
          FROM "AuthIdentity" i JOIN "User" u ON u."id" = i."userId"
          WHERE i."provider" = 'GOOGLE' AND i."providerSubject" = $1`,
         [subject],
@@ -197,7 +214,7 @@ export class AuthStore {
         `INSERT INTO "User" ("id", "email", "emailVerifiedAt", "updatedAt")
          VALUES ($1, $2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
          ON CONFLICT ("email") DO NOTHING
-         RETURNING "id", "email", "displayName", "emailVerifiedAt"`,
+         RETURNING "id", "email", "displayName", "emailVerifiedAt", "timezone", "onboardingCompletedAt"`,
         [randomUUID(), email],
       );
       const user = created.rows[0];
@@ -307,7 +324,7 @@ export class AuthStore {
         [session.deviceId, now],
       );
       const user = await client.query<UserProfile>(
-        'SELECT "id", "email", "displayName", "emailVerifiedAt" FROM "User" WHERE "id" = $1',
+        'SELECT "id", "email", "displayName", "emailVerifiedAt", "timezone", "onboardingCompletedAt" FROM "User" WHERE "id" = $1',
         [session.userId],
       );
       const refreshToken = await this.insertRefresh(client, session);
@@ -323,7 +340,7 @@ export class AuthStore {
       SessionRecord & Omit<UserProfile, "id">
     >(
       `SELECT s."id", s."userId", s."deviceId", s."expiresAt", d."platform",
-              u."email", u."displayName", u."emailVerifiedAt"
+              u."email", u."displayName", u."emailVerifiedAt", u."timezone", u."onboardingCompletedAt"
        FROM "Session" s
        JOIN "Device" d ON d."id" = s."deviceId" AND d."userId" = s."userId"
        JOIN "User" u ON u."id" = s."userId"
@@ -334,6 +351,23 @@ export class AuthStore {
     if (row && sessionChannel(row.platform) === channel) {
       return { session: row, user: profile({ ...row, id: row.userId }) };
     }
+  }
+
+  async updateProfile(userId: string, input: ProfileUpdate) {
+    const changes =
+      input.step === "name"
+        ? '"displayName" = $2'
+        : '"timezone" = $2, "onboardingCompletedAt" = COALESCE("onboardingCompletedAt", CURRENT_TIMESTAMP)';
+    const value = input.step === "name" ? input.displayName : input.timezone;
+    const eligibility =
+      input.step === "timezone" ? 'AND "displayName" IS NOT NULL' : "";
+    const result = await this.pool.query<UserProfile>(
+      `UPDATE "User" SET ${changes}, "updatedAt" = CURRENT_TIMESTAMP
+       WHERE "id" = $1 ${eligibility}
+       RETURNING "id", "email", "displayName", "emailVerifiedAt", "timezone", "onboardingCompletedAt"`,
+      [userId, value],
+    );
+    return result.rows[0];
   }
 
   async listSessions(

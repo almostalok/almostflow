@@ -103,3 +103,7 @@ In Google Cloud, register the API callback as an authorized redirect URI on a We
 The callback URI must match the registered value exactly. In production, configure HTTPS for both URLs. Browser requests include credentials when calling `POST /v1/auth/google/start`, then use the returned `data.authorizationUrl` for top-level navigation. The callback sets the ordinary web session cookies and returns the browser to the configured page. The browser receives a generic failure marker on denial or callback failure.
 
 For live acceptance, verify a new account, repeat sign-in with the same Google account, a denied request, and an email collision with an existing password account. Separate simulated test results from this provider acceptance.
+
+## Profile setup
+
+An authenticated `GET /v1/me` returns the saved display name, time zone and onboarding completion timestamp. `PATCH /v1/me` accepts `{ "step": "name", "displayName": "…" }` to save the first step, then `{ "step": "timezone", "timezone": "Asia/Kolkata" }` to finish. The API validates the time zone against the runtime's named time zones and retains the original completion timestamp if the final step is retried.

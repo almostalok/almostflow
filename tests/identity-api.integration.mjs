@@ -277,3 +277,55 @@ test("Google web callback requires the browser binding and consumes valid denied
   assert.equal(replay.status, 303);
   assert.equal(replay.headers.getSetCookie().length, 0);
 });
+
+test("profile setup persists each step and rejects unauthorized or invalid updates", async (t) => {
+  const request = await startApi(t);
+  const signedIn = await json(
+    await request("/auth/register", { method: "POST", body: account() }),
+    201,
+  );
+  const patch = (body, token = signedIn.accessToken) =>
+    request("/me", { method: "PATCH", token, body });
+
+  assert.equal(
+    (await patch({ step: "name", displayName: "Test Person" }, "invalid"))
+      .status,
+    401,
+  );
+  assert.equal(
+    (await patch({ step: "timezone", timezone: "Asia/Kolkata" })).status,
+    400,
+  );
+  assert.equal(
+    (
+      await patch({
+        step: "name",
+        displayName: "Test Person",
+        userId: signedIn.user.id,
+      })
+    ).status,
+    400,
+  );
+  await json(await patch({ step: "name", displayName: " Test Person " }), 200);
+  const progress = await json(
+    await request("/me", { token: signedIn.accessToken }),
+    200,
+  );
+  assert.equal(progress.displayName, "Test Person");
+  assert.equal(progress.onboardingCompletedAt, null);
+  assert.equal(
+    (await patch({ step: "timezone", timezone: "Invalid/Zone" })).status,
+    400,
+  );
+  const completed = await json(
+    await patch({ step: "timezone", timezone: "Asia/Kolkata" }),
+    200,
+  );
+  assert.equal(completed.timezone, "Asia/Kolkata");
+  assert.ok(completed.onboardingCompletedAt);
+  const repeated = await json(
+    await patch({ step: "timezone", timezone: "Asia/Kolkata" }),
+    200,
+  );
+  assert.equal(repeated.onboardingCompletedAt, completed.onboardingCompletedAt);
+});

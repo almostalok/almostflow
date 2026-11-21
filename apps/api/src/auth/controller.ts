@@ -12,6 +12,7 @@ import {
   HttpException,
   Inject,
   Param,
+  Patch,
   Post,
   Req,
   Res,
@@ -19,6 +20,7 @@ import {
 } from "@nestjs/common";
 import {
   loginRequestSchema,
+  profileUpdateSchema,
   registerRequestSchema,
 } from "@almostflow/contracts";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -282,6 +284,18 @@ export class AuthController {
   async me(@Req() request: IncomingMessage) {
     const { user } = await this.authenticated(request);
     return { data: user };
+  }
+
+  @Patch("me")
+  @Header("Cache-Control", "no-store")
+  async updateMe(@Body() body: unknown, @Req() request: IncomingMessage) {
+    requireJson(request);
+    const { user } = await this.authenticated(request, true);
+    const input = profileUpdateSchema.safeParse(body);
+    if (!input.success) throw invalidRequest();
+    const updated = await this.store.updateProfile(user.id, input.data);
+    if (!updated) throw invalidRequest();
+    return { data: updated };
   }
 
   @Get("auth/sessions")

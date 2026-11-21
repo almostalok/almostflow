@@ -3,7 +3,12 @@
 import { useEffect, useState, type FormEvent } from "react";
 import styles from "./identity.module.css";
 
-type Account = { email: string; displayName: string | null };
+type Account = {
+  email: string;
+  displayName: string | null;
+  timezone: string | null;
+  onboardingCompletedAt: string | null;
+};
 type Mode = "login" | "register";
 
 function api(path: string, init: RequestInit = {}) {
@@ -98,6 +103,34 @@ export default function Identity() {
     }
   }
 
+  async function saveProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!account) return;
+    const fields = new FormData(event.currentTarget);
+    const payload = account.displayName
+      ? { step: "timezone", timezone: fields.get("timezone") }
+      : { step: "name", displayName: fields.get("displayName") };
+    setNotice("");
+    setPending(true);
+    try {
+      await session();
+      const response = await api("/me", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (response.ok) setAccount(await readAccount(response));
+      else if (response.status === 401) {
+        setAccount(null);
+        setNotice("Your session expired. Sign in to continue.");
+      } else setNotice("Check the entered value and try again.");
+    } catch {
+      setNotice("We couldn’t save your setup. Please try again.");
+    } finally {
+      setPending(false);
+    }
+  }
+
   async function signOut() {
     setPending(true);
     setNotice("");
@@ -150,7 +183,73 @@ export default function Identity() {
         aria-labelledby="identity-title"
         aria-busy={pending}
       >
-        {account ? (
+        {account && !account.onboardingCompletedAt ? (
+          <>
+            <p className={styles.hint}>
+              Step {account.displayName ? 2 : 1} of 2
+            </p>
+            <h2 id="identity-title">
+              {account.displayName
+                ? "Set your time zone"
+                : "What should we call you?"}
+            </h2>
+            <p className={styles.description}>
+              {account.displayName
+                ? "Your time zone keeps dates and reminders aligned with your day."
+                : "This name appears in your workspace."}
+            </p>
+            <form
+              key={account.displayName ? "timezone" : "name"}
+              className={styles.form}
+              onSubmit={saveProfile}
+            >
+              {account.displayName ? (
+                <>
+                  <label htmlFor="timezone">Time zone</label>
+                  <input
+                    id="timezone"
+                    name="timezone"
+                    defaultValue={
+                      Intl.DateTimeFormat().resolvedOptions().timeZone
+                    }
+                    maxLength={100}
+                    aria-describedby="timezone-help"
+                    required
+                  />
+                  <p id="timezone-help" className={styles.hint}>
+                    Use a time zone such as Asia/Kolkata or UTC.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <label htmlFor="displayName">Display name</label>
+                  <input
+                    id="displayName"
+                    name="displayName"
+                    autoComplete="nickname"
+                    maxLength={80}
+                    required
+                  />
+                </>
+              )}
+              <button
+                type="submit"
+                className={styles.primary}
+                disabled={pending}
+              >
+                {account.displayName ? "Finish setup" : "Continue"}
+              </button>
+            </form>
+            <button
+              type="button"
+              className={styles.toggle}
+              disabled={pending}
+              onClick={signOut}
+            >
+              Sign out
+            </button>
+          </>
+        ) : account ? (
           <>
             <h2 id="identity-title">
               {account.displayName
