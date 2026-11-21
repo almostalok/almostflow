@@ -40,6 +40,12 @@ import {
   workoutSetSchema,
 } from "@almostflow/contracts/health";
 
+import {
+  noteHistorySchema,
+  noteRecordSchema,
+  notesPageSchema,
+} from "@almostflow/contracts/knowledge";
+
 const main = fileURLToPath(new URL("../dist/main.js", import.meta.url));
 const origin = "http://127.0.0.1:3000";
 const databaseUrl = process.env.IDENTITY_TEST_DATABASE_URL;
@@ -3372,5 +3378,205 @@ test(
     assert.deepEqual(revoked.consent.scopes, []);
     assert.equal(revoked.availability, "PLATFORM_UNSUPPORTED");
     assert.equal(revoked.importEnabled, false);
+  },
+);
+
+test(
+  "notes are private, revisions immutable, and restoration appends to history",
+  { skip: !databaseUrl },
+  async (t) => {
+    const { request, pool, account } = await fixture(t);
+    const a = await account(),
+      b = await account();
+    const owner = { token: a.token },
+      foreign = { token: b.token };
+    const input = {
+      id: randomUUID(),
+      title: "  Field notes  ",
+      body: "<b>Literal text</b>\nSecond line.",
+    };
+    const note = "/notes/" + input.id;
+    const make = (body = input, options = owner) =>
+      request("/notes", { ...options, method: "POST", body });
+    const patch = (body, version = "1", options = owner) =>
+      request(note, { ...options, method: "PATCH", body, version });
+    const restore = (source, version, options = owner) =>
+      request(note + "/versions/" + source + "/restore", {
+        ...options,
+        method: "POST",
+        version,
+      });
+    const remove = (version, options = owner) =>
+      request(note, { ...options, method: "DELETE", version });
+
+    const writes = await Promise.all([make(), make()]);
+    assert.deepEqual(
+      writes.map((response) => response.status).sort(),
+      [200, 201],
+    );
+    const first = noteRecordSchema.parse(
+      await data(
+        writes.find((response) => response.status === 201),
+        201,
+      ),
+    );
+    assert.equal(first.title, "Field notes");
+    assert.equal(first.body, input.body);
+    assert.equal(first.version, "1");
+    assert.deepEqual(
+      await data(
+        writes.find((response) => response.status === 200),
+        200,
+      ),
+      first,
+    );
+    assert.equal((await make({ ...input, body: "Different" })).status, 409);
+    for (const body of ["x".repeat(16001), "x\0", "\ud800"]) {
+      assert.equal(
+        (await make({ ...input, id: randomUUID(), body })).status,
+        400,
+      );
+    }
+    const detail = await request(note, owner);
+    assert.equal(detail.headers.get("cache-control"), "no-store");
+    assert.deepEqual(await data(detail, 200), first);
+    assert.deepEqual(
+      notesPageSchema.parse(await data(await request("/notes", foreign), 200)),
+      { items: [], nextCursor: null },
+    );
+    assert.equal((await request(note, foreign)).status, 404);
+    assert.equal((await request(note + "/versions", foreign)).status, 404);
+    assert.equal(
+      (await request(note, { ...owner, expectedOwner: b.userId })).status,
+      409,
+    );
+    assert.equal((await patch({ body: "Other" }, "1", foreign)).status, 404);
+    assert.equal((await remove("1", foreign)).status, 404);
+    assert.equal((await restore("1", "1", foreign)).status, 404);
+    await assert.rejects(
+      pool.query(
+        `INSERT INTO "NoteRevision" ("userId","noteId","version","title","body","savedAt")
+      VALUES ($1,$2,1,'Foreign','foreign',CURRENT_TIMESTAMP)`,
+        [b.userId, input.id],
+      ),
+      { code: "23503" },
+    );
+    await assert.rejects(
+      pool.query(
+        'UPDATE "NoteRevision" SET "body"=\'external edit\' WHERE "userId"=$1 AND "noteId"=$2 AND "version"=1',
+        [a.userId, input.id],
+      ),
+      { code: "23514" },
+    );
+
+    assert.equal(
+      (await patch({ title: "No expected version" }, null)).status,
+      428,
+    );
+    const races = await Promise.all([
+      patch({ body: "Changed content" }),
+      patch({ title: "Renamed" }),
+    ]);
+    assert.deepEqual(
+      races.map((response) => response.status).sort(),
+      [200, 409],
+    );
+    const changed = noteRecordSchema.parse(
+      await data(
+        races.find((response) => response.status === 200),
+        200,
+      ),
+    );
+    const stale = await data(
+      races.find((response) => response.status === 409),
+      409,
+    );
+    assert.deepEqual(stale.details, { currentVersion: "2" });
+    assert.deepEqual(await data(await make(), 200), changed);
+    assert.equal((await restore("2", "2")).status, 409);
+    assert.equal((await restore("99", "2")).status, 404);
+    assert.equal((await restore("1", "1")).status, 409);
+    const restored = noteRecordSchema.parse(
+      await data(await restore("1", "2"), 200),
+    );
+    assert.equal(restored.version, "3");
+    assert.equal(restored.title, first.title);
+    assert.equal(restored.body, first.body);
+
+    const page = noteHistorySchema.parse(
+      await data(await request(note + "/versions?limit=1", owner), 200),
+    );
+    assert.deepEqual(
+      page.items.map(({ version, restoredFromVersion }) => [
+        version,
+        restoredFromVersion,
+      ]),
+      [["3", "1"]],
+    );
+    assert.ok(page.nextCursor);
+    const past = noteHistorySchema.parse(
+      await data(
+        await request(note + "/versions?cursor=" + page.nextCursor, owner),
+        200,
+      ),
+    );
+    assert.deepEqual(
+      past.items.map(({ version, title, body, restoredFromVersion }) => [
+        version,
+        title,
+        body,
+        restoredFromVersion,
+      ]),
+      [
+        ["2", changed.title, changed.body, null],
+        ["1", first.title, first.body, null],
+      ],
+    );
+    assert.equal(
+      (await request(note + "/versions?limit=21", owner)).status,
+      400,
+    );
+    assert.equal(
+      (await request(note + "/versions?cursor=bogus", owner)).status,
+      400,
+    );
+
+    await delay(5);
+    const separate = await data(
+      await make({ ...input, id: randomUUID(), title: "Newest", body: "" }),
+      201,
+    );
+    const listed = notesPageSchema.parse(
+      await data(await request("/notes?limit=1", owner), 200),
+    );
+    assert.deepEqual(
+      listed.items.map(({ id }) => id),
+      [separate.id],
+    );
+    assert.equal("body" in listed.items[0], false);
+    const listRest = notesPageSchema.parse(
+      await data(
+        await request("/notes?cursor=" + listed.nextCursor, owner),
+        200,
+      ),
+    );
+    assert.deepEqual(
+      listRest.items.map(({ id }) => id),
+      [input.id],
+    );
+    assert.equal((await remove("2")).status, 409);
+    assert.equal((await remove("3")).status, 204);
+    assert.equal((await remove("3")).status, 204);
+    assert.equal((await request(note, owner)).status, 404);
+    assert.equal((await request(note + "/versions", owner)).status, 404);
+    assert.equal((await make()).status, 404);
+    const retained = await pool.query(
+      'SELECT "version" FROM "NoteRevision" WHERE "userId"=$1 AND "noteId"=$2 ORDER BY "version"',
+      [a.userId, input.id],
+    );
+    assert.deepEqual(
+      retained.rows.map(({ version }) => version),
+      ["1", "2", "3"],
+    );
   },
 );

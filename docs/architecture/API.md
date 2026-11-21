@@ -203,3 +203,9 @@ Use a client-generated UUID and an explicit timestamp to log water. Sleep uses e
 `GET /v1/health/body-measurements` takes `kind`, `from`, and `to` and returns the ordered measurements across up to 93 account-local dates. It includes the canonical unit and the difference between the last and first values when at least two records exist.
 
 `POST /v1/health/body-measurements` takes a client-generated UUID, the measurement kind, value, and measured instant. Weight uses kilograms, waist uses centimeters, and body fat uses a percentage. Delete a measurement with its quoted version.
+
+## AF-061 notes
+
+`GET /v1/notes` pages through note summaries. `GET /v1/notes/{id}` returns the current title, body and version. Creating a note uses a client-generated ID. Updating or deleting a note requires its quoted version in `If-Match`. A stale save returns 409, and the web editor keeps the unsaved text available.
+
+`GET /v1/notes/{id}/versions` returns immutable revisions, with the most recent first. Restore an earlier revision with `POST /v1/notes/{id}/versions/{version}/restore` and the current version in `If-Match`. Restoring saves a new revision with a reference to its source.

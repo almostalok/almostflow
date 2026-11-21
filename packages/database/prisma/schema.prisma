@@ -13,6 +13,7 @@ enum DevicePlatform {
 }
 
 model User {
+  notes                 Note[]
   bodyMeasurements      BodyMeasurement[]
   waterLogs             WaterLog[]
   sleepLogs             SleepLog[]
@@ -587,4 +588,34 @@ model HealthProviderConsent {
   device    Device                    @relation(fields: [deviceId, userId], references: [id, userId], onDelete: Cascade)
 
   @@id([userId, deviceId, provider])
+}
+
+model Note {
+  userId              String         @db.Uuid
+  id                  String         @db.Uuid
+  title               String
+  body                String
+  version             BigInt         @default(1)
+  createdAt           DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime       @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt           DateTime?      @db.Timestamptz(3)
+  creationFingerprint String
+  user                User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  revisions           NoteRevision[]
+
+  @@id([userId, id])
+  @@index([userId, updatedAt, id])
+}
+
+model NoteRevision {
+  userId              String   @db.Uuid
+  noteId              String   @db.Uuid
+  version             BigInt
+  title               String
+  body                String
+  savedAt             DateTime @db.Timestamptz(3)
+  restoredFromVersion BigInt?
+  note                Note     @relation(fields: [userId, noteId], references: [userId, id], onDelete: Cascade)
+
+  @@id([userId, noteId, version])
 }
