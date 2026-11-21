@@ -1,6 +1,6 @@
 # Sprint 03 — Today and calendar review
 
-**Status** — Implementation accepted at $reviewed. Live provider acceptance remains pending Google Cloud configuration.
+**Status** — Implementation accepted at `2bdf178`. Live provider acceptance remains pending Google Cloud configuration.
 
 - AF-031 added the signed-in Today workspace with the account-local date, saved plan, and due tasks. Browser sign-in, empty and populated states, retry, and date-preserving navigation passed.
 - AF-032 added owned time blocks and optional task links. The calendar walkthrough covered creation, overnight overlap, moving and deleting. The linked task retained its completion state and version.

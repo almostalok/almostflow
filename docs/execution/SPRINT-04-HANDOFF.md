@@ -22,3 +22,7 @@ Use the accepted account, task, project, and calendar contracts. Confirm each go
 - [API](../architecture/API.md)
 - [Acceptance](../product/ACCEPTANCE.md)
 - [Test plan](../testing/TEST_PLAN.md)
+
+## AF-041 review
+
+The goals page is available from Today. Browser verification covered goal creation, editing, completion and deletion, plus milestone creation, editing, completion and deletion. Thirty-two fresh PostgreSQL integration tests covered two-account isolation, stable ordering, concurrent creation, optimistic versions, exact completion replay, and derived milestone counts. The production build, API and contracts builds, lint and Prisma validation passed.

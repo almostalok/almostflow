@@ -82,6 +82,30 @@
 
 **Scheduled separately** — External event writes, additional Google calendars, and other providers.
 
+## AF-041 Goals and milestones
+
+**Status** — Accepted. The goals browser walkthrough, production web build, and 32 PostgreSQL integration tests passed.
+
+**Prerequisites** — Signed-in web workspace, account ownership rules, and the accepted Sprint 04 handoff.
+
+**Scope** — Manage goals with a title, optional category, optional local target date, and explicit completion. Manage named milestones within an owned goal. Preserve milestone order and derive the completed and total counts from current milestones. Use client-generated IDs and optimistic versions.
+
+**Acceptance** — Verify normal create, edit, complete, and delete flows, two-account isolation, concurrent or repeated creation with the same ID, stale updates, safe repeated milestone completion, and derived counts after deletion. Confirm milestone changes do not silently complete their parent goal.
+
+**Scheduled separately** — Linked record contributions, measurements, and analytics rebuild.
+
+## AF-042 Linked goal progress
+
+**Status** — Active. AF-041 passed the goals and milestones review.
+
+**Prerequisites** — Accepted goals and milestones, and existing task and project ownership.
+
+**Scope** — Link an owned task or project to a goal. A linked project contributes its current active tasks. Count a task once even if several links reach it. Derive the total and completed linked-task counts from task state, separately from milestones. Let users add or remove links and reflect unavailable records without changing the referenced record.
+
+**Acceptance** — Verify typed database references, cross-account rejection, duplicate create retries, no double-counting through direct and project links, completed and deleted tasks, empty projects, and link removal. Walk through the linked progress shown on an existing goal.
+
+**Scheduled separately** — Health and provider contributions, numeric measurements, and analytics snapshots.
+
 ## Later tickets
 
 Define an ID, title, prerequisites and dependencies, specification references, implementation scope, database changes, API and client behavior, tests, acceptance, exclusions and completion report for each approved unit of work. The roadmap establishes their ordering.
