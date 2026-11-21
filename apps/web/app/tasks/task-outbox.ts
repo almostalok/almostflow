@@ -9,7 +9,7 @@ type QueuedTask = {
     priority: string;
   };
 };
-type Entry = QueuedTask & { sequence: number };
+type Entry = QueuedTask & { sequence: number; blocked?: true };
 
 function openQueue(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -59,21 +59,38 @@ export async function queuedTasks(owner: string): Promise<Entry[]> {
   return run("readonly", (store) => store.index("owner").getAll(owner));
 }
 
-export async function removeQueuedTask(sequence: number) {
-  await run("readwrite", (store) => store.delete(sequence));
+function withQueueLock<T>(owner: string, action: () => Promise<T>) {
+  if (navigator.locks)
+    return navigator.locks.request(`almostflow-task-outbox:${owner}`, action);
+  return action();
+}
+
+export async function discardBlockedTask(owner: string, sequence: number) {
+  await withQueueLock(owner, async () => {
+    const [first] = await queuedTasks(owner);
+    if (first?.blocked && first.sequence === sequence)
+      await run("readwrite", (store) => store.delete(sequence));
+  });
 }
 
 export async function replayTaskQueue(
   owner: string,
-  send: (entry: Entry) => Promise<void>,
+  send: (entry: Entry) => Promise<boolean>,
 ) {
-  const drain = async () => {
+  await withQueueLock(owner, async () => {
     for (const entry of await queuedTasks(owner)) {
-      await send(entry);
-      await removeQueuedTask(entry.sequence);
+      if (entry.blocked) return;
+      if (!(await send(entry))) {
+        await run("readwrite", (store) => {
+          const request = store.get(entry.sequence);
+          request.onsuccess = () => {
+            if (request.result) store.put({ ...entry, blocked: true });
+          };
+          return request;
+        });
+        return;
+      }
+      await run("readwrite", (store) => store.delete(entry.sequence));
     }
-  };
-  if (navigator.locks)
-    return navigator.locks.request(`almostflow-task-outbox:${owner}`, drain);
-  return drain();
+  });
 }

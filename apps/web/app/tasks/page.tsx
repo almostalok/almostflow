@@ -13,7 +13,7 @@ import { TaskFeed } from "./task-feed";
 import {
   enqueueTask,
   queuedTasks,
-  removeQueuedTask,
+  discardBlockedTask,
   replayTaskQueue,
 } from "./task-outbox";
 
@@ -61,12 +61,6 @@ async function list<T>(resource: string, owner: string): Promise<T[]> {
   return items;
 }
 
-class BlockedTaskSync extends Error {
-  constructor(readonly sequence: number) {
-    super("Task replay needs review");
-  }
-}
-
 async function syncTasks(owner: string) {
   await replayTaskQueue(owner, async (entry) => {
     const response = await api(
@@ -83,9 +77,11 @@ async function syncTasks(owner: string) {
       },
     );
     if ([400, 404, 409, 422].includes(response.status)) {
-      throw new BlockedTaskSync(entry.sequence);
+      const result = await response.json().catch(() => undefined);
+      if (result?.error?.code !== "ACCOUNT_CHANGED") return false;
     }
     if (!response.ok) throw new WorkspaceError(response.status);
+    return true;
   });
 }
 
@@ -154,18 +150,11 @@ export default function Workspace() {
         if (taskFeed.current?.owner !== account.id)
           taskFeed.current = new TaskFeed(account.id);
         const feed = taskFeed.current;
-        let failedSequence: number | undefined;
-        try {
-          await syncTasks(account.id);
-        } catch (error) {
-          if (error instanceof BlockedTaskSync) failedSequence = error.sequence;
-        }
+        await syncTasks(account.id).catch(() => undefined);
         const pending = await queuedTasks(account.id).catch(() => []);
         if (!live) return;
         setQueued(pending.length);
-        const blocked = pending.find(
-          ({ sequence }) => sequence === failedSequence,
-        );
+        const blocked = pending[0]?.blocked ? pending[0] : undefined;
         setBlockedSequence(blocked?.sequence);
         const [nextTasks, nextProjects] = await Promise.all([
           feed.afterWrite(),
@@ -265,7 +254,7 @@ export default function Workspace() {
     )
       return;
     try {
-      await removeQueuedTask(blockedSequence);
+      await discardBlockedTask(owner, blockedSequence);
       setBlockedSequence(undefined);
       setRefreshAttempt((attempt) => attempt + 1);
     } catch {
