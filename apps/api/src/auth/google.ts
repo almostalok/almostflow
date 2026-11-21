@@ -177,16 +177,10 @@ export class GoogleWebFlow {
   async start(): Promise<{ authorizationUrl: string; binding: string }> {
     const state = newRefreshToken();
     const binding = newRefreshToken();
-    const nonce = newRefreshToken();
-    const codeVerifier = newRefreshToken();
-    const codeChallenge = createHash("sha256")
-      .update(codeVerifier)
-      .digest("base64url");
-    const authorizationUrl = this.provider.authorizationUrl({
+    const { authorizationUrl, nonce, codeVerifier } = createGoogleAuthorization(
+      this.provider,
       state,
-      nonce,
-      codeChallenge,
-    });
+    );
     await this.store.createGoogleWebAttempt({
       stateDigest: digestRefresh(state),
       bindingDigest: digestRefresh(binding),
@@ -210,39 +204,75 @@ export class GoogleWebFlow {
       digestRefresh(input.binding),
     );
     if (!attempt) return { kind: "invalid-state" };
-    if (
-      input.error !== undefined ||
-      typeof input.code !== "string" ||
-      !/^[\x21-\x7e]{1,4096}$/.test(input.code)
-    )
-      return { kind: "failed" };
-
-    let claims: GoogleClaims | undefined;
-    try {
-      claims = await this.provider.exchange(input.code, attempt.codeVerifier);
-    } catch {
-      return { kind: "failed" };
-    }
-    if (
-      !claims ||
-      (claims.iss !== "accounts.google.com" &&
-        claims.iss !== "https://accounts.google.com") ||
-      claims.aud !== this.config.clientId ||
-      (claims.azp !== undefined && claims.azp !== this.config.clientId) ||
-      typeof claims.exp !== "number" ||
-      !Number.isSafeInteger(claims.exp) ||
-      claims.exp <= Math.floor(Date.now() / 1000) ||
-      !validRefreshToken(claims.nonce) ||
-      !timingSafeEqual(Buffer.from(attempt.nonce), Buffer.from(claims.nonce)) ||
-      typeof claims.sub !== "string" ||
-      !/^[\x21-\x7e]{1,255}$/.test(claims.sub) ||
-      claims.email_verified !== true
-    )
-      return { kind: "failed" };
-
-    const email = loginRequestSchema.shape.email.safeParse(claims.email);
-    if (!email.success) return { kind: "failed" };
-    const grant = await this.store.createGoogleLogin(claims.sub, email.data);
+    const identity = await verifyGoogleCallback(
+      this.provider,
+      this.config.clientId,
+      attempt,
+      input,
+    );
+    if (!identity) return { kind: "failed" };
+    const grant = await this.store.createGoogleLogin(
+      identity.subject,
+      identity.email,
+    );
     return grant ? { kind: "authenticated", grant } : { kind: "failed" };
   }
+}
+
+export function createGoogleAuthorization(
+  provider: GoogleProvider,
+  state: string,
+) {
+  const nonce = newRefreshToken();
+  const codeVerifier = newRefreshToken();
+  const codeChallenge = createHash("sha256")
+    .update(codeVerifier)
+    .digest("base64url");
+  const authorizationUrl = provider.authorizationUrl({
+    state,
+    nonce,
+    codeChallenge,
+  });
+  return { authorizationUrl, nonce, codeVerifier };
+}
+
+export async function verifyGoogleCallback(
+  provider: GoogleProvider,
+  clientId: string,
+  attempt: { nonce: string; codeVerifier: string },
+  input: { code: unknown; error: unknown },
+) {
+  if (
+    input.error !== undefined ||
+    typeof input.code !== "string" ||
+    !/^[\x21-\x7e]{1,4096}$/.test(input.code)
+  )
+    return;
+
+  let claims: GoogleClaims | undefined;
+  try {
+    claims = await provider.exchange(input.code, attempt.codeVerifier);
+  } catch {
+    return;
+  }
+  if (
+    !claims ||
+    (claims.iss !== "accounts.google.com" &&
+      claims.iss !== "https://accounts.google.com") ||
+    claims.aud !== clientId ||
+    (claims.azp !== undefined && claims.azp !== clientId) ||
+    typeof claims.exp !== "number" ||
+    !Number.isSafeInteger(claims.exp) ||
+    claims.exp <= Math.floor(Date.now() / 1000) ||
+    !validRefreshToken(claims.nonce) ||
+    !timingSafeEqual(Buffer.from(attempt.nonce), Buffer.from(claims.nonce)) ||
+    typeof claims.sub !== "string" ||
+    !/^[\x21-\x7e]{1,255}$/.test(claims.sub) ||
+    claims.email_verified !== true
+  )
+    return;
+
+  const email = loginRequestSchema.shape.email.safeParse(claims.email);
+  if (!email.success) return;
+  return { subject: claims.sub, email: email.data };
 }

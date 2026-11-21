@@ -16,6 +16,14 @@ import {
   GoogleWebFlow,
   readGoogleWebConfig,
 } from "./auth/google.js";
+import {
+  GOOGLE_NATIVE_FLOW,
+  GoogleNativeController,
+} from "./auth/google-native-controller.js";
+import {
+  GoogleNativeFlow,
+  readNativeGoogleReturns,
+} from "./auth/google-native.js";
 import { readAuthConfig } from "./auth/policy.js";
 import { AuthStore } from "./auth/store.js";
 
@@ -35,8 +43,18 @@ async function bootstrap(): Promise<void> {
 
   const auth = readAuthConfig(process.env);
   const google = readGoogleWebConfig(process.env, auth);
+  const nativeReturns = readNativeGoogleReturns(
+    process.env,
+    google !== undefined,
+  );
+  const googleProvider = google && new GoogleOidcProvider(google);
   @Module({
-    controllers: [HealthController, AuthController, GoogleWebController],
+    controllers: [
+      HealthController,
+      AuthController,
+      GoogleWebController,
+      GoogleNativeController,
+    ],
     providers: [
       { provide: AUTH_CONFIG, useValue: auth },
       { provide: AuthStore, useFactory: () => new AuthStore(auth.databaseUrl) },
@@ -44,8 +62,21 @@ async function bootstrap(): Promise<void> {
         provide: GOOGLE_WEB_FLOW,
         inject: [AuthStore],
         useFactory: (store: AuthStore) =>
-          google
-            ? new GoogleWebFlow(google, store, new GoogleOidcProvider(google))
+          google && googleProvider
+            ? new GoogleWebFlow(google, store, googleProvider)
+            : null,
+      },
+      {
+        provide: GOOGLE_NATIVE_FLOW,
+        inject: [AuthStore],
+        useFactory: (store: AuthStore) =>
+          google && googleProvider && Object.keys(nativeReturns).length
+            ? new GoogleNativeFlow(
+                nativeReturns,
+                google.clientId,
+                store,
+                googleProvider,
+              )
             : null,
       },
     ],

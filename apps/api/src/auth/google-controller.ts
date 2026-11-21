@@ -4,6 +4,7 @@ import {
   Header,
   HttpCode,
   Inject,
+  Optional,
   Post,
   Query,
   Req,
@@ -11,6 +12,8 @@ import {
 } from "@nestjs/common";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { AUTH_CONFIG } from "./controller.js";
+import { GOOGLE_NATIVE_FLOW } from "./google-native-controller.js";
+import { isNativeGoogleState, type GoogleNativeFlow } from "./google-native.js";
 import {
   readCookie,
   serializeCookie,
@@ -25,6 +28,7 @@ import {
 import {
   authError,
   forbidden,
+  invalidRequest,
   AuthAttemptLimiter,
   type AuthConfig,
 } from "./policy.js";
@@ -39,6 +43,9 @@ export class GoogleWebController {
   constructor(
     @Inject(AUTH_CONFIG) private readonly config: AuthConfig,
     @Inject(GOOGLE_WEB_FLOW) private readonly flow: GoogleWebFlow | null,
+    @Optional()
+    @Inject(GOOGLE_NATIVE_FLOW)
+    private readonly nativeFlow?: GoogleNativeFlow | null,
   ) {
     this.bindingCookie = config.secureCookies
       ? { name: "__Host-af_google_flow", path: "/" }
@@ -93,13 +100,24 @@ export class GoogleWebController {
     @Req() request: IncomingMessage,
     @Res({ passthrough: true }) response: ServerResponse,
   ): Promise<void> {
-    const flow = this.enabledFlow();
     if (request.method !== "GET")
       throw authError(
         405,
         "METHOD_NOT_ALLOWED",
         "Use GET for the Google callback.",
       );
+    if (isNativeGoogleState(query.state)) {
+      const destination = await this.nativeFlow?.complete({
+        state: query.state,
+        code: query.code,
+        error: query.error,
+      });
+      if (!destination) throw invalidRequest();
+      response.setHeader("Location", destination);
+      return;
+    }
+
+    const flow = this.enabledFlow();
     const result = await flow.complete({
       binding: readCookie(request, this.bindingCookie, false),
       state: query.state,

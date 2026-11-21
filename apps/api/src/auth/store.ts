@@ -15,6 +15,7 @@ import {
 export type Channel = "web" | "native";
 type Device = LoginRequest["device"];
 type Platform = Device["platform"];
+export type NativePlatform = Exclude<Platform, "WEB">;
 
 export interface UserProfile {
   id: string;
@@ -74,6 +75,7 @@ function profile(user: UserProfile): UserProfile {
 export class AuthStore {
   private readonly pool: Pool;
   private googleSweepAfter = 0;
+  private nativeGoogleSweepAfter = 0;
 
   constructor(databaseUrl: string) {
     // Prisma owns schema and migrations. pg exposes PostgreSQL row locks directly.
@@ -190,42 +192,145 @@ export class AuthStore {
     return result.rows[0];
   }
 
+  async createGoogleNativeAttempt(input: {
+    stateDigest: string;
+    platform: NativePlatform;
+    clientState: string;
+    clientChallenge: string;
+    nonce: string;
+    codeVerifier: string;
+    ttlSeconds: number;
+  }): Promise<void> {
+    const now = Date.now();
+    if (now >= this.nativeGoogleSweepAfter) {
+      this.nativeGoogleSweepAfter = now + 60_000;
+      await this.pool.query(
+        'DELETE FROM "GoogleNativeAttempt" WHERE "expiresAt" <= CURRENT_TIMESTAMP',
+      );
+      await this.pool.query(
+        'DELETE FROM "GoogleNativeExchange" WHERE "expiresAt" <= CURRENT_TIMESTAMP',
+      );
+    }
+    await this.pool.query(
+      `INSERT INTO "GoogleNativeAttempt" ("stateDigest", "platform", "clientState", "clientChallenge", "nonce", "codeVerifier", "expiresAt")
+       VALUES ($1, $2, $3, $4, $5, $6, CURRENT_TIMESTAMP + $7::integer * INTERVAL '1 second')`,
+      [
+        input.stateDigest,
+        input.platform,
+        input.clientState,
+        input.clientChallenge,
+        input.nonce,
+        input.codeVerifier,
+        input.ttlSeconds,
+      ],
+    );
+  }
+
+  async consumeGoogleNativeAttempt(stateDigest: string) {
+    const result = await this.pool.query<{
+      platform: NativePlatform;
+      clientState: string;
+      clientChallenge: string;
+      nonce: string;
+      codeVerifier: string;
+    }>(
+      `DELETE FROM "GoogleNativeAttempt"
+       WHERE "stateDigest" = $1 AND "expiresAt" > CURRENT_TIMESTAMP
+       RETURNING "platform", "clientState", "clientChallenge", "nonce", "codeVerifier"`,
+      [stateDigest],
+    );
+    return result.rows[0];
+  }
+
+  async createGoogleNativeExchange(input: {
+    codeDigest: string;
+    platform: NativePlatform;
+    clientChallenge: string;
+    subject: string;
+    email: string;
+    ttlSeconds: number;
+  }): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO "GoogleNativeExchange" ("codeDigest", "platform", "clientChallenge", "subject", "email", "expiresAt")
+       VALUES ($1, $2, $3, $4, $5, CURRENT_TIMESTAMP + $6::integer * INTERVAL '1 second')`,
+      [
+        input.codeDigest,
+        input.platform,
+        input.clientChallenge,
+        input.subject,
+        input.email,
+        input.ttlSeconds,
+      ],
+    );
+  }
+
+  async redeemGoogleNativeExchange(
+    codeDigest: string,
+    platform: NativePlatform,
+    clientChallenge: string,
+  ): Promise<SessionGrant | undefined> {
+    return this.transaction(async (client) => {
+      const result = await client.query<{ subject: string; email: string }>(
+        `DELETE FROM "GoogleNativeExchange"
+         WHERE "codeDigest" = $1 AND "platform" = $2 AND "clientChallenge" = $3 AND "expiresAt" > CURRENT_TIMESTAMP
+         RETURNING "subject", "email"`,
+        [codeDigest, platform, clientChallenge],
+      );
+      const exchange = result.rows[0];
+      if (exchange)
+        return this.createGoogleSession(
+          client,
+          exchange.subject,
+          exchange.email,
+          { platform },
+        );
+    });
+  }
+
   async createGoogleLogin(
     subject: string,
     email: string,
   ): Promise<SessionGrant | undefined> {
-    return this.transaction(async (client) => {
-      // Serialize first sign-in for a subject before deciding whether it needs an account.
-      await client.query(
-        "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
-        ["google:" + subject],
-      );
-      const linked = await client.query<UserProfile>(
-        `SELECT u."id", u."email", u."displayName", u."emailVerifiedAt", u."timezone", u."onboardingCompletedAt"
+    return this.transaction((client) =>
+      this.createGoogleSession(client, subject, email, { platform: "WEB" }),
+    );
+  }
+
+  private async createGoogleSession(
+    client: PoolClient,
+    subject: string,
+    email: string,
+    device: Device,
+  ): Promise<SessionGrant | undefined> {
+    // Serialize first sign-in for a subject before deciding whether it needs an account.
+    await client.query(
+      "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+      ["google:" + subject],
+    );
+    const linked = await client.query<UserProfile>(
+      `SELECT u."id", u."email", u."displayName", u."emailVerifiedAt", u."timezone", u."onboardingCompletedAt"
          FROM "AuthIdentity" i JOIN "User" u ON u."id" = i."userId"
          WHERE i."provider" = 'GOOGLE' AND i."providerSubject" = $1`,
-        [subject],
-      );
-      const existing = linked.rows[0];
-      if (existing)
-        return this.createSession(client, existing, { platform: "WEB" });
+      [subject],
+    );
+    const existing = linked.rows[0];
+    if (existing) return this.createSession(client, existing, device);
 
-      const created = await client.query<UserProfile>(
-        `INSERT INTO "User" ("id", "email", "emailVerifiedAt", "updatedAt")
+    const created = await client.query<UserProfile>(
+      `INSERT INTO "User" ("id", "email", "emailVerifiedAt", "updatedAt")
          VALUES ($1, $2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
          ON CONFLICT ("email") DO NOTHING
          RETURNING "id", "email", "displayName", "emailVerifiedAt", "timezone", "onboardingCompletedAt"`,
-        [randomUUID(), email],
-      );
-      const user = created.rows[0];
-      if (!user) return; // Existing email requires authenticated linking in a separate flow.
-      await client.query(
-        `INSERT INTO "AuthIdentity" ("id", "userId", "provider", "providerSubject")
+      [randomUUID(), email],
+    );
+    const user = created.rows[0];
+    if (!user) return; // Existing email requires authenticated linking in a separate flow.
+    await client.query(
+      `INSERT INTO "AuthIdentity" ("id", "userId", "provider", "providerSubject")
          VALUES ($1, $2, 'GOOGLE', $3)`,
-        [randomUUID(), user.id, subject],
-      );
-      return this.createSession(client, user, { platform: "WEB" });
-    });
+      [randomUUID(), user.id, subject],
+    );
+    return this.createSession(client, user, device);
   }
 
   private async createSession(

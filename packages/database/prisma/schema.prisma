@@ -87,3 +87,26 @@ model GoogleWebAttempt {
 
   @@index([expiresAt])
 }
+
+model GoogleNativeAttempt {
+  stateDigest     String         @id
+  platform        DevicePlatform
+  clientState     String
+  clientChallenge String
+  nonce           String
+  codeVerifier    String
+  expiresAt       DateTime       @db.Timestamptz(3)
+
+  @@index([expiresAt])
+}
+
+model GoogleNativeExchange {
+  codeDigest      String         @id
+  platform        DevicePlatform
+  clientChallenge String
+  subject         String
+  email           String
+  expiresAt       DateTime       @db.Timestamptz(3)
+
+  @@index([expiresAt])
+}

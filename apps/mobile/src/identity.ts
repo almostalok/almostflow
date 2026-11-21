@@ -1,3 +1,10 @@
+import {
+  CryptoDigestAlgorithm,
+  CryptoEncoding,
+  digestStringAsync,
+  getRandomBytesAsync,
+} from "expo-crypto";
+import { openAuthSessionAsync } from "expo-web-browser";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 
@@ -35,6 +42,8 @@ function origin() {
       ? `http://${Platform.OS === "android" ? "10.0.2.2" : "127.0.0.1"}:3001`
       : undefined);
   if (!value) throw new Error("Missing identity API origin");
+  if (!/^https?:\/\/[A-Za-z0-9.-]+(?::\d{1,5})?$/.test(value))
+    throw new Error("Invalid identity API origin");
   const url = new URL(value);
   const local = ["127.0.0.1", "localhost", "10.0.2.2"].includes(url.hostname);
   if (
@@ -118,6 +127,77 @@ export async function signIn(mode: LoginMode, email: string, password: string) {
         platform: "MOBILE",
         name: Platform.OS === "ios" ? "iOS" : "Android",
       },
+    }),
+  );
+}
+
+export const googleSignInEnabled =
+  process.env.EXPO_PUBLIC_ALMOSTFLOW_GOOGLE_SIGN_IN === "true";
+const googleReturnUri = "dev.almostflow.mobile://google-callback";
+
+function base64Url(value: string) {
+  return value.replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+}
+
+async function randomProof() {
+  const bytes = await getRandomBytesAsync(32);
+  const hex = Array.from(bytes, (value) =>
+    value.toString(16).padStart(2, "0"),
+  ).join("");
+  return base64Url(
+    await digestStringAsync(CryptoDigestAlgorithm.SHA256, hex, {
+      encoding: CryptoEncoding.BASE64,
+    }),
+  );
+}
+
+export async function signInWithGoogle() {
+  const [codeVerifier, clientState] = await Promise.all([
+    randomProof(),
+    randomProof(),
+  ]);
+  const codeChallenge = base64Url(
+    await digestStringAsync(CryptoDigestAlgorithm.SHA256, codeVerifier, {
+      encoding: CryptoEncoding.BASE64,
+    }),
+  );
+  const { authorizationUrl } = await request<{ authorizationUrl: string }>(
+    "/auth/google/native/start",
+    "POST",
+    { platform: "MOBILE", clientState, codeChallenge },
+  );
+  const authorization = new URL(authorizationUrl);
+  if (authorization.origin !== "https://accounts.google.com") {
+    throw new Error("Unexpected Google authorization origin");
+  }
+
+  const result = await openAuthSessionAsync(
+    authorization.href,
+    googleReturnUri,
+  );
+  if (result.type !== "success") throw new Error("Google sign-in cancelled");
+  const prefix = `${googleReturnUri}?`;
+  if (!result.url.startsWith(prefix) || result.url.includes("#")) {
+    throw new Error("Invalid Google callback");
+  }
+  const params = new URLSearchParams(result.url.slice(prefix.length));
+  if (
+    params.has("error") ||
+    params.getAll("state").length !== 1 ||
+    params.get("state") !== clientState ||
+    params.getAll("code").length !== 1
+  ) {
+    throw new Error("Invalid Google callback");
+  }
+  const code = params.get("code");
+  if (!code || !/^[A-Za-z0-9_-]{43}$/.test(code))
+    throw new Error("Invalid exchange code");
+
+  return saveGrant(
+    await request<Grant>("/auth/google/native/redeem", "POST", {
+      platform: "MOBILE",
+      code,
+      codeVerifier,
     }),
   );
 }

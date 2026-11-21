@@ -107,3 +107,11 @@ For live acceptance, verify a new account, repeat sign-in with the same Google a
 ## Profile setup
 
 An authenticated `GET /v1/me` returns the saved display name, time zone and onboarding completion timestamp. `PATCH /v1/me` accepts `{ "step": "name", "displayName": "…" }` to save the first step, then `{ "step": "timezone", "timezone": "Asia/Kolkata" }` to finish. The API validates the time zone against the runtime's named time zones and retains the original completion timestamp if the final step is retried.
+
+## Native Google sign-in
+
+The Google project registers the same HTTPS API callback used by web sign-in. Set `AUTH_GOOGLE_MOBILE_RETURN_URI=dev.almostflow.mobile://google-callback` for mobile and `AUTH_GOOGLE_DESKTOP_RETURN_URI=dev.almostflow.desktop://google-callback` for desktop. These switches are optional and require the existing Google web OAuth configuration.
+
+The client opens the authorization URL in the system browser and validates the state in its app callback. The callback carries a short-lived app code. The app redeems it over HTTPS using the original PKCE verifier. The API creates a device session after successful redemption.
+
+Enable the mobile Google button at build time with `EXPO_PUBLIC_ALMOSTFLOW_GOOGLE_SIGN_IN=true` once the API is configured. Use a development or release build with the app scheme registered. Live acceptance requires a Google Cloud test client and configured test users.

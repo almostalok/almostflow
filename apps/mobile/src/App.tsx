@@ -12,6 +12,8 @@ import {
 } from "react-native";
 import {
   IdentityError,
+  googleSignInEnabled,
+  signInWithGoogle,
   restoreSession,
   saveSetup,
   signIn,
@@ -158,6 +160,19 @@ export default function App() {
                   )
                 }
               />
+              {googleSignInEnabled && (
+                <Action
+                  secondary
+                  label="Continue with Google"
+                  disabled={busy}
+                  onPress={() =>
+                    void run(
+                      signInWithGoogle,
+                      "Google sign-in didn’t complete. Try again or use your password.",
+                    )
+                  }
+                />
+              )}
               <Action
                 secondary
                 label={
