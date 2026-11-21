@@ -56,7 +56,7 @@ export function readVersion(request: IncomingMessage): string {
   return value;
 }
 
-function readPage(query: Record<string, unknown>): PageOptions {
+export function readPage(query: Record<string, unknown>): PageOptions {
   const { limit = "50", cursor } = query;
   if (
     Object.keys(query).some((key) => key !== "limit" && key !== "cursor") ||

@@ -13,6 +13,7 @@ enum DevicePlatform {
 }
 
 model User {
+  goals                 Goal[]
   googleCalendar        GoogleCalendarConnection?
   googleCalendarConsent GoogleCalendarConsent?
   timeBlocks            TimeBlock[]
@@ -342,4 +343,44 @@ model TaskSyncChange {
   user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, sequence])
+}
+
+model Goal {
+  userId               String          @db.Uuid
+  id                   String          @db.Uuid
+  title                String
+  category             String?
+  targetDate           DateTime?       @db.Date
+  createdAt            DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime        @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt            DateTime?       @db.Timestamptz(3)
+  completedAt          DateTime?       @db.Timestamptz(3)
+  completedFromVersion BigInt?
+  version              BigInt          @default(1)
+  creationFingerprint  String
+  user                 User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  milestones           GoalMilestone[]
+
+  @@id([userId, id])
+  @@index([userId, createdAt, id])
+}
+
+model GoalMilestone {
+  userId               String    @db.Uuid
+  id                   String    @db.Uuid
+  goalId               String    @db.Uuid
+  title                String
+  targetDate           DateTime? @db.Date
+  position             Int
+  createdAt            DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt            DateTime? @db.Timestamptz(3)
+  completedAt          DateTime? @db.Timestamptz(3)
+  completedFromVersion BigInt?
+  version              BigInt    @default(1)
+  creationFingerprint  String
+  goal                 Goal      @relation(fields: [userId, goalId], references: [userId, id], onDelete: Cascade)
+
+  @@id([userId, id])
+  @@unique([userId, goalId, position])
 }

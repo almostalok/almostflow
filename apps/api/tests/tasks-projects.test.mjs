@@ -14,6 +14,10 @@ import {
   taskRecordSchema,
   todayRecordSchema,
 } from "@almostflow/contracts/execution";
+import {
+  goalRecordSchema,
+  milestoneRecordSchema,
+} from "@almostflow/contracts/goals";
 
 const main = fileURLToPath(new URL("../dist/main.js", import.meta.url));
 const origin = "http://127.0.0.1:3000";
@@ -1649,5 +1653,282 @@ test(
     assert.equal(await inFlight, "stale");
     assert.deepEqual(revoked, [token]);
     assert.deepEqual(await store.events(a.userId), []);
+  },
+);
+
+test(
+  "goals and milestones are owner scoped, ordered, and retry-safe",
+  { skip: !databaseUrl },
+  async (t) => {
+    const { request, account } = await fixture(t);
+    const own = await account();
+    const foreign = await account();
+    const owner = (path, options) =>
+      request(path, { ...options, token: own.token });
+    const other = (path, options) =>
+      request(path, { ...options, token: foreign.token });
+    const body = {
+      id: randomUUID(),
+      title: "  Finish the portfolio  ",
+      category: "  Career  ",
+      targetDate: "2026-12-15",
+    };
+    const create = () => owner("/goals", { method: "POST", body });
+    const concurrent = await Promise.all([create(), create()]);
+    assert.deepEqual(concurrent.map(({ status }) => status).sort(), [200, 201]);
+    const created = goalRecordSchema.parse(
+      await data(
+        concurrent.find(({ status }) => status === 201),
+        201,
+      ),
+    );
+    assert.deepEqual(
+      await data(
+        concurrent.find(({ status }) => status === 200),
+        200,
+      ),
+      created,
+    );
+    assert.deepEqual(created, {
+      id: body.id,
+      title: "Finish the portfolio",
+      category: "Career",
+      targetDate: "2026-12-15",
+      status: "OPEN",
+      completedAt: null,
+      version: "1",
+      milestoneCount: 0,
+      completedMilestoneCount: 0,
+    });
+    assert.equal(
+      (
+        await owner("/goals", {
+          method: "POST",
+          body: { ...body, title: "Different intent" },
+        })
+      ).status,
+      409,
+    );
+    assert.equal(
+      (
+        await owner("/goals", {
+          method: "POST",
+          body: {
+            id: randomUUID(),
+            title: "Invalid",
+            targetDate: "2026-02-30",
+          },
+        })
+      ).status,
+      400,
+    );
+    assert.equal((await request("/goals")).status, 401);
+    assert.deepEqual(await data(await other("/goals"), 200), {
+      items: [],
+      nextCursor: null,
+    });
+    const mismatch = await data(
+      await owner("/goals", { expectedOwner: foreign.userId }),
+      409,
+    );
+    assert.equal(mismatch.code, "ACCOUNT_CHANGED");
+    const goalPath = "/goals/" + body.id;
+    const milestones = goalPath + "/milestones";
+    assert.equal((await other(goalPath)).status, 404);
+    assert.equal((await other(milestones)).status, 404);
+    assert.equal(
+      (
+        await other(milestones, {
+          method: "POST",
+          body: { id: randomUUID(), title: "Foreign" },
+        })
+      ).status,
+      404,
+    );
+
+    const updates = { title: "Portfolio deadline", category: null };
+    assert.equal(
+      (await owner(goalPath, { method: "PATCH", body: updates })).status,
+      428,
+    );
+    const goal = await data(
+      await owner(goalPath, { method: "PATCH", version: "1", body: updates }),
+      200,
+    );
+    assert.equal(goal.title, updates.title);
+    assert.equal(goal.category, null);
+    assert.equal(goal.version, "2");
+    const stale = await data(
+      await owner(goalPath, { method: "PATCH", version: "1", body: updates }),
+      409,
+    );
+    assert.equal(stale.code, "VERSION_CONFLICT");
+    const secondGoal = await data(
+      await owner("/goals", {
+        method: "POST",
+        body: { id: randomUUID(), title: "Another goal" },
+      }),
+      201,
+    );
+    const page1 = await data(await owner("/goals?limit=1"), 200);
+    const page2 = await data(
+      await owner("/goals?limit=1&cursor=" + page1.nextCursor),
+      200,
+    );
+    assert.deepEqual(
+      [...page1.items, ...page2.items].map(({ id }) => id),
+      [goal.id, secondGoal.id],
+    );
+    assert.equal(page2.nextCursor, null);
+
+    const firstBody = {
+      id: randomUUID(),
+      title: "Sketch the layout",
+      targetDate: "2026-12-01",
+    };
+    const addFirst = () =>
+      owner(milestones, { method: "POST", body: firstBody });
+    const added = await Promise.all([addFirst(), addFirst()]);
+    assert.deepEqual(added.map(({ status }) => status).sort(), [200, 201]);
+    const first = milestoneRecordSchema.parse(
+      await data(
+        added.find(({ status }) => status === 201),
+        201,
+      ),
+    );
+    assert.deepEqual(
+      await data(
+        added.find(({ status }) => status === 200),
+        200,
+      ),
+      first,
+    );
+    assert.equal(first.position, 1);
+    assert.equal(first.goalId, goal.id);
+    assert.equal(first.targetDate, firstBody.targetDate);
+    const [second, third] = await Promise.all(
+      ["Write copy", "Publish"].map(async (title) =>
+        milestoneRecordSchema.parse(
+          await data(
+            await owner(milestones, {
+              method: "POST",
+              body: { id: randomUUID(), title },
+            }),
+            201,
+          ),
+        ),
+      ),
+    );
+    assert.deepEqual([second.position, third.position].sort(), [2, 3]);
+    const firstPage = await data(await owner(milestones + "?limit=1"), 200);
+    const nextPage = await data(
+      await owner(milestones + "?cursor=" + firstPage.nextCursor),
+      200,
+    );
+    assert.deepEqual(
+      [...firstPage.items, ...nextPage.items].map(({ position }) => position),
+      [1, 2, 3],
+    );
+
+    const firstPath = milestones + "/" + first.id;
+    assert.equal((await other(firstPath)).status, 404);
+    assert.equal(
+      (await other(firstPath + "/complete", { method: "POST", version: "1" }))
+        .status,
+      404,
+    );
+    assert.equal(
+      (await owner("/goals/" + secondGoal.id + "/milestones/" + first.id))
+        .status,
+      404,
+    );
+    const revision = await data(
+      await owner(firstPath, {
+        method: "PATCH",
+        version: "1",
+        body: { title: "Sketch layout", targetDate: null },
+      }),
+      200,
+    );
+    assert.equal(revision.version, "2");
+    assert.equal(revision.targetDate, null);
+    const complete = (version) =>
+      owner(firstPath + "/complete", { method: "POST", version });
+    assert.equal((await complete("1")).status, 409);
+    const completions = await Promise.all([complete("2"), complete("2")]);
+    const [done, repeat] = await Promise.all(
+      completions.map((response) => data(response, 200)),
+    );
+    assert.equal(done.status, "COMPLETED");
+    assert.equal(done.version, "3");
+    assert.ok(done.completedAt);
+    assert.deepEqual(done, repeat);
+    const renamed = await data(
+      await owner(firstPath, {
+        method: "PATCH",
+        version: "3",
+        body: { title: "Layout approved" },
+      }),
+      200,
+    );
+    assert.equal(renamed.version, "4");
+    assert.equal(renamed.completedAt, done.completedAt);
+    assert.deepEqual(await data(await complete("2"), 200), renamed);
+    assert.equal((await complete("1")).status, 409);
+
+    const progress = await data(await owner(goalPath), 200);
+    assert.equal(progress.status, "OPEN");
+    assert.equal(progress.milestoneCount, 3);
+    assert.equal(progress.completedMilestoneCount, 1);
+    const completedGoal = await data(
+      await owner(goalPath + "/complete", {
+        method: "POST",
+        version: "2",
+      }),
+      200,
+    );
+    assert.equal(completedGoal.status, "COMPLETED");
+    assert.deepEqual(
+      await data(
+        await owner(goalPath + "/complete", {
+          method: "POST",
+          version: "2",
+        }),
+        200,
+      ),
+      completedGoal,
+    );
+
+    assert.equal(
+      (await owner(firstPath, { method: "DELETE", version: "4" })).status,
+      204,
+    );
+    assert.equal(
+      (await owner(firstPath, { method: "DELETE", version: "4" })).status,
+      204,
+    );
+    const remaining = goalRecordSchema.parse(
+      await data(await owner(goalPath), 200),
+    );
+    assert.equal(remaining.completedAt, completedGoal.completedAt);
+    assert.equal(remaining.milestoneCount, 2);
+    assert.equal(remaining.completedMilestoneCount, 0);
+    assert.deepEqual(
+      (await data(await owner(milestones), 200)).items.map(
+        ({ position }) => position,
+      ),
+      [2, 3],
+    );
+    assert.equal(
+      (
+        await owner(goalPath, {
+          method: "DELETE",
+          version: completedGoal.version,
+        })
+      ).status,
+      204,
+    );
+    assert.equal((await owner(milestones)).status, 404);
+    assert.equal((await create()).status, 404);
   },
 );

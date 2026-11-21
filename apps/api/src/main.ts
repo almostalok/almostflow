@@ -35,6 +35,8 @@ import { HabitController } from "./execution/habits.js";
 import { TaskSyncController } from "./execution/sync.js";
 import { TimeBlockController } from "./execution/time-blocks.js";
 import { ExecutionStore } from "./execution/store.js";
+import { GoalController } from "./goals/controller.js";
+import { GoalStore } from "./goals/store.js";
 import {
   GOOGLE_CALENDAR_RUNTIME,
   GoogleCalendarController,
@@ -83,9 +85,11 @@ async function bootstrap(): Promise<void> {
       DailyPlanController,
       TodayController,
       TimeBlockController,
+      GoalController,
       GoogleCalendarController,
     ],
     providers: [
+      GoalStore,
       { provide: AUTH_CONFIG, useValue: auth },
       {
         provide: DATABASE_POOL,

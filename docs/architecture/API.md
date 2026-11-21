@@ -161,3 +161,9 @@ The web form uses account-local time. It rejects times skipped during a clock ch
 Creating a block can include `repeat: { frequency: "DAILY" | "WEEKLY", until: "YYYY-MM-DD" | null }`. The series keeps the account's time zone from creation and repeats at the anchor's local start time. `until` includes that date in the series time zone. Each occurrence preserves elapsed duration up to 24 hours. A skipped wall time omits that occurrence. A repeated wall time picks the earlier instant for generated occurrences.
 
 The calendar includes each occurrence's original date in `recurrence.day`. Use that date and the occurrence version with `PATCH` or `DELETE /v1/events/{id}/occurrences/{day}`. Moving a date leaves its original key unchanged. Deleting the entire series uses `DELETE /v1/events/{id}` with `recurrence.seriesVersion`.
+
+## AF-041 goals and milestones
+
+`GET /v1/goals` and `GET /v1/goals/{id}/milestones` return paginated records. Create with a client-generated UUID. Use the quoted decimal version in `If-Match` for updates and deletion. Goal records include total and completed milestone counts. Milestones follow their saved creation order.
+
+`POST /v1/goals/{id}/complete` and `POST /v1/goals/{id}/milestones/{milestoneId}/complete` mark their own record complete. An exact retry retains the original completion time. A supplied stale version from a different edit returns 409.
