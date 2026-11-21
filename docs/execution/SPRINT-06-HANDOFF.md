@@ -1,0 +1,25 @@
+# Sprint 06 — Knowledge handoff
+
+**Status** — Active. Sprint 05 implementation passed its review.
+
+**Objective** — Make private notes easy to write, organize, retrieve, and restore while preserving edit history.
+
+## Work order
+
+| Ticket | Deliverable               | Review evidence                                                                                                     |
+| ------ | ------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| AF-061 | Notes and version history | Verify private note CRUD, explicit stale-edit conflicts, ordered history, and restoring an earlier revision.        |
+| AF-062 | Collections               | Verify owned collections, typed note membership, safe link retries, and independent note retention.                 |
+| AF-063 | Attachments               | Verify upload type and size validation, owned downloads, metadata and object consistency, and removal.              |
+| AF-064 | Search                    | Verify account-scoped matching, titles and body search, relevant ordering, and removal from results after deletion. |
+
+## Prerequisites and review
+
+Use the signed-in workspace and existing ownership, versioning, and synchronization contracts. Verify storage and migrations in an isolated test environment. Use a fixture object store for review. Record browser evidence for each finished workflow. Run tests with two accounts and verify stale edits explicitly.
+
+## Specifications
+
+- [Data model](../architecture/DATA_MODEL.md)
+- [API](../architecture/API.md)
+- [Offline synchronization](../architecture/SYNC.md)
+- [Security](../security/THREAT_MODEL.md)

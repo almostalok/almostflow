@@ -160,13 +160,23 @@
 
 ## AF-055 Health provider readiness
 
-**Status** — Active. AF-054 passed the measurements review.
+**Status** — Accepted with fixtures. See the [Sprint 05 review](SPRINT-05-REVIEW.md).
 
 **Scope** — Describe Apple HealthKit and Android Health Connect capabilities and bind provider access to explicit account and device consent. Exercise availability, denied permission, consent and revocation with fixtures. Keep unconfigured providers disabled and manual tracking available.
 
 **Acceptance** — Verify platform and scope checks, account ownership, consent repair after newer revocation, and unavailable provider behavior. Preserve source and device attribution in the contract.
 
 **Scheduled separately** — Native bridge installation, physical-device permission and import verification, and live health syncing.
+
+## AF-061 Notes and version history
+
+**Status** — Active. Sprint 05 implementation is accepted.
+
+**Scope** — Create, read, edit and delete private plain-text notes. Store ordered revisions, reject stale writes, and restore an earlier revision as a new version. Use client-generated IDs for safe creation retries and preserve saved revisions across reloads.
+
+**Acceptance** — Verify two-account isolation, duplicate creation replay, stale edits, revision order, restoring an earlier revision, and removal from the notes list. Walk through the signed-in editor and conflict recovery in the browser.
+
+**Scheduled separately** — Collections, attachments, search, and device-wide offline convergence.
 
 ## Later tickets
 

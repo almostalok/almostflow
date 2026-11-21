@@ -1,6 +1,6 @@
 # Sprint 05 — Health tracking handoff
 
-**Status** — Active. Sprint 04 passed its review.
+**Status** — Implementation accepted. See the [Sprint 05 review](SPRINT-05-REVIEW.md).
 
 **Objective** — Give users a signed-in workspace for logging workouts, nutrition, hydration, sleep, and body metrics with consistent units and reliable history.
 
