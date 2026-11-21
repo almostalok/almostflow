@@ -1,0 +1,23 @@
+# Sprint 02 — Core execution handoff
+
+**Status** — Queued behind Sprint 01 acceptance.
+
+## Work order
+
+| Ticket | Deliverable                                  | Review evidence                                                                                              |
+| ------ | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| AF-021 | Tasks and projects schema, ownership and API | Owner-scoped CRUD, same-owner project assignment, version conflict, idempotent completion                    |
+| AF-022 | Habits and daily check-ins                   | One occurrence per scheduled local date, duplicate submission is safe, history respects the chosen time zone |
+| AF-023 | Focus sessions                               | Start, stop, resume after reload, correct duration and safe retries                                          |
+| AF-024 | Night-before plans                           | Save and reopen a draft, order items, explicitly approve, reject invalid state changes                       |
+| AF-025 | Client surfaces and offline mutations        | Account-scoped queues, recovery after restart, conflict messaging and consistent replay across clients       |
+
+## First handoff
+
+Start with tasks and projects. Use the authenticated account from the Sprint 01 session. Store ownership in the database and validate project transfers on the server. A completed task remains independent of calendar time blocks. Use feature-level request validation and one typed response contract for clients. Test using two fixture accounts and verify migration on clean PostgreSQL before integrating product screens.
+
+## Keep for review
+
+Confirm task statuses and transitions, ordering, how unfinished subtasks affect completion, local dates for check-ins and plans, and what the client can do while offline. The site and device-specific navigation should follow the approved design baseline and use distinct labels for workspace views, quick actions, and notification settings.
+
+References: [Data model](../architecture/DATA_MODEL.md), [API](../architecture/API.md), [offline sync](../architecture/SYNC.md), [product acceptance](../product/ACCEPTANCE.md).
