@@ -24,3 +24,7 @@ Use the accepted identity, date, and reporting contracts. Health records are pri
 - [API](../architecture/API.md)
 - [Integrations](../architecture/INTEGRATIONS.md)
 - [Security](../security/THREAT_MODEL.md)
+
+## AF-051 review
+
+Workout logging passed the signed-in browser walkthrough from Today through start, ordered repetition and duration sets, finish, reload, and history. All 35 fresh PostgreSQL integration tests passed with 16 migrations, including ownership, concurrent retries, measurement validation, and history pagination. The production web build, lint, format checks and API build passed.

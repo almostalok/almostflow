@@ -120,13 +120,23 @@
 
 ## AF-051 Workout sessions and sets
 
-**Status** — Active. Sprint 04 is accepted.
+**Status** — Accepted. Browser verification, production build, and 35 PostgreSQL integration tests passed.
 
 **Scope** — Create and finish private manual workout sessions. Save named exercise sets in order, with repetitions, a load in kilograms, or duration in seconds as appropriate. A retry uses the same client-generated IDs. Read completed sessions as workout history.
 
 **Acceptance** — Verify account isolation, safe create and finish retries, chronological history, input bounds, and consistent set order. Exercise the signed-in workout logging flow in the browser.
 
 **Scheduled separately** — Workout templates, shared catalogs, nutrition, and live health providers.
+
+## AF-052 Nutrition logging
+
+**Status** — Active. AF-051 passed the workout review.
+
+**Scope** — Create and edit owned foods with nutrients per serving. Log a food portion on a local date as breakfast, lunch, dinner, or a snack. Save the food name, serving description, and nutrients with each portion so edits to the catalog preserve past totals. Calculate daily energy and macro totals from the saved portions.
+
+**Acceptance** — Verify ownership, decimal serving math, stable retries, removal, healthy empty states, and catalog edits preserving recorded totals. Walk through the signed-in browser workflow.
+
+**Scheduled separately** — Provider food catalogs and nutrition targets.
 
 ## Later tickets
 
