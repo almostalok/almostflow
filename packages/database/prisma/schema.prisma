@@ -1,0 +1,77 @@
+datasource db {
+  provider = "postgresql"
+}
+
+enum IdentityProvider {
+  GOOGLE
+}
+
+enum DevicePlatform {
+  WEB
+  DESKTOP
+  MOBILE
+}
+
+model User {
+  id              String         @id @default(uuid()) @db.Uuid
+  email           String         @unique
+  emailVerifiedAt DateTime?      @db.Timestamptz(3)
+  passwordHash    String?
+  displayName     String?
+  createdAt       DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime       @updatedAt @db.Timestamptz(3)
+  identities      AuthIdentity[]
+  devices         Device[]
+}
+
+model AuthIdentity {
+  id              String           @id @default(uuid()) @db.Uuid
+  userId          String           @db.Uuid
+  provider        IdentityProvider
+  providerSubject String
+  createdAt       DateTime         @default(now()) @db.Timestamptz(3)
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerSubject])
+  @@index([userId])
+}
+
+model Device {
+  id         String         @id @default(uuid()) @db.Uuid
+  userId     String         @db.Uuid
+  platform   DevicePlatform
+  name       String?
+  createdAt  DateTime       @default(now()) @db.Timestamptz(3)
+  lastSeenAt DateTime       @default(now()) @db.Timestamptz(3)
+  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessions   Session[]
+
+  @@unique([id, userId])
+  @@index([userId])
+}
+
+model Session {
+  id          String              @id @default(uuid()) @db.Uuid
+  deviceId    String              @db.Uuid
+  userId      String              @db.Uuid
+  createdAt   DateTime            @default(now()) @db.Timestamptz(3)
+  expiresAt   DateTime            @db.Timestamptz(3)
+  revokedAt   DateTime?           @db.Timestamptz(3)
+  device      Device              @relation(fields: [deviceId, userId], references: [id, userId], onDelete: Cascade)
+  credentials RefreshCredential[]
+
+  @@index([userId, revokedAt])
+  @@index([deviceId, userId])
+}
+
+model RefreshCredential {
+  id        String    @id @default(uuid()) @db.Uuid
+  sessionId String    @db.Uuid
+  digest    String    @unique
+  issuedAt  DateTime  @default(now()) @db.Timestamptz(3)
+  expiresAt DateTime  @db.Timestamptz(3)
+  usedAt    DateTime? @db.Timestamptz(3)
+  session   Session   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+}

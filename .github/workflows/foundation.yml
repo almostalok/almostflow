@@ -24,10 +24,18 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm build
       - run: pnpm test
+      - run: pnpm --filter @almostflow/contracts test
       - run: docker compose -f infra/compose.yaml config --quiet
       - run: docker compose -f infra/compose.yaml up -d --wait --wait-timeout 120
       - run: docker compose -f infra/compose.yaml exec -T postgres psql -U almostflow -d almostflow -v ON_ERROR_STOP=1 -c 'SELECT 1;'
       - run: docker compose -f infra/compose.yaml exec -T redis redis-cli ping
+      - name: Apply and verify identity migration
+        env:
+          DATABASE_URL: postgresql://almostflow:almostflow_local@127.0.0.1:5432/almostflow
+        run: |
+          pnpm --filter @almostflow/database exec prisma migrate deploy
+          pnpm --filter @almostflow/database exec prisma migrate status
+          docker compose -f infra/compose.yaml exec -T postgres psql -U almostflow -d almostflow -v ON_ERROR_STOP=1 < packages/database/prisma/identity-smoke.sql
       - name: Check worker startup and shutdown
         run: |
           node apps/worker/dist/main.js > "$RUNNER_TEMP/almostflow-worker.log" 2>&1 &

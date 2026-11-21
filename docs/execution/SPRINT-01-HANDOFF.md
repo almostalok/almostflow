@@ -1,6 +1,6 @@
 # Sprint 01 — Identity handoff
 
-**Status** — Draft for review. Sprint 00 acceptance is the implementation prerequisite.
+**Status** — Active. AF-011 adds the initial Prisma identity schema and shared validation. Auth endpoints and sign-in flows are subsequent tickets.
 
 ## Work order
 
