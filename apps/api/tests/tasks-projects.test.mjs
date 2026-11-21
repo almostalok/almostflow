@@ -23,6 +23,10 @@ import {
 } from "@almostflow/contracts/goals";
 
 import {
+  foodHistorySchema,
+  foodRecordSchema,
+  mealRecordSchema,
+  nutritionDayRecordSchema,
   workoutHistorySchema,
   workoutSessionSchema,
   workoutSetSchema,
@@ -2519,5 +2523,178 @@ test(
       (await request(root, { ...owner, expectedOwner: b.userId })).status,
       409,
     );
+  },
+);
+
+test(
+  "nutrition snapshots preserve decimal history, versions, account ownership and retries",
+  { skip: !databaseUrl },
+  async (t) => {
+    const { request, pool, account } = await fixture(t);
+    const a = await account(),
+      b = await account();
+    const owner = { token: a.token };
+    const foreign = { token: b.token };
+    const foods = "/nutrition/foods";
+    const meals = "/nutrition/meals";
+    const day = "2026-03-13";
+    const dayPath = meals + "?day=" + day;
+    const recipe = {
+      id: randomUUID(),
+      title: "Yogurt",
+      servingDescription: "One bowl",
+      nutrients: {
+        energyKcal: 100.125,
+        proteinGrams: 3.375,
+        carbsGrams: 4.25,
+        fatGrams: 1.125,
+        fiberGrams: 0.333,
+      },
+    };
+    const foodPath = foods + "/" + recipe.id;
+    const createFood = (body = recipe, options = owner) =>
+      request(foods, { ...options, method: "POST", body });
+    const editFood = (body, options = owner, version = "1") =>
+      request(foodPath, { ...options, method: "PATCH", body, version });
+    const initial = await Promise.all([createFood(), createFood()]);
+    assert.deepEqual(initial.map((r) => r.status).sort(), [200, 201]);
+    const food = foodRecordSchema.parse(
+      await data(
+        initial.find((response) => response.status === 201),
+        201,
+      ),
+    );
+    assert.deepEqual(food, { ...recipe, version: "1" });
+    assert.equal(
+      (await createFood({ ...recipe, title: "different" })).status,
+      409,
+    );
+    assert.equal(
+      (
+        await createFood({
+          ...recipe,
+          id: randomUUID(),
+          servingDescription: "invalid\0",
+        })
+      ).status,
+      400,
+    );
+    assert.equal(
+      (
+        await createFood({
+          ...recipe,
+          id: randomUUID(),
+          nutrients: { ...recipe.nutrients, energyKcal: 0.0001 },
+        })
+      ).status,
+      400,
+    );
+    assert.equal((await editFood({ title: "Forbidden" }, foreign)).status, 404);
+    assert.deepEqual(
+      foodHistorySchema.parse(await data(await request(foods, foreign), 200))
+        .items,
+      [],
+    );
+    assert.equal(
+      (await request(foods, { ...owner, expectedOwner: b.userId })).status,
+      409,
+    );
+
+    const input = {
+      id: randomUUID(),
+      foodId: recipe.id,
+      day,
+      mealType: "LUNCH",
+      servings: 1.125,
+    };
+    const post = (body = input, options = owner) =>
+      request(meals, { ...options, method: "POST", body });
+    assert.equal((await post(input, foreign)).status, 404);
+    await assert.rejects(
+      pool.query(
+        `INSERT INTO "NutritionMeal" ("userId","id","foodId","day","mealType","servings","title","servingDescription",
+          "energyKcal","proteinGrams","carbsGrams","fatGrams","fiberGrams")
+      VALUES ($1,$2,$3,$4,'LUNCH',1,'foreign','bowl',1,1,1,1,1)`,
+        [b.userId, randomUUID(), recipe.id, day],
+      ),
+      { code: "23503" },
+    );
+    assert.equal((await post({ ...input, day: "2026-02-30" })).status, 400);
+    assert.equal((await post({ ...input, servings: 0.0001 })).status, 400);
+    assert.equal((await post({ ...input, mealType: "UNKNOWN" })).status, 400);
+    const duplicate = await Promise.all([post(), post()]);
+    assert.deepEqual(duplicate.map((r) => r.status).sort(), [200, 201]);
+    const original = mealRecordSchema.parse(
+      await data(
+        duplicate.find((response) => response.status === 201),
+        201,
+      ),
+    );
+    assert.deepEqual(original.totals, {
+      energyKcal: 112.640625,
+      proteinGrams: 3.796875,
+      carbsGrams: 4.78125,
+      fatGrams: 1.265625,
+      fiberGrams: 0.374625,
+    });
+    assert.equal((await post({ ...input, servings: 1.5 })).status, 409);
+    const empty = nutritionDayRecordSchema.parse(
+      await data(await request(dayPath, foreign), 200),
+    );
+    assert.deepEqual(empty.items, []);
+    assert.deepEqual(Object.values(empty.totals), [0, 0, 0, 0, 0]);
+
+    const changes = {
+      title: "New yogurt",
+      servingDescription: "Large bowl",
+      nutrients: { ...recipe.nutrients, energyKcal: 200.5, fiberGrams: 1.5 },
+    };
+    const edited = foodRecordSchema.parse(
+      await data(await editFood(changes), 200),
+    );
+    assert.equal(edited.version, "2");
+    const stale = await data(await editFood({ title: "stale" }), 409);
+    assert.deepEqual(stale.details, { currentVersion: "2" });
+    assert.deepEqual(await data(await createFood(), 200), edited);
+    assert.deepEqual(await data(await post(), 200), original);
+    const current = mealRecordSchema.parse(
+      await data(
+        await post({
+          ...input,
+          id: randomUUID(),
+          mealType: "BREAKFAST",
+          servings: 0.25,
+        }),
+        201,
+      ),
+    );
+    assert.equal(current.snapshot.title, changes.title);
+    assert.equal(
+      current.snapshot.servingDescription,
+      changes.servingDescription,
+    );
+    const record = nutritionDayRecordSchema.parse(
+      await data(await request(dayPath, owner), 200),
+    );
+    assert.deepEqual(record.items, [current, original]);
+    assert.equal(record.totals.energyKcal, 162.765625);
+    assert.equal(record.totals.fiberGrams, 0.749625);
+
+    const remove = (options = owner, version = "1") =>
+      request(meals + "/" + original.id, {
+        ...options,
+        method: "DELETE",
+        version,
+      });
+    assert.equal((await remove(foreign)).status, 404);
+    assert.equal((await remove(owner, "2")).status, 409);
+    assert.equal((await remove()).status, 204);
+    assert.equal((await remove()).status, 204);
+    assert.equal((await post()).status, 404);
+    const remaining = nutritionDayRecordSchema.parse(
+      await data(await request(dayPath, owner), 200),
+    );
+    assert.deepEqual(remaining.items, [current]);
+    assert.deepEqual(remaining.totals, current.totals);
   },
 );

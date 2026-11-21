@@ -39,6 +39,7 @@ import { TimeBlockController } from "./execution/time-blocks.js";
 import { ExecutionStore } from "./execution/store.js";
 import { GoalController } from "./goals/controller.js";
 import { WorkoutController } from "./health/workouts.js";
+import { NutritionController } from "./health/nutrition.js";
 import { GoalLinkStore } from "./goals/link-store.js";
 import { GoalStore } from "./goals/store.js";
 import {
@@ -92,6 +93,7 @@ async function bootstrap(): Promise<void> {
       TimeBlockController,
       GoalController,
       WorkoutController,
+      NutritionController,
       GoogleCalendarController,
     ],
     providers: [

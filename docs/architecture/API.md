@@ -185,3 +185,9 @@ The calendar includes each occurrence's original date in `recurrence.day`. Use t
 `GET /v1/workouts/sessions` returns paginated workout sessions in reverse start order, with exercise sets in saved order. Start a workout using a client-generated ID and an explicit start timestamp. Add a set at `POST /v1/workouts/sessions/{id}/sets` with its own stable ID and at least one positive repetition, load, or duration measurement. Loads use kilograms and durations use seconds.
 
 `POST /v1/workouts/sessions/{id}/finish` records an end timestamp after the start and closes the workout to new sets. Retrying the same start, set, or finish uses the same payload.
+
+## AF-052 nutrition logging
+
+Foods use `GET` and `POST /v1/nutrition/foods` and versioned `PATCH /v1/nutrition/foods/{id}`. Each food has a serving description and per-serving energy, protein, carbohydrates, fat, and fiber. Energy uses kilocalories and macros use grams.
+
+`GET /v1/nutrition/meals?day=YYYY-MM-DD` returns the day's portions and totals. `POST /v1/nutrition/meals` logs an owned food ID, meal type and decimal serving count with a client-generated entry ID. A logged portion keeps a snapshot of the food name, serving description and nutrients. Food edits apply to future portions. Removing a portion uses its quoted version with `DELETE /v1/nutrition/meals/{id}`.

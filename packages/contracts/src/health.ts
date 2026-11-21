@@ -63,3 +63,75 @@ export const workoutHistorySchema = z.strictObject({
 export type WorkoutSet = z.output<typeof workoutSetSchema>;
 export type WorkoutSession = z.output<typeof workoutSessionSchema>;
 export type WorkoutHistory = z.output<typeof workoutHistorySchema>;
+
+const version = z.string().regex(/^[1-9][0-9]*$/);
+const nutritionDay = z.iso.date().refine((value) => !value.startsWith("0000"));
+const servingDescription = z
+  .string()
+  .trim()
+  .min(1)
+  .max(120)
+  .refine((value) => !value.includes("\0"));
+const macro = z.number().min(0).max(1000).multipleOf(0.001);
+export const nutrientFields = [
+  "energyKcal",
+  "proteinGrams",
+  "carbsGrams",
+  "fatGrams",
+  "fiberGrams",
+] as const;
+const nutrientInputSchema = z.strictObject({
+  energyKcal: z.number().min(0).max(10000).multipleOf(0.001),
+  proteinGrams: macro,
+  carbsGrams: macro,
+  fatGrams: macro,
+  fiberGrams: macro,
+});
+const nutrientTotalSchema = z.strictObject({
+  energyKcal: z.number().nonnegative(),
+  proteinGrams: z.number().nonnegative(),
+  carbsGrams: z.number().nonnegative(),
+  fatGrams: z.number().nonnegative(),
+  fiberGrams: z.number().nonnegative(),
+});
+const foodFields = {
+  title: name,
+  servingDescription,
+  nutrients: nutrientInputSchema,
+};
+export const foodCreateSchema = z.strictObject({ id, ...foodFields });
+export const foodUpdateSchema = z
+  .strictObject(foodFields)
+  .partial()
+  .refine((input) => Object.keys(input).length > 0);
+export const foodRecordSchema = z.strictObject({ id, ...foodFields, version });
+export const foodHistorySchema = z.strictObject({
+  items: z.array(foodRecordSchema).max(100),
+  nextCursor: z.string().nullable(),
+});
+
+const mealFields = {
+  id,
+  foodId: id,
+  day: nutritionDay,
+  mealType: z.enum(["BREAKFAST", "LUNCH", "DINNER", "SNACK"]),
+  servings: z.number().min(0.001).max(1000).multipleOf(0.001),
+};
+export const mealCreateSchema = z.strictObject(mealFields);
+export const mealRecordSchema = z.strictObject({
+  ...mealFields,
+  version,
+  snapshot: z.strictObject(foodFields),
+  totals: nutrientTotalSchema,
+});
+export const nutritionDayQuerySchema = z.strictObject({ day: nutritionDay });
+export const nutritionDayRecordSchema = z.strictObject({
+  day: nutritionDay,
+  items: z.array(mealRecordSchema).max(200),
+  totals: nutrientTotalSchema,
+});
+export type Nutrients = z.output<typeof nutrientInputSchema>;
+export type FoodRecord = z.output<typeof foodRecordSchema>;
+export type FoodHistory = z.output<typeof foodHistorySchema>;
+export type MealRecord = z.output<typeof mealRecordSchema>;
+export type NutritionDayRecord = z.output<typeof nutritionDayRecordSchema>;

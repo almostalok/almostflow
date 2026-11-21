@@ -13,6 +13,7 @@ enum DevicePlatform {
 }
 
 model User {
+  nutritionFoods        NutritionFood[]
   workouts              WorkoutSession[]
   analyticsDays         ExecutionAnalyticsDay[]
   goals                 Goal[]
@@ -456,4 +457,55 @@ model WorkoutSet {
 
   @@id([userId, sessionId, id])
   @@unique([userId, sessionId, position])
+}
+
+enum NutritionMealType {
+  BREAKFAST
+  LUNCH
+  DINNER
+  SNACK
+}
+
+model NutritionFood {
+  userId              String          @db.Uuid
+  id                  String          @db.Uuid
+  title               String
+  servingDescription  String
+  energyKcal          Decimal         @db.Decimal(8, 3)
+  proteinGrams        Decimal         @db.Decimal(7, 3)
+  carbsGrams          Decimal         @db.Decimal(7, 3)
+  fatGrams            Decimal         @db.Decimal(7, 3)
+  fiberGrams          Decimal         @db.Decimal(7, 3)
+  version             BigInt          @default(1)
+  createdAt           DateTime        @default(now()) @db.Timestamptz(3)
+  creationFingerprint String
+  user                User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  meals               NutritionMeal[]
+
+  @@id([userId, id])
+  @@index([userId, createdAt, id])
+}
+
+model NutritionMeal {
+  userId             String            @db.Uuid
+  id                 String            @db.Uuid
+  foodId             String            @db.Uuid
+  day                DateTime          @db.Date
+  mealType           NutritionMealType
+  servings           Decimal           @db.Decimal(7, 3)
+  title              String
+  servingDescription String
+  energyKcal         Decimal           @db.Decimal(8, 3)
+  proteinGrams       Decimal           @db.Decimal(7, 3)
+  carbsGrams         Decimal           @db.Decimal(7, 3)
+  fatGrams           Decimal           @db.Decimal(7, 3)
+  fiberGrams         Decimal           @db.Decimal(7, 3)
+  version            BigInt            @default(1)
+  createdAt          DateTime          @default(now()) @db.Timestamptz(3)
+  deletedAt          DateTime?         @db.Timestamptz(3)
+  food               NutritionFood     @relation(fields: [userId, foodId], references: [userId, id], onDelete: Cascade)
+
+  @@id([userId, id])
+  @@index([userId, day, mealType, createdAt, id])
+  @@index([userId, foodId])
 }
