@@ -509,3 +509,49 @@ test(
     ]);
   },
 );
+
+test(
+  "focus sessions enforce ownership, one active timer and retry-safe stops",
+  { skip: !databaseUrl },
+  async (t) => {
+    const { request, account } = await fixture(t);
+    const a = await account();
+    const b = await account();
+    const owner = (path, options) =>
+      request(path, { ...options, token: a.token });
+    const task = await data(
+      await request("/tasks", {
+        token: b.token,
+        method: "POST",
+        body: { id: randomUUID(), title: "Not owned" },
+      }),
+      201,
+    );
+    const start = (body) => owner("/focus-sessions", { method: "POST", body });
+    assert.equal(
+      (await start({ id: randomUUID(), taskId: task.id })).status,
+      404,
+    );
+    const id = randomUUID();
+    const first = await data(await start({ id }), 201);
+    assert.equal(first.endedAt, null);
+    assert.deepEqual(await data(await start({ id }), 201), first);
+    assert.equal((await start({ id: randomUUID() })).status, 409);
+    assert.deepEqual(await data(await owner("/focus-sessions"), 200), [first]);
+    const stopPath = `/focus-sessions/${id}/stop`;
+    assert.equal(
+      (await request(stopPath, { token: b.token, method: "POST" })).status,
+      404,
+    );
+    const [left, right] = await Promise.all([
+      owner(stopPath, { method: "POST" }),
+      owner(stopPath, { method: "POST" }),
+    ]);
+    const stopped = await data(left, 200);
+    assert.deepEqual(await data(right, 200), stopped);
+    assert.ok(stopped.endedAt);
+    assert.ok(stopped.durationSeconds >= 0);
+    const next = await data(await start({ id: randomUUID() }), 201);
+    assert.equal(next.endedAt, null);
+  },
+);

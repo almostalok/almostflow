@@ -28,6 +28,7 @@ import { readAuthConfig } from "./auth/policy.js";
 import { AuthStore } from "./auth/store.js";
 import { createDatabasePool, DATABASE_POOL } from "./database.js";
 import { ProjectController, TaskController } from "./execution/controller.js";
+import { FocusController } from "./execution/focus.js";
 import { HabitController } from "./execution/habits.js";
 import { ExecutionStore } from "./execution/store.js";
 import type { Pool } from "pg";
@@ -62,6 +63,7 @@ async function bootstrap(): Promise<void> {
       ProjectController,
       TaskController,
       HabitController,
+      FocusController,
     ],
     providers: [
       { provide: AUTH_CONFIG, useValue: auth },

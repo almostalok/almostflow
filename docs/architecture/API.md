@@ -131,3 +131,9 @@ Tasks begin `OPEN`. Set priority to `LOW`, `NORMAL`, or `HIGH`. `POST /v1/tasks/
 Send `{ "day": "YYYY-MM-DD" }` to `PUT /v1/habits/{id}/check-in` using the date returned by the list. The first request for that date records a check-in, and retries return the existing record. A stale date without a saved check-in returns 409 so a retry never creates a check-in for the following day. History is available at `GET /v1/habits/{id}/check-ins`. `DELETE /v1/habits/{id}` archives the habit and preserves history.
 
 This ticket covers daily check-ins. Custom schedules and measurement targets are outside this daily slice.
+
+## AF-023 focus sessions
+
+`GET /v1/focus-sessions` returns the active timer and recent sessions for the signed-in account. Start with `POST /v1/focus-sessions` and a client-generated `id`. Include `taskId` to link an owned task, or omit it for an unlinked timer. Each account can have one active timer. Retrying the same start returns the original session.
+
+`POST /v1/focus-sessions/{id}/stop` records the end time and returns the finished session. Retrying stop keeps the original end time and duration. The web timer restores the server’s start time after a reload.

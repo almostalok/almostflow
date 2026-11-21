@@ -80,3 +80,8 @@ export const dailyHabitCreateSchema = z.strictObject({
 });
 
 export const dailyHabitCheckInSchema = z.strictObject({ day: z.iso.date() });
+
+export const focusStartSchema = z.strictObject({
+  id,
+  taskId: id.nullable().default(null),
+});

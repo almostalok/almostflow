@@ -27,6 +27,7 @@ model User {
   projects              Project[]
   tasks                 Task[]
   habits                DailyHabit[]
+  focusSessions         FocusSession[]
 }
 
 model AuthIdentity {
@@ -126,41 +127,43 @@ enum TaskPriority {
 }
 
 model Project {
-  userId              String       @db.Uuid
-  id                  String       @db.Uuid
+  userId              String         @db.Uuid
+  id                  String         @db.Uuid
   title               String
   description         String?
-  targetAt            DateTime?    @db.Timestamptz(3)
-  createdAt           DateTime     @default(now()) @db.Timestamptz(3)
-  updatedAt           DateTime     @default(now()) @updatedAt @db.Timestamptz(3)
-  deletedAt           DateTime?    @db.Timestamptz(3)
-  version             BigInt       @default(1)
+  targetAt            DateTime?      @db.Timestamptz(3)
+  createdAt           DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime       @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt           DateTime?      @db.Timestamptz(3)
+  version             BigInt         @default(1)
   creationFingerprint String
-  user                User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user                User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   tasks               Task[]
   habits              DailyHabit[]
+  focusSessions       FocusSession[]
 
   @@id([userId, id])
   @@index([userId, createdAt, id])
 }
 
 model Task {
-  userId              String       @db.Uuid
-  id                  String       @db.Uuid
-  projectId           String?      @db.Uuid
+  focusSessions       FocusSession[]
+  userId              String         @db.Uuid
+  id                  String         @db.Uuid
+  projectId           String?        @db.Uuid
   title               String
   description         String?
-  dueAt               DateTime?    @db.Timestamptz(3)
-  priority            TaskPriority @default(NORMAL)
-  status              TaskStatus   @default(OPEN)
-  completedAt         DateTime?    @db.Timestamptz(3)
-  createdAt           DateTime     @default(now()) @db.Timestamptz(3)
-  updatedAt           DateTime     @default(now()) @updatedAt @db.Timestamptz(3)
-  deletedAt           DateTime?    @db.Timestamptz(3)
-  version             BigInt       @default(1)
+  dueAt               DateTime?      @db.Timestamptz(3)
+  priority            TaskPriority   @default(NORMAL)
+  status              TaskStatus     @default(OPEN)
+  completedAt         DateTime?      @db.Timestamptz(3)
+  createdAt           DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime       @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt           DateTime?      @db.Timestamptz(3)
+  version             BigInt         @default(1)
   creationFingerprint String
-  user                User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  project             Project?     @relation(fields: [userId, projectId], references: [userId, id], onDelete: NoAction, onUpdate: NoAction)
+  user                User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project             Project?       @relation(fields: [userId, projectId], references: [userId, id], onDelete: NoAction, onUpdate: NoAction)
 
   @@id([userId, id])
   @@index([userId, createdAt, id])
@@ -191,4 +194,21 @@ model HabitCheckIn {
   habit     DailyHabit @relation(fields: [userId, habitId], references: [userId, id], onDelete: Cascade)
 
   @@id([userId, habitId, day])
+}
+
+model FocusSession {
+  userId        String    @db.Uuid
+  id            String    @db.Uuid
+  taskId        String?   @db.Uuid
+  startedAt     DateTime  @default(now()) @db.Timestamptz(3)
+  endedAt       DateTime? @db.Timestamptz(3)
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  task          Task?     @relation(fields: [userId, taskId], references: [userId, id], onDelete: NoAction, onUpdate: NoAction)
+  project       Project?  @relation(fields: [projectUserId, projectId], references: [userId, id])
+  projectUserId String?   @db.Uuid
+  projectId     String?   @db.Uuid
+
+  @@id([userId, id])
+  @@index([userId, startedAt])
+  @@index([userId, taskId])
 }
