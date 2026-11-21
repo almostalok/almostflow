@@ -75,3 +75,13 @@ model RefreshCredential {
 
   @@index([sessionId])
 }
+
+model GoogleWebAttempt {
+  stateDigest   String   @id
+  bindingDigest String
+  nonce         String
+  codeVerifier  String
+  expiresAt     DateTime @db.Timestamptz(3)
+
+  @@index([expiresAt])
+}

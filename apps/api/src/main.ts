@@ -7,6 +7,15 @@ import {
   AuthController,
   AuthErrorFilter,
 } from "./auth/controller.js";
+import {
+  GOOGLE_WEB_FLOW,
+  GoogleWebController,
+} from "./auth/google-controller.js";
+import {
+  GoogleOidcProvider,
+  GoogleWebFlow,
+  readGoogleWebConfig,
+} from "./auth/google.js";
 import { readAuthConfig } from "./auth/policy.js";
 import { AuthStore } from "./auth/store.js";
 
@@ -25,11 +34,20 @@ async function bootstrap(): Promise<void> {
   }
 
   const auth = readAuthConfig(process.env);
+  const google = readGoogleWebConfig(process.env, auth);
   @Module({
-    controllers: [HealthController, AuthController],
+    controllers: [HealthController, AuthController, GoogleWebController],
     providers: [
       { provide: AUTH_CONFIG, useValue: auth },
       { provide: AuthStore, useFactory: () => new AuthStore(auth.databaseUrl) },
+      {
+        provide: GOOGLE_WEB_FLOW,
+        inject: [AuthStore],
+        useFactory: (store: AuthStore) =>
+          google
+            ? new GoogleWebFlow(google, store, new GoogleOidcProvider(google))
+            : null,
+      },
     ],
   })
   class AppModule {}

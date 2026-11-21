@@ -13,7 +13,7 @@ const main = fileURLToPath(
 const password = "almostflow integration password";
 const webOrigin = "http://127.0.0.1:3000";
 
-async function startApi(t) {
+async function startApi(t, configure = () => ({})) {
   const databaseUrl = process.env.IDENTITY_TEST_DATABASE_URL;
   assert.ok(
     databaseUrl,
@@ -39,6 +39,7 @@ async function startApi(t) {
       PORT: String(port),
       HOST: "127.0.0.1",
       AUTH_WEB_ORIGIN: webOrigin,
+      ...configure(port),
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -57,6 +58,7 @@ async function startApi(t) {
       return (path, { method = "GET", body, token, origin, cookie } = {}) =>
         fetch(`${base}/v1${path}`, {
           method,
+          redirect: "manual",
           headers: {
             ...(body !== undefined && { "content-type": "application/json" }),
             ...(token && { authorization: `Bearer ${token}` }),
@@ -229,4 +231,49 @@ test("concurrent refresh accepts one request and revokes the session on reuse", 
     200,
   );
   assert.equal((await refresh(winner.refreshToken)).status, 401);
+});
+
+test("Google web callback requires the browser binding and consumes valid denied attempts", async (t) => {
+  const request = await startApi(t, (port) => ({
+    AUTH_GOOGLE_CLIENT_ID: "test-client.example",
+    AUTH_GOOGLE_CLIENT_SECRET: "test-only-client-secret",
+    AUTH_GOOGLE_WEB_CALLBACK_URL: `http://127.0.0.1:${port}/v1/auth/google/callback`,
+    AUTH_GOOGLE_WEB_RETURN_URL: `${webOrigin}/signin`,
+  }));
+  const begin = (origin) =>
+    request("/auth/google/start", { method: "POST", origin });
+  assert.equal((await begin("https://untrusted.example")).status, 403);
+  const started = await begin(webOrigin);
+  const { authorizationUrl } = await json(started, 200);
+  const destination = new URL(authorizationUrl);
+  assert.equal(destination.origin, "https://accounts.google.com");
+  assert.equal(destination.searchParams.get("code_challenge_method"), "S256");
+  assert.ok(destination.searchParams.get("nonce"));
+  const state = destination.searchParams.get("state");
+  assert.ok(state);
+
+  const [binding] = started.headers.getSetCookie();
+  assert.match(binding, /;\s*HttpOnly/i);
+  assert.match(binding, /;\s*SameSite=Lax/i);
+  const cookie = binding.split(";", 1)[0];
+  const callback = `/auth/google/callback?${new URLSearchParams({ state, error: "access_denied" })}`;
+  const unbound = await request(callback);
+  assert.equal(unbound.status, 303);
+  assert.equal(
+    unbound.headers.get("location"),
+    `${webOrigin}/signin?google=failed`,
+  );
+  assert.equal(unbound.headers.getSetCookie().length, 0);
+
+  const denied = await request(callback, { cookie });
+  assert.equal(denied.status, 303);
+  assert.equal(
+    denied.headers.get("location"),
+    `${webOrigin}/signin?google=failed`,
+  );
+  assert.equal(denied.headers.getSetCookie().length, 1);
+  assert.match(denied.headers.getSetCookie()[0], /;\s*Max-Age=0/i);
+  const replay = await request(callback, { cookie });
+  assert.equal(replay.status, 303);
+  assert.equal(replay.headers.getSetCookie().length, 0);
 });

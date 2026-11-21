@@ -56,6 +56,7 @@ function profile(user: UserProfile): UserProfile {
 
 export class AuthStore {
   private readonly pool: Pool;
+  private googleSweepAfter = 0;
 
   constructor(databaseUrl: string) {
     // Prisma owns schema and migrations. pg exposes PostgreSQL row locks directly.
@@ -129,6 +130,84 @@ export class AuthStore {
       );
       if (current.rowCount)
         return this.createSession(client, profile(user), device);
+    });
+  }
+
+  async createGoogleWebAttempt(input: {
+    stateDigest: string;
+    bindingDigest: string;
+    nonce: string;
+    codeVerifier: string;
+    ttlSeconds: number;
+  }): Promise<void> {
+    const now = Date.now();
+    if (now >= this.googleSweepAfter) {
+      this.googleSweepAfter = now + 60_000;
+      await this.pool.query(
+        'DELETE FROM "GoogleWebAttempt" WHERE "expiresAt" <= CURRENT_TIMESTAMP',
+      );
+    }
+    await this.pool.query(
+      `INSERT INTO "GoogleWebAttempt" ("stateDigest", "bindingDigest", "nonce", "codeVerifier", "expiresAt")
+       VALUES ($1, $2, $3, $4, CURRENT_TIMESTAMP + $5::integer * INTERVAL '1 second')`,
+      [
+        input.stateDigest,
+        input.bindingDigest,
+        input.nonce,
+        input.codeVerifier,
+        input.ttlSeconds,
+      ],
+    );
+  }
+
+  async consumeGoogleWebAttempt(stateDigest: string, bindingDigest: string) {
+    const result = await this.pool.query<{
+      nonce: string;
+      codeVerifier: string;
+    }>(
+      `DELETE FROM "GoogleWebAttempt"
+       WHERE "stateDigest" = $1 AND "bindingDigest" = $2 AND "expiresAt" > CURRENT_TIMESTAMP
+       RETURNING "nonce", "codeVerifier"`,
+      [stateDigest, bindingDigest],
+    );
+    return result.rows[0];
+  }
+
+  async createGoogleLogin(
+    subject: string,
+    email: string,
+  ): Promise<SessionGrant | undefined> {
+    return this.transaction(async (client) => {
+      // Serialize first sign-in for a subject before deciding whether it needs an account.
+      await client.query(
+        "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+        ["google:" + subject],
+      );
+      const linked = await client.query<UserProfile>(
+        `SELECT u."id", u."email", u."displayName", u."emailVerifiedAt"
+         FROM "AuthIdentity" i JOIN "User" u ON u."id" = i."userId"
+         WHERE i."provider" = 'GOOGLE' AND i."providerSubject" = $1`,
+        [subject],
+      );
+      const existing = linked.rows[0];
+      if (existing)
+        return this.createSession(client, existing, { platform: "WEB" });
+
+      const created = await client.query<UserProfile>(
+        `INSERT INTO "User" ("id", "email", "emailVerifiedAt", "updatedAt")
+         VALUES ($1, $2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+         ON CONFLICT ("email") DO NOTHING
+         RETURNING "id", "email", "displayName", "emailVerifiedAt"`,
+        [randomUUID(), email],
+      );
+      const user = created.rows[0];
+      if (!user) return; // Existing email requires authenticated linking in a separate flow.
+      await client.query(
+        `INSERT INTO "AuthIdentity" ("id", "userId", "provider", "providerSubject")
+         VALUES ($1, $2, 'GOOGLE', $3)`,
+        [randomUUID(), user.id, subject],
+      );
+      return this.createSession(client, user, { platform: "WEB" });
     });
   }
 

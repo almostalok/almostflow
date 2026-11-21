@@ -1,6 +1,6 @@
 # Sprint 01 — Identity handoff
 
-**Status** — Active. AF-011 passed on clean PostgreSQL. AF-012 implements password authentication and session management and passed local integration tests on PostgreSQL 17. Google sign-in and onboarding remain in this sprint.
+**Status** — Active. AF-011 passed on clean PostgreSQL. AF-012 password and session integration tests passed locally and in hosted PostgreSQL. AF-013 web callback passes simulated Google and PostgreSQL integration tests. Native Google sign-in, live provider acceptance, and onboarding remain open.
 
 ## Work order
 

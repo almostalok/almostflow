@@ -23,6 +23,13 @@ import {
 } from "@almostflow/contracts";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import {
+  readCookie,
+  serializeCookie,
+  sessionCookieHeaders,
+  sessionCookieSpecs,
+  type CookieSpec,
+} from "./cookies.js";
+import {
   type AuthConfig,
   argonOptions,
   dummyVerifier,
@@ -30,7 +37,7 @@ import {
   invalidRequest,
   issueAccessToken,
   notFound,
-  PasswordLimiter,
+  AuthAttemptLimiter,
   unauthorized,
   validRefreshToken,
   validSessionId,
@@ -79,24 +86,6 @@ export class AuthErrorFilter implements ExceptionFilter {
   }
 }
 
-interface CookieSpec {
-  name: string;
-  path: string;
-}
-
-function readCookie(
-  request: IncomingMessage,
-  { name }: CookieSpec,
-): string | undefined {
-  const matches =
-    request.headers.cookie
-      ?.split(";")
-      .map((part) => part.trim())
-      .filter((part) => part.startsWith(`${name}=`)) ?? [];
-  if (matches.length > 1) throw unauthorized();
-  return matches[0]?.slice(name.length + 1);
-}
-
 function requireJson(request: IncomingMessage): void {
   if (
     request.headers["content-type"]?.split(";")[0]?.trim().toLowerCase() !==
@@ -119,7 +108,7 @@ function refreshBodyToken(body: unknown): unknown {
 
 @Controller("v1")
 export class AuthController {
-  private readonly limiter = new PasswordLimiter();
+  private readonly limiter = new AuthAttemptLimiter();
   private readonly accessCookie: CookieSpec;
   private readonly refreshCookie: CookieSpec;
 
@@ -127,12 +116,9 @@ export class AuthController {
     @Inject(AUTH_CONFIG) private readonly config: AuthConfig,
     private readonly store: AuthStore,
   ) {
-    this.accessCookie = config.secureCookies
-      ? { name: "__Host-af_access", path: "/" }
-      : { name: "af_access", path: "/v1" };
-    this.refreshCookie = config.secureCookies
-      ? { name: "__Host-af_refresh", path: "/" }
-      : { name: "af_refresh", path: "/v1/auth" };
+    const { access, refresh } = sessionCookieSpecs(config.secureCookies);
+    this.accessCookie = access;
+    this.refreshCookie = refresh;
   }
 
   private hasApprovedOrigin(request: IncomingMessage): boolean {
@@ -162,19 +148,10 @@ export class AuthController {
     }
   }
 
-  private serializeCookie(
-    cookie: CookieSpec,
-    value: string,
-    maxAge: number,
-  ): string {
-    const secure = this.config.secureCookies ? "; Secure" : "";
-    return `${cookie.name}=${value}; HttpOnly; SameSite=Strict; Path=${cookie.path}; Max-Age=${maxAge}${secure}`;
-  }
-
   private clearCookies(response: ServerResponse): void {
     response.setHeader("Set-Cookie", [
-      this.serializeCookie(this.accessCookie, "", 0),
-      this.serializeCookie(this.refreshCookie, "", 0),
+      serializeCookie(this.accessCookie, "", 0, this.config.secureCookies),
+      serializeCookie(this.refreshCookie, "", 0, this.config.secureCookies),
     ]);
   }
 
@@ -184,29 +161,19 @@ export class AuthController {
     response: ServerResponse,
   ) {
     const { session, user, now, refreshToken } = sessionGrant;
-    const access = issueAccessToken(
-      session.id,
-      now,
-      session.expiresAt,
-      this.config.accessSecret,
-    );
-    if (channel === "native")
+    if (channel === "native") {
+      const access = issueAccessToken(
+        session.id,
+        now,
+        session.expiresAt,
+        this.config.accessSecret,
+      );
       return { data: { user, accessToken: access.token, refreshToken } };
-    response.setHeader("Set-Cookie", [
-      this.serializeCookie(
-        this.accessCookie,
-        access.token,
-        Math.max(0, access.expiresAt - Math.floor(now.getTime() / 1000)),
-      ),
-      this.serializeCookie(
-        this.refreshCookie,
-        refreshToken,
-        Math.max(
-          0,
-          Math.floor((session.expiresAt.getTime() - now.getTime()) / 1000),
-        ),
-      ),
-    ]);
+    }
+    response.setHeader(
+      "Set-Cookie",
+      sessionCookieHeaders(sessionGrant, this.config),
+    );
     return { data: { user } };
   }
 

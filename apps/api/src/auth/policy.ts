@@ -131,9 +131,9 @@ export function verifyAccessToken(
 const LIMIT_WINDOW_MS = 60_000;
 const ATTEMPTS_PER_WINDOW = 20;
 const MAX_TRACKED_ADDRESSES = 10_000;
-const MAX_PASSWORD_OPERATIONS = 4;
+const MAX_IN_FLIGHT = 4;
 
-export class PasswordLimiter {
+export class AuthAttemptLimiter {
   private readonly windows = new Map<
     string,
     { expiresAt: number; requests: number }
@@ -162,7 +162,7 @@ export class PasswordLimiter {
     }
     if (
       ++window.requests > ATTEMPTS_PER_WINDOW ||
-      this.active >= MAX_PASSWORD_OPERATIONS
+      this.active >= MAX_IN_FLIGHT
     ) {
       throw throttled();
     }

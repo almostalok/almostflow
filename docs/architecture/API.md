@@ -87,3 +87,19 @@ Registration and login accept the shared contracts for email, password and devic
 A sign-in or refresh response contains `data.user`. Native responses also include `data.accessToken` and `data.refreshToken`. Native clients use bearer access credentials and send the refresh credential in a JSON request. Browser sessions use HttpOnly, SameSite=Strict cookies and an explicit origin check on writes.
 
 Access credentials expire after 15 minutes. Refresh rotation preserves the session's absolute 30-day expiry. Reusing a consumed refresh credential revokes the session. Authenticated requests check current session state. Invalid credentials return a generic 401. A request to revoke another account's session returns 404.
+
+## AF-013 Google web sign-in setup
+
+In Google Cloud, register the API callback as an authorized redirect URI on a Web application OAuth client. Enable the OpenID Connect identity scopes used for sign-in and configure test accounts in the consent screen when applicable. Keep the client secret in the API environment.
+
+| API setting                    | Development example                             |
+| ------------------------------ | ----------------------------------------------- |
+| `AUTH_GOOGLE_CLIENT_ID`        | OAuth web client ID from Google Cloud           |
+| `AUTH_GOOGLE_CLIENT_SECRET`    | OAuth web client secret from Google Cloud       |
+| `AUTH_GOOGLE_WEB_CALLBACK_URL` | `http://127.0.0.1:3001/v1/auth/google/callback` |
+| `AUTH_GOOGLE_WEB_RETURN_URL`   | `http://127.0.0.1:3000/signin`                  |
+| `AUTH_WEB_ORIGIN`              | `http://127.0.0.1:3000`                         |
+
+The callback URI must match the registered value exactly. In production, configure HTTPS for both URLs. Browser requests include credentials when calling `POST /v1/auth/google/start`, then use the returned `data.authorizationUrl` for top-level navigation. The callback sets the ordinary web session cookies and returns the browser to the configured page. The browser receives a generic failure marker on denial or callback failure.
+
+For live acceptance, verify a new account, repeat sign-in with the same Google account, a denied request, and an email collision with an existing password account. Separate simulated test results from this provider acceptance.
