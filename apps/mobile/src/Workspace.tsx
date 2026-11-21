@@ -2,25 +2,38 @@ import { randomUUID } from "expo-crypto";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
+  AppState,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
 import { Action } from "./Action";
-import { authenticated, IdentityError } from "./identity";
-
-type Project = { id: string; title: string; description: string | null };
-type Task = {
-  id: string;
-  title: string;
-  status: "OPEN" | "COMPLETED";
-  projectId: string | null;
-};
-type Page<T> = { items: T[]; nextCursor: string | null };
-type WorkspaceData = { tasks: Page<Task>; projects: Page<Project> };
+import {
+  apiOrigin,
+  authenticated,
+  IdentityConnectionError,
+  IdentityError,
+} from "./identity";
+import {
+  acknowledgeChange,
+  append,
+  discardBlockedChange,
+  MAX_PENDING_TASKS,
+  projectPreviews,
+  taskPreviews,
+  visibleTasks,
+  type Page,
+  type Project,
+  type Task,
+  type TaskChange,
+  type WorkspaceState,
+} from "./task-model";
+import { changeWorkspace, readWorkspace, workspaceScope } from "./task-store";
 
 function list<T>(
+  owner: string,
   collection: "tasks" | "projects",
   signal: AbortSignal,
   cursor?: string,
@@ -31,26 +44,42 @@ function list<T>(
     "GET",
     undefined,
     signal,
+    owner,
   );
 }
 
-function append<T extends { id: string }>(
-  existing: Page<T>,
-  incoming: Page<T>,
-): Page<T> {
-  const items = new Map(existing.items.map((item) => [item.id, item]));
-  for (const item of incoming.items) items.set(item.id, item);
-  return { items: [...items.values()], nextCursor: incoming.nextCursor };
+function syncUnavailable(error: unknown) {
+  return (
+    error instanceof IdentityConnectionError ||
+    (error instanceof IdentityError &&
+      (error.status >= 500 || error.status === 429))
+  );
+}
+
+async function submit(owner: string, entry: TaskChange, signal: AbortSignal) {
+  if (entry.kind === "create") {
+    const { id, title } = entry;
+    return authenticated<Task>("/tasks", "POST", { id, title }, signal, owner);
+  }
+  return authenticated<Task>(
+    `/tasks/${encodeURIComponent(entry.id)}/complete`,
+    "POST",
+    undefined,
+    signal,
+    owner,
+  );
 }
 
 export function Workspace({
+  owner,
   onBack,
   onExpired,
 }: {
+  owner: string;
   onBack: () => void;
   onExpired: () => void;
 }) {
-  const [workspace, setWorkspace] = useState<WorkspaceData | null>(null);
+  const [workspace, setWorkspace] = useState<WorkspaceState | null>(null);
   const [taskTitle, setTaskTitle] = useState("");
   const [busy, setBusy] = useState(true);
   const [notice, setNotice] = useState<{ text: string; error: boolean }>();
@@ -58,7 +87,10 @@ export function Workspace({
   const draft = useRef<{ id: string; title: string } | null>(null);
 
   const run = useCallback(
-    async (action: (signal: AbortSignal) => Promise<void>, failure: string) => {
+    async (
+      action: (scope: string, signal: AbortSignal) => Promise<void>,
+      failure: string,
+    ) => {
       if (operation.current) return;
       const controller = new AbortController();
       operation.current = controller;
@@ -72,11 +104,19 @@ export function Workspace({
         setNotice({ text: failure, error: true });
       }, 15_000);
       try {
-        await action(controller.signal);
+        const scope = await workspaceScope(apiOrigin(), owner);
+        if (!controller.signal.aborted) await action(scope, controller.signal);
       } catch (error) {
         if (controller.signal.aborted) return;
-        if (error instanceof IdentityError && error.status === 401) onExpired();
-        else setNotice({ text: failure, error: true });
+        if (
+          error instanceof IdentityError &&
+          (error.status === 401 || error.code === "ACCOUNT_CHANGED")
+        ) {
+          setWorkspace(null);
+          onExpired();
+        } else {
+          setNotice({ text: failure, error: true });
+        }
       } finally {
         clearTimeout(timer);
         controller.abort();
@@ -86,19 +126,83 @@ export function Workspace({
         }
       }
     },
-    [onExpired],
+    [onExpired, owner],
+  );
+
+  const syncQueue = useCallback(
+    async (scope: string, signal: AbortSignal) => {
+      let state = await readWorkspace(scope);
+      while (!signal.aborted) {
+        const entry = state.queue[0];
+        if (!entry || entry.blocked) return;
+        let task: Task;
+        try {
+          task = await submit(owner, entry, signal);
+        } catch (error) {
+          if (signal.aborted) return;
+          if (syncUnavailable(error)) {
+            setNotice({
+              text: "Task changes are saved on this device. Sync will retry when a connection is available.",
+              error: false,
+            });
+            return;
+          }
+          if (
+            !(error instanceof IdentityError) ||
+            error.code === "ACCOUNT_CHANGED" ||
+            ![400, 403, 404, 409, 422].includes(error.status)
+          )
+            throw error;
+          state = await changeWorkspace(scope, (current) => ({
+            ...current,
+            queue: current.queue.map((candidate) =>
+              candidate.kind === entry.kind && candidate.id === entry.id
+                ? { ...candidate, blocked: true }
+                : candidate,
+            ),
+          }));
+          if (!signal.aborted) setWorkspace(state);
+          return;
+        }
+        // Record the acknowledgement even if the screen closed while this request was in flight.
+        state = await changeWorkspace(scope, (current) =>
+          acknowledgeChange(current, entry, task),
+        );
+        if (!signal.aborted) setWorkspace(state);
+      }
+    },
+    [owner],
   );
 
   const loadWorkspace = useCallback(
     () =>
-      run(async (signal) => {
-        const [tasks, projects] = await Promise.all([
-          list<Task>("tasks", signal),
-          list<Project>("projects", signal),
-        ]);
-        if (!signal.aborted) setWorkspace({ tasks, projects });
+      run(async (scope, signal) => {
+        const cached = await readWorkspace(scope);
+        if (signal.aborted) return;
+        setWorkspace(cached);
+        try {
+          const [tasks, projects] = await Promise.all([
+            list<Task>(owner, "tasks", signal),
+            list<Project>(owner, "projects", signal),
+          ]);
+          if (signal.aborted) return;
+          const current = await changeWorkspace(scope, (state) => ({
+            ...state,
+            tasks: taskPreviews(tasks),
+            projects: projectPreviews(projects),
+          }));
+          if (!signal.aborted) setWorkspace(current);
+          await syncQueue(scope, signal);
+        } catch (error) {
+          if (signal.aborted) return;
+          if (!syncUnavailable(error)) throw error;
+          setNotice({
+            text: "You’re offline. Showing workspace data saved on this device.",
+            error: false,
+          });
+        }
       }, "Couldn’t load your workspace. Check your connection and try again."),
-    [run],
+    [owner, run, syncQueue],
   );
 
   useEffect(() => {
@@ -109,89 +213,125 @@ export function Workspace({
     };
   }, [loadWorkspace]);
 
+  const queuedCount = workspace?.queue.length ?? 0;
+  const blocked = workspace?.queue[0]?.blocked ?? false;
+  useEffect(() => {
+    if (!queuedCount || blocked) return;
+    const retry = () => {
+      if (AppState.currentState === "active") {
+        void run(
+          syncQueue,
+          "Couldn’t sync your task changes. They’re still saved on this device.",
+        );
+      }
+    };
+    const subscription = AppState.addEventListener("change", retry);
+    const timer = setInterval(retry, 30_000);
+    return () => {
+      clearInterval(timer);
+      subscription.remove();
+    };
+  }, [queuedCount, blocked, run, syncQueue]);
+
+  function queueChange(entry: TaskChange) {
+    void run(async (scope, signal) => {
+      let full = false;
+      const next = await changeWorkspace(scope, (state) => {
+        if (
+          signal.aborted ||
+          state.queue.some(
+            (candidate) =>
+              candidate.kind === entry.kind && candidate.id === entry.id,
+          )
+        ) {
+          return state;
+        }
+        if (state.queue.length >= MAX_PENDING_TASKS) {
+          full = true;
+          return state;
+        }
+        return { ...state, queue: [...state.queue, entry] };
+      });
+      if (signal.aborted) return;
+      setWorkspace(next);
+      if (full) {
+        setNotice({
+          text: "Sync existing task changes before adding more.",
+          error: true,
+        });
+        return;
+      }
+      if (entry.kind === "create") {
+        draft.current = null;
+        setTaskTitle("");
+      }
+      await syncQueue(scope, signal);
+    }, "Couldn’t finish this change. Check the saved task list before trying again.");
+  }
+
   function createTask() {
     const title = taskTitle.trim();
     if (!title) return;
-    void run(async (signal) => {
-      const body =
-        draft.current?.title === title
-          ? draft.current
-          : { id: randomUUID(), title };
-      draft.current = body;
-      const task = await authenticated<Task>("/tasks", "POST", body, signal);
-      if (signal.aborted) return;
-      draft.current = null;
-      setTaskTitle("");
-      setWorkspace(
-        (previous) =>
-          previous && {
-            ...previous,
-            tasks: {
-              ...previous.tasks,
-              items: [
-                task,
-                ...previous.tasks.items.filter((item) => item.id !== task.id),
-              ],
-            },
-          },
-      );
-      setNotice({ text: "Task created.", error: false });
-    }, "Couldn’t create the task. Try again.");
+    if (draft.current?.title !== title)
+      draft.current = { id: randomUUID(), title };
+    queueChange({ kind: "create", ...draft.current });
   }
 
   function completeTask(task: Task) {
-    void run(async (signal) => {
-      const completed = await authenticated<Task>(
-        `/tasks/${encodeURIComponent(task.id)}/complete`,
-        "POST",
-        undefined,
-        signal,
-      );
-      if (signal.aborted) return;
-      setWorkspace(
-        (previous) =>
-          previous && {
-            ...previous,
-            tasks: {
-              ...previous.tasks,
-              items: previous.tasks.items.map((item) =>
-                item.id === task.id ? completed : item,
-              ),
-            },
-          },
-      );
-      setNotice({ text: "Task completed.", error: false });
-    }, "Couldn’t complete the task. Try again.");
+    queueChange({
+      kind: "complete",
+      id: task.id,
+      title: task.title,
+      projectId: task.projectId,
+    });
+  }
+
+  function confirmDiscard() {
+    Alert.alert(
+      "Discard blocked change?",
+      "If it created a task, any queued completion for that task will also be removed.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Discard",
+          style: "destructive",
+          onPress: () =>
+            void run(async (scope, signal) => {
+              const next = await changeWorkspace(scope, discardBlockedChange);
+              if (signal.aborted) return;
+              setWorkspace(next);
+              await syncQueue(scope, signal);
+            }, "Couldn’t discard this change. Try again."),
+        },
+      ],
+    );
   }
 
   function loadMoreTasks(cursor: string) {
-    void run(async (signal) => {
-      const page = await list<Task>("tasks", signal, cursor);
-      if (!signal.aborted)
-        setWorkspace(
-          (previous) =>
-            previous && {
-              ...previous,
-              tasks: append(previous.tasks, page),
-            },
-        );
+    void run(async (scope, signal) => {
+      const page = await list<Task>(owner, "tasks", signal, cursor);
+      if (signal.aborted) return;
+      const next = await changeWorkspace(scope, (state) => ({
+        ...state,
+        tasks: append(state.tasks, taskPreviews(page)),
+      }));
+      if (!signal.aborted) setWorkspace(next);
     }, "Couldn’t load more tasks. Try again.");
   }
 
   function loadMoreProjects(cursor: string) {
-    void run(async (signal) => {
-      const page = await list<Project>("projects", signal, cursor);
-      if (!signal.aborted)
-        setWorkspace(
-          (previous) =>
-            previous && {
-              ...previous,
-              projects: append(previous.projects, page),
-            },
-        );
+    void run(async (scope, signal) => {
+      const page = await list<Project>(owner, "projects", signal, cursor);
+      if (signal.aborted) return;
+      const next = await changeWorkspace(scope, (state) => ({
+        ...state,
+        projects: append(state.projects, projectPreviews(page)),
+      }));
+      if (!signal.aborted) setWorkspace(next);
     }, "Couldn’t load more projects. Try again.");
   }
 
+  const tasks = workspace ? visibleTasks(workspace) : [];
   const taskCursor = workspace?.tasks.nextCursor;
   const projectCursor = workspace?.projects.nextCursor;
   const projects = new Map(
@@ -234,7 +374,7 @@ export function Workspace({
       {workspace && (
         <>
           <Action
-            label="Refresh workspace"
+            label="Refresh and sync"
             disabled={busy}
             secondary
             onPress={() => void loadWorkspace()}
@@ -259,10 +399,31 @@ export function Workspace({
               disabled={busy || !taskTitle.trim()}
               onPress={createTask}
             />
-            {workspace.tasks.items.length === 0 && (
+            {queuedCount > 0 && (
+              <Text accessibilityLiveRegion="polite" style={styles.muted}>
+                {queuedCount === 1
+                  ? "1 task change waiting to sync."
+                  : `${queuedCount} task changes waiting to sync.`}
+              </Text>
+            )}
+            {blocked && (
+              <>
+                <Text accessibilityRole="alert" style={styles.error}>
+                  A queued task change conflicts with the server. Discard it to
+                  continue syncing.
+                </Text>
+                <Action
+                  label="Discard blocked change"
+                  disabled={busy}
+                  secondary
+                  onPress={confirmDiscard}
+                />
+              </>
+            )}
+            {tasks.length === 0 && (
               <Text style={styles.muted}>No tasks yet.</Text>
             )}
-            {workspace.tasks.items.map((task) => {
+            {tasks.map((task) => {
               const project = task.projectId && projects.get(task.projectId);
               return (
                 <View key={task.id} style={styles.record}>

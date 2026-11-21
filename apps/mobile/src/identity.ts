@@ -8,12 +8,13 @@ import { openAuthSessionAsync } from "expo-web-browser";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 
-const key = "almostflow.mobile.refresh";
+const legacyKey = "almostflow.mobile.refresh";
 const storage = {
   keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
 };
 
 export type Profile = {
+  id: string;
   email: string;
   displayName: string | null;
   timezone: string | null;
@@ -25,16 +26,21 @@ export type Setup =
   | { step: "timezone"; timezone: string };
 type Grant = { user: Profile; accessToken: string; refreshToken: string };
 
-let accessToken: string | undefined;
+let access: { token: string; owner: string; origin: string } | undefined;
 let refreshing: Promise<Profile | null> | undefined;
 
 export class IdentityError extends Error {
-  constructor(readonly status: number) {
+  constructor(
+    readonly status: number,
+    readonly code?: string,
+  ) {
     super("Identity request failed");
   }
 }
 
-function origin() {
+export class IdentityConnectionError extends Error {}
+
+export function apiOrigin() {
   const configured = process.env.EXPO_PUBLIC_ALMOSTFLOW_API_ORIGIN;
   const value =
     configured ??
@@ -64,51 +70,108 @@ async function request<T>(
   body?: object,
   token?: string,
   signal?: AbortSignal,
+  expectedOwner?: string,
 ): Promise<T> {
-  const response = await fetch(`${origin()}/v1${path}`, {
+  const endpoint = apiOrigin() + "/v1" + path;
+  const response = await fetch(endpoint, {
     method,
     signal,
     credentials: "omit",
     redirect: "error",
     headers: {
       ...(token && { Authorization: `Bearer ${token}` }),
+      ...(expectedOwner && { "X-Almostflow-Account": expectedOwner }),
       ...(body && { "Content-Type": "application/json" }),
     },
     body: body && JSON.stringify(body),
+  }).catch((error: unknown) => {
+    if (signal?.aborted) throw error;
+    throw new IdentityConnectionError("Couldn’t reach the API.");
   });
-  if (!response.ok) throw new IdentityError(response.status);
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null);
+    throw new IdentityError(response.status, payload?.error?.code);
+  }
   if (response.status === 204) return undefined as T;
   const result = await response.json();
   return result.data as T;
 }
 
-async function saveGrant(grant: Grant) {
+type SavedSession = { refreshToken: string; profile: Profile };
+
+async function sessionKey(origin = apiOrigin()) {
+  const scope = await digestStringAsync(CryptoDigestAlgorithm.SHA256, origin);
+  return "almostflow.mobile.session." + scope;
+}
+
+async function readSession(key: string): Promise<SavedSession | null> {
+  const encoded = await SecureStore.getItemAsync(key, storage);
+  return encoded ? (JSON.parse(encoded) as SavedSession) : null;
+}
+
+async function saveGrant(grant: Grant, origin = apiOrigin(), key?: string) {
   try {
-    await SecureStore.setItemAsync(key, grant.refreshToken, storage);
+    await SecureStore.setItemAsync(
+      key ?? (await sessionKey(origin)),
+      JSON.stringify({ refreshToken: grant.refreshToken, profile: grant.user }),
+      storage,
+    );
+    await SecureStore.deleteItemAsync(legacyKey, storage).catch(
+      () => undefined,
+    );
   } catch (error) {
-    accessToken = undefined;
+    access = undefined;
     await request("/auth/logout", "POST", undefined, grant.accessToken).catch(
       () => undefined,
     );
     throw error;
   }
-  accessToken = grant.accessToken;
+  access = { token: grant.accessToken, owner: grant.user.id, origin };
   return grant.user;
 }
 
 async function restore() {
-  const refreshToken = await SecureStore.getItemAsync(key, storage);
-  if (!refreshToken) return null;
+  const origin = apiOrigin();
+  const key = await sessionKey(origin);
+  const current = await readSession(key);
+  if (!current) return null;
+  const timeout = new AbortController();
+  const timer = setTimeout(() => timeout.abort(), 8_000);
   try {
-    return await saveGrant(
-      await request<Grant>("/auth/refresh", "POST", { refreshToken }),
+    const grant = await request<Grant>(
+      "/auth/refresh",
+      "POST",
+      { refreshToken: current.refreshToken },
+      undefined,
+      timeout.signal,
     );
+    if (grant.user.id !== current.profile.id) throw new IdentityError(401);
+    return await saveGrant(grant, origin, key);
   } catch (error) {
     if (error instanceof IdentityError && error.status === 401) {
-      accessToken = undefined;
+      access = undefined;
       await SecureStore.deleteItemAsync(key, storage);
       return null;
     }
+    if (timeout.signal.aborted)
+      throw new IdentityConnectionError("The API request timed out.");
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function restoreAtLaunch() {
+  try {
+    return await restoreSession();
+  } catch (error) {
+    if (
+      !(error instanceof IdentityConnectionError) &&
+      !(error instanceof IdentityError && error.status >= 500)
+    )
+      throw error;
+    const current = await readSession(await sessionKey());
+    if (current?.profile.onboardingCompletedAt) return current.profile;
     throw error;
   }
 }
@@ -209,24 +272,43 @@ export async function authenticated<T>(
   method: string,
   body?: object,
   signal?: AbortSignal,
+  expectedOwner?: string,
 ) {
-  if (signal?.aborted) throw new Error("Request cancelled");
-  if (accessToken) {
+  const origin = apiOrigin();
+  function send() {
+    if (signal?.aborted) throw new Error("Request cancelled");
+    if (!access || access.origin !== origin) throw new IdentityError(401);
+    if (expectedOwner && access.owner !== expectedOwner) {
+      throw new IdentityError(409, "ACCOUNT_CHANGED");
+    }
+    return request<T>(path, method, body, access.token, signal, expectedOwner);
+  }
+
+  if (access?.origin === origin) {
     try {
-      return await request<T>(path, method, body, accessToken, signal);
+      return await send();
     } catch (error) {
       if (!(error instanceof IdentityError) || error.status !== 401)
         throw error;
     }
   }
   if (signal?.aborted) throw new Error("Request cancelled");
-  if (!(await restoreSession()) || !accessToken) throw new IdentityError(401);
-  if (signal?.aborted) throw new Error("Request cancelled");
-  return request<T>(path, method, body, accessToken, signal);
+  if (!(await restoreSession())) throw new IdentityError(401);
+  return send();
 }
 
-export function saveSetup(input: Setup) {
-  return authenticated<Profile>("/me", "PATCH", input);
+export async function saveSetup(input: Setup) {
+  const profile = await authenticated<Profile>("/me", "PATCH", input);
+  const key = await sessionKey();
+  const current = await readSession(key);
+  if (current?.profile.id === profile.id) {
+    await SecureStore.setItemAsync(
+      key,
+      JSON.stringify({ ...current, profile }),
+      storage,
+    );
+  }
+  return profile;
 }
 
 export async function signOut() {
@@ -235,6 +317,7 @@ export async function signOut() {
   } catch (error) {
     if (!(error instanceof IdentityError) || error.status !== 401) throw error;
   }
-  accessToken = undefined;
-  await SecureStore.deleteItemAsync(key, storage);
+  access = undefined;
+  await SecureStore.deleteItemAsync(await sessionKey(), storage);
+  await SecureStore.deleteItemAsync(legacyKey, storage).catch(() => undefined);
 }

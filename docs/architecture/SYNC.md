@@ -66,3 +66,9 @@ Authenticated clients pull `GET /v1/sync/tasks`. Omit `cursor` for the first pag
 PostgreSQL records each change in the same transaction as the task write. Per-account cursor allocation follows commit visibility so a client cannot skip a task change published by a concurrent writer. The migration seeds the feed with existing tasks.
 
 The web task workspace holds its cursor and downloaded tasks in memory. It pulls after confirmed writes, on reconnect, when the tab becomes visible, and every 15 seconds while visible and online. Reloading starts a fresh pull. Feed retention, cursor expiration, and persistent client snapshots remain open.
+
+## AF-025 mobile task queue
+
+The mobile workspace stores a bounded task and project cache and FIFO task outbox in Expo SQLite. An AES-256-GCM key in SecureStore protects each account and API origin. A previously signed-in account can reopen cached data if the API is unavailable. Creation and completion update the local workspace before replay, with retry on workspace open, manual sync, and while the app is foregrounded. A rejected operation remains blocked until discard. Discarding a rejected create also removes any dependent completion.
+
+Existing mobile sessions created before the API origin was attached to credentials require one sign-in. Successful logout clears the local session. Its encrypted outbox remains available when the same account signs in again.

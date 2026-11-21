@@ -25,6 +25,7 @@ jobs:
       - run: pnpm build
       - run: pnpm test
       - run: pnpm --filter @almostflow/contracts test
+      - run: node --test apps/mobile/tests/task-model.test.mjs
       - run: docker compose -f infra/compose.yaml config --quiet
       - run: docker compose -f infra/compose.yaml up -d --wait --wait-timeout 120
       - run: docker compose -f infra/compose.yaml exec -T postgres psql -U almostflow -d almostflow -v ON_ERROR_STOP=1 -c 'SELECT 1;'

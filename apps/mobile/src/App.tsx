@@ -13,7 +13,7 @@ import {
   IdentityError,
   googleSignInEnabled,
   signInWithGoogle,
-  restoreSession,
+  restoreAtLaunch,
   saveSetup,
   signIn,
   signOut,
@@ -46,7 +46,7 @@ export default function App() {
 
   useEffect(() => {
     let current = true;
-    void restoreSession()
+    void restoreAtLaunch()
       .then((user) => {
         if (current) setProfile(user);
       })
@@ -120,6 +120,8 @@ export default function App() {
         <View style={styles.panel}>
           {profile?.onboardingCompletedAt && workspaceOpen ? (
             <Workspace
+              key={profile.id}
+              owner={profile.id}
               onBack={() => setWorkspaceOpen(false)}
               onExpired={expireWorkspaceSession}
             />
