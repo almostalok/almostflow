@@ -48,7 +48,7 @@ struct Outbox {
 }
 
 impl Outbox {
-    fn open(directory: &Path, key: &[u8], owner: Uuid) -> Result<Self> {
+    fn open(directory: &Path, origin: &str, key: &[u8], owner: Uuid) -> Result<Self> {
         fs::create_dir_all(directory).map_err(storage_error)?;
         let database =
             Connection::open(directory.join("task-outbox.sqlite")).map_err(storage_error)?;
@@ -67,7 +67,7 @@ impl Outbox {
             .map_err(storage_error)?;
         let scope = Sha256::new()
             .chain_update(b"almostflow.desktop.task-outbox.v1")
-            .chain_update(key)
+            .chain_update(origin.as_bytes())
             .chain_update(owner.as_bytes())
             .finalize()
             .into();
@@ -212,7 +212,9 @@ async fn with_outbox<T>(
 ) -> Result<T> {
     let directory = app.path().app_local_data_dir().map_err(storage_error)?;
     identity
-        .with_outbox(owner, |key| action(Outbox::open(&directory, key, owner)?))
+        .with_outbox(owner, |origin, key| {
+            action(Outbox::open(&directory, origin, key, owner)?)
+        })
         .await
 }
 
@@ -269,6 +271,7 @@ pub(crate) async fn replay_task_outbox(
             Err(IdentityError::Conflict) => "conflict",
             Err(IdentityError::NotFound) => "not_found",
             Err(IdentityError::InvalidInput) => "invalid_input",
+            Err(IdentityError::Forbidden) => "forbidden",
             Err(
                 IdentityError::Connection | IdentityError::RateLimited | IdentityError::Unavailable,
             ) => {
@@ -329,11 +332,11 @@ mod tests {
         let key = [7; 32];
         let first = Uuid::from_u128(1);
         let second = Uuid::from_u128(2);
-        let added = Outbox::open(directory.path(), &key, first)
+        let added = Outbox::open(directory.path(), "https://api.example.test", &key, first)
             .unwrap()
             .insert(create())
             .unwrap();
-        let later = Outbox::open(directory.path(), &key, first)
+        let later = Outbox::open(directory.path(), "https://api.example.test", &key, first)
             .unwrap()
             .insert(Mutation::Complete {
                 id: Uuid::from_u128(3),
@@ -343,21 +346,39 @@ mod tests {
         assert!(!file
             .windows(b"private task title".len())
             .any(|window| window == b"private task title"));
-        assert!(Outbox::open(directory.path(), &key, second)
-            .unwrap()
-            .entries()
-            .unwrap()
-            .is_empty());
+        assert!(
+            Outbox::open(directory.path(), "https://api.example.test", &key, second)
+                .unwrap()
+                .entries()
+                .unwrap()
+                .is_empty()
+        );
 
-        let reopened = Outbox::open(directory.path(), &key, first).unwrap();
+        let reopened =
+            Outbox::open(directory.path(), "https://api.example.test", &key, first).unwrap();
         let entries = reopened.entries().unwrap();
+        let wrong_key = Outbox::open(
+            directory.path(),
+            "https://api.example.test",
+            &[7; 32],
+            first,
+        )
+        .unwrap();
+        assert!(matches!(
+            wrong_key.entries(),
+            Err(IdentityError::OutboxStorage)
+        ));
+        let other_origin =
+            Outbox::open(directory.path(), "https://other.example.test", &key, first).unwrap();
+        assert!(other_origin.entries().unwrap().is_empty());
         assert_eq!(entries.len(), 2);
         assert_eq!(entries[0].sequence, added.sequence);
         assert_eq!(entries[1].sequence, later.sequence);
         assert!(reopened.remove_head(&added.sequence, true).is_err());
         reopened.reject(&added.sequence, "conflict").unwrap();
         drop(reopened);
-        let reopened = Outbox::open(directory.path(), &key, first).unwrap();
+        let reopened =
+            Outbox::open(directory.path(), "https://api.example.test", &key, first).unwrap();
         assert_eq!(
             reopened.entries().unwrap()[0].rejection.as_deref(),
             Some("conflict")
@@ -374,12 +395,13 @@ mod tests {
         let key = [8; 32];
         let owner = Uuid::from_u128(1);
         for _ in 0..2 {
-            Outbox::open(directory.path(), &key, owner)
+            Outbox::open(directory.path(), "https://api.example.test", &key, owner)
                 .unwrap()
                 .insert(create())
                 .unwrap();
         }
-        let outbox = Outbox::open(directory.path(), &key, owner).unwrap();
+        let outbox =
+            Outbox::open(directory.path(), "https://api.example.test", &key, owner).unwrap();
         outbox.database.execute(
             "UPDATE task_outbox SET payload = (SELECT payload FROM task_outbox WHERE sequence = 1)
              WHERE sequence = 2",

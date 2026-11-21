@@ -100,7 +100,8 @@ export function useTaskOutbox(owner: string, onExpired: () => void) {
         retryCount = 0;
       } catch (error) {
         if (!active) return;
-        if (error === "unauthorized") onExpired();
+        if (error === "unauthorized" || error === "account_changed")
+          onExpired();
         else if (
           error === "connection" ||
           error === "unavailable" ||

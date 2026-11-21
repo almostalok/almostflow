@@ -24,6 +24,8 @@ function noticeFor(error: unknown, fallback: string): string {
   switch (error) {
     case "conflict":
       return "The task conflicts with a saved record.";
+    case "forbidden":
+      return "This account no longer has permission to make that change.";
     case "not_found":
       return "The task or project is no longer available.";
     case "invalid_input":
@@ -80,7 +82,7 @@ export function Workspace({
       await action();
       setConfirmation(message);
     } catch (error) {
-      if (error === "unauthorized") onExpired();
+      if (error === "unauthorized" || error === "account_changed") onExpired();
       else
         setNotice(
           noticeFor(error, "Couldn’t save the task change. Try again."),

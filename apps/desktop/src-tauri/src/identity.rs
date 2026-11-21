@@ -15,6 +15,8 @@ pub(crate) enum IdentityError {
     Connection,
     InvalidInput,
     Unauthorized,
+    AccountChanged,
+    Forbidden,
     NotFound,
     Conflict,
     RateLimited,
@@ -86,12 +88,15 @@ impl Identity {
     pub(crate) async fn with_outbox<T>(
         &self,
         owner: Uuid,
-        operation: impl FnOnce(&[u8]) -> Result<T>,
+        operation: impl FnOnce(&str, &[u8]) -> Result<T>,
     ) -> Result<T> {
         let state = self.0.lock().await;
         let session = state.as_ref().map_err(|error| *error)?;
         session.verify_owner(owner)?;
-        operation(&session.outbox_key()?)
+        operation(
+            &session.api.origin().ascii_serialization(),
+            &session.outbox_key()?,
+        )
     }
 
     pub(crate) async fn execution<T: serde::de::DeserializeOwned>(
@@ -402,8 +407,11 @@ async fn send(request: RequestBuilder) -> Result<Response> {
         .map_err(|_| IdentityError::Connection)?;
     match response.status() {
         status if status.is_success() => Ok(response),
-        StatusCode::BAD_REQUEST => Err(IdentityError::InvalidInput),
+        StatusCode::BAD_REQUEST | StatusCode::UNPROCESSABLE_ENTITY => {
+            Err(IdentityError::InvalidInput)
+        }
         StatusCode::UNAUTHORIZED => Err(IdentityError::Unauthorized),
+        StatusCode::FORBIDDEN => Err(IdentityError::Forbidden),
         StatusCode::NOT_FOUND => Err(IdentityError::NotFound),
         StatusCode::CONFLICT => {
             #[derive(Deserialize)]
