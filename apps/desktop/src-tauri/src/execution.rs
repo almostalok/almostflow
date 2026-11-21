@@ -45,7 +45,7 @@ enum TaskStatus {
     Completed,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct CreateTask {
     id: Uuid,
@@ -54,29 +54,48 @@ pub(crate) struct CreateTask {
     priority: Priority,
 }
 
+impl CreateTask {
+    pub(crate) fn valid_title(&self) -> bool {
+        !self.title.trim().is_empty() && self.title.encode_utf16().count() <= 200
+    }
+}
+
 #[tauri::command]
 pub(crate) async fn list_tasks(
     identity: State<'_, Identity>,
+    owner: Uuid,
     cursor: Option<String>,
 ) -> Result<ExecutionPage<Task>> {
     identity
-        .execution(Method::GET, "v1/tasks", cursor.as_deref(), None, None)
+        .execution(
+            Method::GET,
+            "v1/tasks",
+            cursor.as_deref(),
+            Some(owner),
+            None,
+        )
         .await
 }
 
 #[tauri::command]
 pub(crate) async fn list_projects(
     identity: State<'_, Identity>,
+    owner: Uuid,
     cursor: Option<String>,
 ) -> Result<ExecutionPage<Project>> {
     identity
-        .execution(Method::GET, "v1/projects", cursor.as_deref(), None, None)
+        .execution(
+            Method::GET,
+            "v1/projects",
+            cursor.as_deref(),
+            Some(owner),
+            None,
+        )
         .await
 }
 
-#[tauri::command]
 pub(crate) async fn create_task(
-    identity: State<'_, Identity>,
+    identity: &Identity,
     owner: Uuid,
     task: CreateTask,
 ) -> Result<Task> {
@@ -96,12 +115,7 @@ pub(crate) async fn create_task(
         .await
 }
 
-#[tauri::command]
-pub(crate) async fn complete_task(
-    identity: State<'_, Identity>,
-    owner: Uuid,
-    id: Uuid,
-) -> Result<Task> {
+pub(crate) async fn complete_task(identity: &Identity, owner: Uuid, id: Uuid) -> Result<Task> {
     identity
         .execution(
             Method::POST,

@@ -25,3 +25,7 @@ References: [Data model](../architecture/DATA_MODEL.md), [API](../architecture/A
 ## AF-025 review update
 
 The task change feed now supports incremental pulls, deletion tombstones, and account-bound cursors. Fresh PostgreSQL integration tests covered paging, account isolation, mutation replay, and concurrent commits. A separate migration check verified that existing tasks are available after upgrade. A browser walkthrough confirmed that the open web workspace receives a task created and deleted by a second signed-in session without reloading. The walkthrough also covered an IndexedDB operation remaining blocked after reload until explicit discard. The API and web type checks, the two foundation smoke tests, and the 25 PostgreSQL integration tests passed.
+
+## Native implementation review
+
+Mobile stores encrypted task and project previews and offline changes. Mobile model tests, lint, type checking, and Android and iOS exports passed. Desktop saves an encrypted task queue; lint, type checking, the frontend build, and a mocked WebView walkthrough passed. The desktop walkthrough covered restart, account isolation, retry, and explicit discard. Hosted native builds and Rust persistence tests for the offline desktop revision remain the final Sprint 02 checks. Native device launch and live Google verification remain scheduled for Sprint 09.

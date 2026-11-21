@@ -11,6 +11,7 @@ use uuid::Uuid;
 pub(crate) enum IdentityError {
     Configuration,
     SecureStorage,
+    OutboxStorage,
     Connection,
     InvalidInput,
     Unauthorized,
@@ -82,6 +83,17 @@ impl Identity {
         Self(Mutex::new(Session::new()))
     }
 
+    pub(crate) async fn with_outbox<T>(
+        &self,
+        owner: Uuid,
+        operation: impl FnOnce(&[u8]) -> Result<T>,
+    ) -> Result<T> {
+        let state = self.0.lock().await;
+        let session = state.as_ref().map_err(|error| *error)?;
+        session.verify_owner(owner)?;
+        operation(&session.outbox_key()?)
+    }
+
     pub(crate) async fn execution<T: serde::de::DeserializeOwned>(
         &self,
         method: Method,
@@ -92,6 +104,9 @@ impl Identity {
     ) -> Result<T> {
         let mut state = self.0.lock().await;
         let session = state.as_mut().map_err(|error| *error)?;
+        if let Some(owner) = owner {
+            session.verify_owner(owner)?;
+        }
         let mut url = session.endpoint(path);
         if let Some(cursor) = cursor {
             url.query_pairs_mut().append_pair("cursor", cursor);
@@ -158,6 +173,7 @@ struct Session {
     api: Url,
     client: Client,
     access_token: Option<String>,
+    account_id: Option<Uuid>,
 }
 
 fn api_origin(value: &str, allow_loopback_http: bool) -> Result<Url> {
@@ -199,6 +215,7 @@ impl Session {
             api,
             client,
             access_token: None,
+            account_id: None,
         })
     }
 
@@ -214,9 +231,44 @@ impl Session {
 
     #[cfg(any(windows, target_os = "macos"))]
     fn credential(&self) -> Result<keyring::Entry> {
+        self.named_credential("session")
+    }
+
+    #[cfg(any(windows, target_os = "macos"))]
+    fn named_credential(&self, name: &str) -> Result<keyring::Entry> {
         let origin = self.api.origin().ascii_serialization();
-        keyring::Entry::new(&format!("dev.almostflow.desktop:{origin}"), "session")
+        keyring::Entry::new(&format!("dev.almostflow.desktop:{origin}"), name)
             .map_err(|_| IdentityError::SecureStorage)
+    }
+
+    fn verify_owner(&self, owner: Uuid) -> Result<()> {
+        if self.account_id == Some(owner) {
+            Ok(())
+        } else {
+            Err(IdentityError::Unauthorized)
+        }
+    }
+
+    #[cfg(any(windows, target_os = "macos"))]
+    fn outbox_key(&self) -> Result<Vec<u8>> {
+        let entry = self.named_credential("task-outbox-v1")?;
+        match entry.get_secret() {
+            Ok(key) if key.len() == 32 => Ok(key),
+            Err(keyring::Error::NoEntry) => {
+                let mut key = vec![0; 32];
+                getrandom::fill(&mut key).map_err(|_| IdentityError::SecureStorage)?;
+                entry
+                    .set_secret(&key)
+                    .map_err(|_| IdentityError::SecureStorage)?;
+                Ok(key)
+            }
+            _ => Err(IdentityError::SecureStorage),
+        }
+    }
+
+    #[cfg(not(any(windows, target_os = "macos")))]
+    fn outbox_key(&self) -> Result<Vec<u8>> {
+        Err(IdentityError::SecureStorage)
     }
 
     fn stored_token(&self) -> Result<Option<String>> {
@@ -244,6 +296,7 @@ impl Session {
 
     fn clear_tokens(&mut self) -> Result<()> {
         self.access_token = None;
+        self.account_id = None;
         #[cfg(any(windows, target_os = "macos"))]
         match self.credential()?.delete_credential() {
             Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
@@ -264,6 +317,7 @@ impl Session {
             return Err(error);
         }
         self.access_token = Some(grant.access_token);
+        self.account_id = Some(grant.user.id);
         Ok(grant.user)
     }
 
@@ -351,7 +405,23 @@ async fn send(request: RequestBuilder) -> Result<Response> {
         StatusCode::BAD_REQUEST => Err(IdentityError::InvalidInput),
         StatusCode::UNAUTHORIZED => Err(IdentityError::Unauthorized),
         StatusCode::NOT_FOUND => Err(IdentityError::NotFound),
-        StatusCode::CONFLICT => Err(IdentityError::Conflict),
+        StatusCode::CONFLICT => {
+            #[derive(Deserialize)]
+            struct ErrorEnvelope {
+                error: ErrorCode,
+            }
+            #[derive(Deserialize)]
+            struct ErrorCode {
+                code: String,
+            }
+            match response.json::<ErrorEnvelope>().await {
+                Ok(body) if body.error.code == "ACCOUNT_CHANGED" => {
+                    Err(IdentityError::Unauthorized)
+                }
+                Ok(_) => Err(IdentityError::Conflict),
+                Err(_) => Err(IdentityError::Unavailable),
+            }
+        }
         StatusCode::TOO_MANY_REQUESTS => Err(IdentityError::RateLimited),
         _ => Err(IdentityError::Unavailable),
     }

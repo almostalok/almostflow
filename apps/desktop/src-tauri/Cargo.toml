@@ -7,9 +7,11 @@ edition = "2021"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+aes-gcm = "0.10"
 base64 = "0.22"
 getrandom = "0.4"
 reqwest = { version = "0.13", default-features = false, features = ["json", "native-tls"] }
+rusqlite = { version = "0.43", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11"
@@ -26,3 +28,6 @@ keyring = { version = "3.6", features = ["windows-native"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 keyring = { version = "3.6", features = ["apple-native"] }
+
+[dev-dependencies]
+tempfile = "3"

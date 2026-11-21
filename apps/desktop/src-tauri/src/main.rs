@@ -3,6 +3,7 @@
 mod execution;
 mod google;
 mod identity;
+mod outbox;
 
 use tauri::Manager;
 
@@ -21,6 +22,7 @@ fn main() {
                 .build(),
         )
         .manage(identity::Identity::new())
+        .manage(outbox::ReplayGate::default())
         .setup(|app| {
             google::setup(app.handle());
             Ok(())
@@ -35,8 +37,10 @@ fn main() {
             google::cancel_google_identity,
             execution::list_tasks,
             execution::list_projects,
-            execution::create_task,
-            execution::complete_task,
+            outbox::list_task_outbox,
+            outbox::queue_task_mutation,
+            outbox::replay_task_outbox,
+            outbox::discard_task_mutation,
         ])
         .run(tauri::generate_context!())
         .expect("failed to run almostflow desktop");

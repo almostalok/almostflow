@@ -72,3 +72,9 @@ The web task workspace holds its cursor and downloaded tasks in memory. It pulls
 The mobile workspace stores a bounded task and project cache and FIFO task outbox in Expo SQLite. An AES-256-GCM key in SecureStore protects each account and API origin. A previously signed-in account can reopen cached data if the API is unavailable. Creation and completion update the local workspace before replay, with retry on workspace open, manual sync, and while the app is foregrounded. A rejected operation remains blocked until discard. Discarding a rejected create also removes any dependent completion.
 
 Existing mobile sessions created before the API origin was attached to credentials require one sign-in. Successful logout clears the local session. Its encrypted outbox remains available when the same account signs in again.
+
+## AF-025 desktop task queue
+
+The Tauri app saves task creation and completion to SQLite before replay. AES-256-GCM protects payloads. The desktop key is stored in Windows Credential Manager or macOS Keychain and scoped to the API origin. Native commands verify the active account before opening its queue. Pending changes replay in order after reconnect or manual refresh. A permanent rejection stays blocked until the user discards it.
+
+Desktop stores pending changes across restart. An online session restore is needed after a cold start to establish the account. Existing tasks can be completed offline while the signed-in workspace still has them loaded. New tasks can be completed once the server has accepted their creation.

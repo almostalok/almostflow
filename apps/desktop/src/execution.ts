@@ -16,12 +16,30 @@ export type NewTask = Pick<
   "id" | "title" | "projectId" | "priority"
 >;
 
-async function listAll<T>(command: "list_tasks" | "list_projects") {
+export type TaskMutation =
+  { kind: "create"; task: NewTask } | { kind: "complete"; id: string };
+
+export type OutboxEntry = {
+  sequence: string;
+  mutation: TaskMutation;
+  rejection: "conflict" | "not_found" | "invalid_input" | null;
+};
+
+type Replay = {
+  acknowledged: Task[];
+  pending: OutboxEntry[];
+  waiting: boolean;
+};
+
+async function listAll<T>(
+  command: "list_tasks" | "list_projects",
+  owner: string,
+) {
   const items: T[] = [];
   const seen = new Set<string>();
   let cursor: string | null = null;
   do {
-    const page: ExecutionPage<T> = await invoke(command, { cursor });
+    const page: ExecutionPage<T> = await invoke(command, { owner, cursor });
     items.push(...page.items);
     cursor = page.nextCursor;
     if (cursor) {
@@ -32,12 +50,19 @@ async function listAll<T>(command: "list_tasks" | "list_projects") {
   return items;
 }
 
-export const listTasks = () => listAll<Task>("list_tasks");
+export const listTasks = (owner: string) => listAll<Task>("list_tasks", owner);
 
-export const listProjects = () => listAll<Project>("list_projects");
+export const listProjects = (owner: string) =>
+  listAll<Project>("list_projects", owner);
 
-export const createTask = (owner: string, task: NewTask) =>
-  invoke<Task>("create_task", { owner, task });
+export const listTaskOutbox = (owner: string) =>
+  invoke<OutboxEntry[]>("list_task_outbox", { owner });
 
-export const completeTask = (owner: string, id: string) =>
-  invoke<Task>("complete_task", { owner, id });
+export const queueTaskMutation = (owner: string, mutation: TaskMutation) =>
+  invoke<OutboxEntry>("queue_task_mutation", { owner, mutation });
+
+export const replayTaskOutbox = (owner: string) =>
+  invoke<Replay>("replay_task_outbox", { owner });
+
+export const discardTaskMutation = (owner: string, sequence: string) =>
+  invoke<void>("discard_task_mutation", { owner, sequence });
