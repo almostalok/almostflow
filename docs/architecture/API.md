@@ -239,3 +239,7 @@ A proposal records the account time zone, the current plan version, and the vers
 POST to `/v1/copilot/proposals/{id}/approve` records the owner's explicit approval for that proposal. POST to the same proposal's `/apply` route creates or replaces its target daily plan draft. The server checks proposal expiry, approval, the stored plan version, and the versions and open status of proposed tasks before applying. Existing manually approved plans stay locked.
 
 Applying a proposal returns the saved receipt and resulting draft. Repeating application returns the original receipt, including after expiry. The owner can open the draft in the daily planner to review and approve it as their daily plan.
+
+## AF-074 proposal activity
+
+GET `/v1/copilot/proposals/{id}/audit` provides the owner's activity history in reverse chronological order. Entries include the action, outcome, time, and a safe rejection code when applicable. Repeating a successful request returns the original result without creating another success event. The first rejection for each action and reason remains visible with the proposal.

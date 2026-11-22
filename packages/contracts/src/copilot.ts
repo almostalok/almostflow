@@ -115,3 +115,42 @@ export type DailyPlanProposal = z.output<typeof dailyPlanProposalSchema>;
 export type DailyPlanProposalsPage = z.output<
   typeof dailyPlanProposalsPageSchema
 >;
+
+export const dailyPlanProposalAuditReasons = [
+  "PROPOSAL_APPROVAL_REQUIRED",
+  "PROPOSAL_EXPIRED",
+  "PROPOSAL_EMPTY",
+  "PROPOSAL_PLAN_STALE",
+  "PROPOSAL_TASKS_STALE",
+  "PROPOSAL_OPERATION_FAILED",
+] as const;
+const auditFields = {
+  id,
+  action: z.enum(["APPROVE", "APPLY"]),
+  createdAt: z.iso.datetime(),
+};
+export const dailyPlanProposalAuditEventSchema = z.discriminatedUnion(
+  "outcome",
+  [
+    z.strictObject({
+      ...auditFields,
+      outcome: z.literal("SUCCEEDED"),
+      reason: z.null(),
+    }),
+    z.strictObject({
+      ...auditFields,
+      outcome: z.literal("REJECTED"),
+      reason: z.enum(dailyPlanProposalAuditReasons),
+    }),
+  ],
+);
+export const dailyPlanProposalAuditPageSchema = z.strictObject({
+  items: z.array(dailyPlanProposalAuditEventSchema).max(50),
+  nextCursor: z.string().nullable(),
+});
+export type DailyPlanProposalAuditEvent = z.output<
+  typeof dailyPlanProposalAuditEventSchema
+>;
+export type DailyPlanProposalAuditPage = z.output<
+  typeof dailyPlanProposalAuditPageSchema
+>;

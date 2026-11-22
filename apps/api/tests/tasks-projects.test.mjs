@@ -4707,3 +4707,163 @@ test(
     assert.deepEqual(await getPlan(recover.day), recovered.plan);
   },
 );
+
+test(
+  "proposal audit records private outcomes, survives rollback and paginates without replay duplicates",
+  { skip: !databaseUrl },
+  async (t) => {
+    const { request, account, pool } = await fixture(t);
+    const a = await account();
+    const b = await account();
+    const owner = { token: a.token, expectedOwner: a.userId };
+    const foreign = { token: b.token, expectedOwner: b.userId };
+    const home = "/copilot/proposals";
+    const id = randomUUID();
+    const day = "2036-05-09";
+    const path = home + "/" + id;
+    const auditPath = path + "/audit";
+    const action = (verb, auth = owner) =>
+      request(path + "/" + verb, { ...auth, method: "POST" });
+    const plan = async () =>
+      data(await request("/daily-plans/" + day, owner), 200);
+    const audit = async (query = "") =>
+      data(await request(auditPath + query, owner), 200);
+    const privateTitle = "Private work text " + randomUUID();
+    await data(
+      await request("/tasks", {
+        ...owner,
+        method: "POST",
+        body: { id: randomUUID(), title: privateTitle },
+      }),
+      201,
+    );
+    await data(
+      await request(home, {
+        ...owner,
+        method: "POST",
+        body: { id, day, budgetMinutes: 30 },
+      }),
+      201,
+    );
+    assert.equal((await request(auditPath, foreign)).status, 404);
+    assert.equal(
+      (await request(auditPath, { ...owner, expectedOwner: b.userId })).status,
+      409,
+    );
+    assert.equal(
+      (await request(home + "/" + randomUUID() + "/audit", owner)).status,
+      404,
+    );
+    assert.equal(
+      (await request(auditPath, owner)).headers.get("cache-control"),
+      "no-store",
+    );
+    assert.equal((await action("apply", foreign)).status, 404);
+    assert.deepEqual(await audit(), { items: [], nextCursor: null });
+
+    assert.equal(
+      (await data(await action("apply"), 409)).code,
+      "PROPOSAL_APPROVAL_REQUIRED",
+    );
+    const first = (await audit()).items[0];
+    assert.equal(first.reason, "PROPOSAL_APPROVAL_REQUIRED");
+    assert.equal(
+      (await data(await action("apply"), 409)).code,
+      "PROPOSAL_APPROVAL_REQUIRED",
+    );
+    assert.deepEqual((await audit()).items, [first]);
+
+    const approvals = await Promise.all([action("approve"), action("approve")]);
+    const approval = await data(approvals[0], 200);
+    assert.deepEqual(await data(approvals[1], 200), approval);
+    await pool.query(
+      `ALTER TABLE "DailyPlanProposalAudit" ADD CONSTRAINT "reject_successful_fixture_audit"
+     CHECK ("proposalId" <> '${id}'::uuid OR "action" <> 'APPLY' OR "outcome" <> 'SUCCEEDED')`,
+    );
+    try {
+      assert.equal((await action("apply")).status, 500);
+      assert.equal((await action("apply")).status, 500);
+      assert.equal((await plan()).version, 0);
+      assert.deepEqual(
+        (await data(await request(path, owner), 200)).approval,
+        approval,
+      );
+      const history = await audit();
+      assert.equal(
+        history.items.filter(
+          ({ reason }) => reason === "PROPOSAL_OPERATION_FAILED",
+        ).length,
+        1,
+      );
+      assert.ok(
+        !history.items.some(
+          ({ action, outcome }) =>
+            action === "APPLY" && outcome === "SUCCEEDED",
+        ),
+      );
+    } finally {
+      await pool.query(
+        'ALTER TABLE "DailyPlanProposalAudit" DROP CONSTRAINT "reject_successful_fixture_audit"',
+      );
+    }
+    const applies = await Promise.all([action("apply"), action("apply")]);
+    const receipt = await data(applies[0], 200);
+    assert.deepEqual(await data(applies[1], 200), receipt);
+    assert.deepEqual(await plan(), receipt.plan);
+    const history = await audit();
+    assert.deepEqual(
+      history.items
+        .filter(({ outcome }) => outcome === "SUCCEEDED")
+        .map(({ action }) => action)
+        .sort(),
+      ["APPLY", "APPROVE"],
+    );
+    assert.equal(
+      history.items.find(
+        ({ action, outcome }) =>
+          action === "APPROVE" && outcome === "SUCCEEDED",
+      ).createdAt,
+      approval.approvedAt,
+    );
+    assert.equal(
+      history.items.find(
+        ({ action, outcome }) => action === "APPLY" && outcome === "SUCCEEDED",
+      ).createdAt,
+      receipt.appliedAt,
+    );
+    assert.equal(history.items.length, 4);
+    for (const entry of history.items) {
+      assert.deepEqual(Object.keys(entry).sort(), [
+        "action",
+        "createdAt",
+        "id",
+        "outcome",
+        "reason",
+      ]);
+    }
+    assert.ok(!JSON.stringify(history).includes(privateTitle));
+
+    await pool.query(
+      'UPDATE "DailyPlanProposalAudit" SET "createdAt"=$3 WHERE "userId"=$1 AND "proposalId"=$2',
+      [a.userId, id, "2030-01-01T00:00:00Z"],
+    );
+    const firstPage = await audit("?limit=2");
+    assert.ok(firstPage.nextCursor);
+    const secondPage = await audit("?limit=2&cursor=" + firstPage.nextCursor);
+    assert.equal(secondPage.nextCursor, null);
+    const ids = [...firstPage.items, ...secondPage.items].map(
+      (entry) => entry.id,
+    );
+    assert.deepEqual(
+      ids,
+      history.items
+        .map((entry) => entry.id)
+        .sort()
+        .reverse(),
+    );
+    assert.equal(
+      (await request(auditPath + "?cursor=invalid", owner)).status,
+      400,
+    );
+  },
+);
