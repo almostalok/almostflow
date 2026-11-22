@@ -221,3 +221,9 @@ Loopback development and integration tests use a private PostgreSQL fixture. Pro
 ## AF-064 note search
 
 GET `/v1/notes/search` accepts `q` and an optional `limit` from 1 through 50. The default limit is 25. The authenticated account can search current note titles and bodies with case-insensitive terms. Title matches rank ahead of body-only matches. The response includes ordered note summaries and `hasMore`. Edits and restored revisions update search results immediately. Deleted notes are excluded.
+
+## AF-071 Copilot conversations
+
+GET `/v1/copilot/conversations` lists private conversation summaries by most recent activity. POST accepts a client-generated `id` and a `title`. GET on the conversation item includes ordered turns and `providerAvailable`. POST to the item's `/turns` route accepts a client-generated `id` and a `prompt`. A successful turn contains the prompt and reply. Replaying the same ID and content returns the saved result.
+
+Loopback development and tests use a deterministic reply fixture. A provider failure returns 503 and leaves the attempted turn unsaved so the client can retry with the same ID. Saved conversations remain readable when a provider is unavailable.

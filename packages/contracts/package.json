@@ -9,7 +9,8 @@
     "./goals": "./dist/goals.js",
     "./analytics": "./dist/analytics.js",
     "./health": "./dist/health.js",
-    "./knowledge": "./dist/knowledge.js"
+    "./knowledge": "./dist/knowledge.js",
+    "./copilot": "./dist/copilot.js"
   },
   "types": "./dist/identity.d.ts",
   "scripts": {

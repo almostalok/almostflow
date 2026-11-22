@@ -3944,3 +3944,197 @@ test(
     assert.ok(!(await result("orchid field")).ids.includes(bodyOnly));
   },
 );
+
+test(
+  "Copilot conversations and ordered turns are private and retry-safe",
+  { skip: !databaseUrl },
+  async (t) => {
+    const { request, account, pool } = await fixture(t);
+    const a = await account();
+    const b = await account();
+    const owner = { token: a.token, expectedOwner: a.userId };
+    const foreign = { token: b.token, expectedOwner: b.userId };
+    const home = "/copilot/conversations";
+    const conversationId = randomUUID();
+    const conversation = home + "/" + conversationId;
+    const payload = { id: conversationId, title: "  Friday planning  " };
+    const create = (body = payload, credentials = owner) =>
+      request(home, { ...credentials, method: "POST", body });
+    const send = (body, credentials = owner) =>
+      request(conversation + "/turns", {
+        ...credentials,
+        method: "POST",
+        body,
+      });
+
+    const attempts = await Promise.all([create(), create()]);
+    assert.deepEqual(attempts.map(({ status }) => status).sort(), [200, 201]);
+    const created = await data(
+      attempts.find(({ status }) => status === 201),
+      201,
+    );
+    assert.equal(created.title, "Friday planning");
+    assert.deepEqual(
+      await data(
+        attempts.find(({ status }) => status === 200),
+        200,
+      ),
+      created,
+    );
+    assert.equal(
+      (await create({ ...payload, title: "Different" })).status,
+      409,
+    );
+    assert.equal(
+      (await create({ ...payload, id: randomUUID(), title: " " })).status,
+      400,
+    );
+    assert.equal((await request(conversation, foreign)).status, 404);
+    assert.deepEqual(await data(await request(home, foreign), 200), {
+      items: [],
+      nextCursor: null,
+    });
+    assert.equal(
+      (await request(conversation, { ...owner, expectedOwner: b.userId }))
+        .status,
+      409,
+    );
+    assert.equal((await request(conversation)).status, 401);
+    assert.equal(
+      (await request(conversation, owner)).headers.get("cache-control"),
+      "no-store",
+    );
+
+    const first = { id: randomUUID(), prompt: "  Help me plan today.  " };
+    const second = { id: randomUUID(), prompt: "How should I prioritize?" };
+    assert.equal((await send(first, foreign)).status, 404);
+    for (const prompt of [" ", "x".repeat(2001), "invalid\0text"]) {
+      assert.equal((await send({ id: randomUUID(), prompt })).status, 400);
+    }
+    const sent = await Promise.all([send(first), send(first), send(second)]);
+    assert.deepEqual(sent.map(({ status }) => status).sort(), [200, 201, 201]);
+    const createdFirst = await data(sent[0], sent[0].status);
+    assert.deepEqual(await data(sent[1], sent[1].status), createdFirst);
+    const createdSecond = await data(sent[2], 201);
+    assert.equal(createdFirst.prompt, "Help me plan today.");
+    assert.match(createdFirst.reply, /short block/);
+    assert.match(createdSecond.reply, /time-sensitive/);
+    assert.equal(
+      (await send({ ...first, prompt: "Different prompt" })).status,
+      409,
+    );
+    const detail = await data(await request(conversation, owner), 200);
+    assert.equal(detail.providerAvailable, true);
+    assert.deepEqual(
+      detail.turns,
+      [createdFirst, createdSecond].sort((a, b) => a.position - b.position),
+    );
+    assert.deepEqual(
+      detail.turns.map(({ position }) => position),
+      [1, 2],
+    );
+
+    await assert.rejects(
+      pool.query(
+        'INSERT INTO "CopilotTurn" ("userId","conversationId","id","position","prompt","reply") VALUES ($1,$2,$3,1,$4,$5)',
+        [b.userId, conversationId, randomUUID(), "Foreign", "Fixture"],
+      ),
+      { code: "23503" },
+    );
+    const other = await data(
+      await create({ id: randomUUID(), title: "Another conversation" }),
+      201,
+    );
+    const firstPage = await data(await request(home + "?limit=1", owner), 200);
+    assert.deepEqual(firstPage.items, [other]);
+    assert.ok(firstPage.nextCursor);
+    const secondPage = await data(
+      await request(home + "?limit=1&cursor=" + firstPage.nextCursor, owner),
+      200,
+    );
+    assert.deepEqual(
+      secondPage.items.map(({ id }) => id),
+      [conversationId],
+    );
+    assert.equal(secondPage.nextCursor, null);
+    assert.equal((await request(home + "?cursor=invalid", owner)).status, 400);
+
+    await pool.query(
+      `INSERT INTO "CopilotTurn" ("userId","conversationId","id","position","prompt","reply")
+     SELECT $1,$2,gen_random_uuid(),n,'Prompt','Reply' FROM generate_series(3,100) AS n`,
+      [a.userId, conversationId],
+    );
+    assert.equal(
+      (await data(await send({ id: randomUUID(), prompt: "One more" }), 409))
+        .code,
+      "TURN_LIMIT",
+    );
+    assert.deepEqual(await data(await send(first), 200), createdFirst);
+  },
+);
+
+test(
+  "Copilot provider failures preserve history and allow the same submission to recover",
+  { skip: !databaseUrl },
+  async (t) => {
+    const { request, account } = await fixture(t, {
+      COPILOT_FIXTURE: "FAIL",
+      AUTH_ACCESS_SECRET: "shared-copilot-fixture-failure-secret",
+    });
+    const a = await account();
+    const owner = { token: a.token, expectedOwner: a.userId };
+    const id = randomUUID();
+    const home = "/copilot/conversations";
+    const conversation = home + "/" + id;
+    const created = await data(
+      await request(home, {
+        ...owner,
+        method: "POST",
+        body: { id, title: "Provider recovery" },
+      }),
+      201,
+    );
+    const submission = {
+      ...owner,
+      method: "POST",
+      body: { id: randomUUID(), prompt: "Plan my week" },
+    };
+    const path = conversation + "/turns";
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const failed = await data(await request(path, submission), 503);
+      assert.equal(failed.code, "COPILOT_PROVIDER_UNAVAILABLE");
+    }
+    assert.deepEqual(await data(await request(conversation, owner), 200), {
+      ...created,
+      turns: [],
+      providerAvailable: true,
+    });
+
+    const recovered = await startApi(t, {
+      COPILOT_FIXTURE: "ON",
+      AUTH_ACCESS_SECRET: "shared-copilot-fixture-failure-secret",
+    });
+    const saved = await data(await recovered(path, submission), 201);
+    assert.equal(saved.position, 1);
+    assert.deepEqual(await data(await recovered(path, submission), 200), saved);
+
+    const disabled = await startApi(t, {
+      NODE_ENV: "production",
+      COPILOT_FIXTURE: "ON",
+      AUTH_ACCESS_SECRET: "shared-copilot-fixture-failure-secret",
+      AUTH_WEB_ORIGIN: "https://example.test",
+    });
+    const unavailable = await data(await disabled(conversation, owner), 200);
+    assert.equal(unavailable.providerAvailable, false);
+    assert.deepEqual(unavailable.turns, [saved]);
+    assert.deepEqual(await data(await disabled(path, submission), 200), saved);
+    const unsaved = {
+      ...submission,
+      body: { id: randomUUID(), prompt: "New message" },
+    };
+    assert.equal(
+      (await data(await disabled(path, unsaved), 503)).code,
+      "COPILOT_PROVIDER_UNAVAILABLE",
+    );
+  },
+);

@@ -13,6 +13,7 @@ enum DevicePlatform {
 }
 
 model User {
+  copilotConversations  CopilotConversation[]
   collections           Collection[]
   notes                 Note[]
   bodyMeasurements      BodyMeasurement[]
@@ -674,4 +675,31 @@ model NoteAttachmentFixtureObject {
   attachment   NoteAttachment @relation(fields: [userId, noteId, attachmentId], references: [userId, noteId, id], onDelete: Cascade, map: "NoteAttachmentFixtureObject_attachment_fkey")
 
   @@id([userId, noteId, attachmentId])
+}
+
+model CopilotConversation {
+  userId    String        @db.Uuid
+  id        String        @db.Uuid
+  title     String
+  createdAt DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime      @default(now()) @updatedAt @db.Timestamptz(3)
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  turns     CopilotTurn[]
+
+  @@id([userId, id])
+  @@index([userId, updatedAt, id])
+}
+
+model CopilotTurn {
+  userId         String              @db.Uuid
+  conversationId String              @db.Uuid
+  id             String              @db.Uuid
+  position       Int
+  prompt         String
+  reply          String
+  createdAt      DateTime            @default(now()) @db.Timestamptz(3)
+  conversation   CopilotConversation @relation(fields: [userId, conversationId], references: [userId, id], onDelete: Cascade)
+
+  @@id([userId, conversationId, id])
+  @@unique([userId, conversationId, position])
 }

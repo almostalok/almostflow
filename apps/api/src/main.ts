@@ -2,6 +2,8 @@ import "reflect-metadata";
 
 import { Controller, Get, Module } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
+import { CopilotController } from "./copilot/controller.js";
+import { COPILOT_PROVIDER, createCopilotProvider } from "./copilot/provider.js";
 import { AnalyticsController } from "./analytics/controller.js";
 import { AnalyticsStore } from "./analytics/store.js";
 import {
@@ -113,6 +115,7 @@ async function bootstrap(): Promise<void> {
       NoteController,
       AttachmentController,
       CollectionController,
+      CopilotController,
       BodyMeasurementController,
       GoogleCalendarController,
     ],
@@ -121,6 +124,10 @@ async function bootstrap(): Promise<void> {
       GoalStore,
       GoalLinkStore,
       { provide: AUTH_CONFIG, useValue: auth },
+      {
+        provide: COPILOT_PROVIDER,
+        useValue: createCopilotProvider(process.env),
+      },
       {
         provide: ATTACHMENT_FIXTURE_ENABLED,
         useValue: attachmentFixtureEnabled(process.env),
