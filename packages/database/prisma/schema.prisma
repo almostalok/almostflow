@@ -13,6 +13,7 @@ enum DevicePlatform {
 }
 
 model User {
+  dailyPlanProposals    DailyPlanProposal[]
   copilotConversations  CopilotConversation[]
   collections           Collection[]
   notes                 Note[]
@@ -167,27 +168,28 @@ model Project {
 }
 
 model Task {
+  proposalItems       DailyPlanProposalItem[]
   goalLinks           GoalLink[]
   timeBlockExceptions TimeBlockException[]
   timeBlocks          TimeBlock[]
   dailyPlanItems      DailyPlanItem[]
   focusSessions       FocusSession[]
-  userId              String               @db.Uuid
-  id                  String               @db.Uuid
-  projectId           String?              @db.Uuid
+  userId              String                  @db.Uuid
+  id                  String                  @db.Uuid
+  projectId           String?                 @db.Uuid
   title               String
   description         String?
-  dueAt               DateTime?            @db.Timestamptz(3)
-  priority            TaskPriority         @default(NORMAL)
-  status              TaskStatus           @default(OPEN)
-  completedAt         DateTime?            @db.Timestamptz(3)
-  createdAt           DateTime             @default(now()) @db.Timestamptz(3)
-  updatedAt           DateTime             @default(now()) @updatedAt @db.Timestamptz(3)
-  deletedAt           DateTime?            @db.Timestamptz(3)
-  version             BigInt               @default(1)
+  dueAt               DateTime?               @db.Timestamptz(3)
+  priority            TaskPriority            @default(NORMAL)
+  status              TaskStatus              @default(OPEN)
+  completedAt         DateTime?               @db.Timestamptz(3)
+  createdAt           DateTime                @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime                @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt           DateTime?               @db.Timestamptz(3)
+  version             BigInt                  @default(1)
   creationFingerprint String
-  user                User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
-  project             Project?             @relation(fields: [userId, projectId], references: [userId, id], onDelete: NoAction, onUpdate: NoAction)
+  user                User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project             Project?                @relation(fields: [userId, projectId], references: [userId, id], onDelete: NoAction, onUpdate: NoAction)
 
   @@id([userId, id])
   @@index([userId, createdAt, id])
@@ -702,4 +704,37 @@ model CopilotTurn {
 
   @@id([userId, conversationId, id])
   @@unique([userId, conversationId, position])
+}
+
+model DailyPlanProposal {
+  userId             String                  @db.Uuid
+  id                 String                  @db.Uuid
+  day                DateTime                @db.Date
+  timezone           String
+  budgetMinutes      Int
+  basePlanVersion    Int
+  basePlanApprovedAt DateTime?               @db.Timestamptz(3)
+  createdAt          DateTime                @default(now()) @db.Timestamptz(3)
+  expiresAt          DateTime                @default(dbgenerated("(CURRENT_TIMESTAMP + '24:00:00'::interval)")) @db.Timestamptz(3)
+  user               User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items              DailyPlanProposalItem[]
+
+  @@id([userId, id])
+  @@index([userId, createdAt, id])
+}
+
+model DailyPlanProposalItem {
+  userId         String            @db.Uuid
+  proposalId     String            @db.Uuid
+  taskId         String            @db.Uuid
+  title          String
+  taskVersion    BigInt
+  plannedMinutes Int
+  position       Int
+  proposal       DailyPlanProposal @relation(fields: [userId, proposalId], references: [userId, id], onDelete: Cascade)
+  task           Task              @relation(fields: [userId, taskId], references: [userId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([userId, proposalId, taskId])
+  @@unique([userId, proposalId, position])
+  @@index([userId, taskId])
 }

@@ -227,3 +227,9 @@ GET `/v1/notes/search` accepts `q` and an optional `limit` from 1 through 50. Th
 GET `/v1/copilot/conversations` lists private conversation summaries by most recent activity. POST accepts a client-generated `id` and a `title`. GET on the conversation item includes ordered turns and `providerAvailable`. POST to the item's `/turns` route accepts a client-generated `id` and a `prompt`. A successful turn contains the prompt and reply. Replaying the same ID and content returns the saved result.
 
 Loopback development and tests use a deterministic reply fixture. A provider failure returns 503 and leaves the attempted turn unsaved so the client can retry with the same ID. Saved conversations remain readable when a provider is unavailable.
+
+## AF-072 daily plan proposals
+
+GET `/v1/copilot/proposals` lists private saved proposals. POST accepts a client-generated `id`, ISO `day`, and a `budgetMinutes` value from 15 through 720. GET on `/v1/copilot/proposals/{id}` retrieves the original proposal and its ordered allocations.
+
+A proposal records the account time zone, the current plan version, and the versions of the open tasks selected for the preview. The selection prioritizes work due by the selected local date, then work without a due date, then future work. Each allocation uses up to 30 minutes. The proposal can be reviewed after its 24-hour approval window expires.

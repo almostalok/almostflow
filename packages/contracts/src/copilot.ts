@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { planDateSchema, taskRecordSchema } from "./execution.js";
 
 export const COPILOT_MAX_TURNS = 100;
 export const COPILOT_MAX_TITLE = 120;
@@ -52,4 +53,45 @@ export type CopilotTurn = z.output<typeof copilotTurnSchema>;
 export type CopilotConversation = z.output<typeof copilotConversationSchema>;
 export type CopilotConversationsPage = z.output<
   typeof copilotConversationsPageSchema
+>;
+
+export const PROPOSAL_SLOT_MINUTES = 30;
+export const MIN_PROPOSAL_BUDGET_MINUTES = 15;
+export const MAX_PROPOSAL_BUDGET_MINUTES = 720;
+export const MAX_PROPOSAL_ITEMS =
+  MAX_PROPOSAL_BUDGET_MINUTES / PROPOSAL_SLOT_MINUTES;
+const budgetMinutes = z
+  .int()
+  .min(MIN_PROPOSAL_BUDGET_MINUTES)
+  .max(MAX_PROPOSAL_BUDGET_MINUTES);
+export const dailyPlanProposalCreateSchema = z.strictObject({
+  id,
+  day: planDateSchema,
+  budgetMinutes,
+});
+export const dailyPlanProposalItemSchema = z.strictObject({
+  taskId: id,
+  title: taskRecordSchema.shape.title,
+  taskVersion: taskRecordSchema.shape.version,
+  plannedMinutes: z.int().min(1).max(PROPOSAL_SLOT_MINUTES),
+});
+export const dailyPlanProposalSchema = z.strictObject({
+  ...dailyPlanProposalCreateSchema.shape,
+  timezone: z.string().min(1),
+  basePlanVersion: z.int().nonnegative(),
+  basePlanApprovedAt: z.iso.datetime().nullable(),
+  createdAt: z.iso.datetime(),
+  expiresAt: z.iso.datetime(),
+  items: z.array(dailyPlanProposalItemSchema).max(MAX_PROPOSAL_ITEMS),
+});
+export const dailyPlanProposalsPageSchema = z.strictObject({
+  items: z.array(dailyPlanProposalSchema).max(50),
+  nextCursor: z.string().nullable(),
+});
+export type DailyPlanProposalItem = z.output<
+  typeof dailyPlanProposalItemSchema
+>;
+export type DailyPlanProposal = z.output<typeof dailyPlanProposalSchema>;
+export type DailyPlanProposalsPage = z.output<
+  typeof dailyPlanProposalsPageSchema
 >;

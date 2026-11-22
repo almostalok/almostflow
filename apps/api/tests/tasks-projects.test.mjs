@@ -4138,3 +4138,267 @@ test(
     );
   },
 );
+
+test(
+  "daily plan proposals use private task snapshots without changing tasks or plans",
+  { skip: !databaseUrl },
+  async (t) => {
+    const { request, account, pool } = await fixture(t);
+    const a = await account();
+    const b = await account();
+    const owner = { token: a.token, expectedOwner: a.userId };
+    const foreign = { token: b.token, expectedOwner: b.userId };
+    const proposals = "/copilot/proposals";
+    const make = (body, credentials = owner) =>
+      request(proposals, { ...credentials, method: "POST", body });
+    const day = "2031-10-04";
+    const planPath = "/daily-plans/" + day;
+    await pool.query('UPDATE "User" SET "timezone"=$2 WHERE "id"=$1', [
+      a.userId,
+      "Asia/Kolkata",
+    ]);
+    const createTask = async (title, priority, dueAt, credentials = owner) =>
+      data(
+        await request("/tasks", {
+          ...credentials,
+          method: "POST",
+          body: { id: randomUUID(), title, priority, dueAt },
+        }),
+        201,
+      );
+
+    const overdue = await createTask(
+      "Overdue normal",
+      "NORMAL",
+      "2031-10-03T12:00:00.000Z",
+    );
+    const dueLow = await createTask(
+      "Due low",
+      "LOW",
+      "2031-10-04T18:29:00.000Z",
+    );
+    const dueHigh = await createTask(
+      "Due high",
+      "HIGH",
+      "2031-10-04T12:00:00.000Z",
+    );
+    const futureHigh = await createTask(
+      "Future high",
+      "HIGH",
+      "2031-10-04T18:30:00.000Z",
+    );
+    const undated = await createTask("Undated", "NORMAL", null);
+    const completed = await createTask(
+      "Completed high",
+      "HIGH",
+      "2031-10-01T12:00:00.000Z",
+    );
+    const deleted = await createTask(
+      "Deleted high",
+      "HIGH",
+      "2031-10-01T12:00:00.000Z",
+    );
+    const foreignTask = await createTask(
+      "Foreign high",
+      "HIGH",
+      "2031-10-01T12:00:00.000Z",
+      foreign,
+    );
+    assert.equal(
+      (
+        await request("/tasks/" + completed.id + "/complete", {
+          ...owner,
+          method: "POST",
+          version: completed.version,
+        })
+      ).status,
+      200,
+    );
+    assert.equal(
+      (
+        await request("/tasks/" + deleted.id, {
+          ...owner,
+          method: "DELETE",
+          version: deleted.version,
+        })
+      ).status,
+      204,
+    );
+    const revised = await data(
+      await request("/tasks/" + dueHigh.id, {
+        ...owner,
+        method: "PATCH",
+        version: dueHigh.version,
+        body: { title: "Revised high priority" },
+      }),
+      200,
+    );
+
+    const drafted = await data(
+      await request(planPath, {
+        ...owner,
+        method: "PUT",
+        body: {
+          version: 0,
+          items: [{ taskId: futureHigh.id, plannedMinutes: 43 }],
+        },
+      }),
+      200,
+    );
+    const savedPlan = await data(
+      await request(planPath + "/approve", {
+        ...owner,
+        method: "POST",
+        body: { version: drafted.version },
+      }),
+      200,
+    );
+    const taskStates = async () =>
+      (
+        await pool.query(
+          'SELECT "id","version","title","status","updatedAt","deletedAt" FROM "Task" WHERE "userId"=$1 ORDER BY "id"',
+          [a.userId],
+        )
+      ).rows;
+    const before = await taskStates();
+
+    for (const bad of [
+      { id: "not-a-uuid", day, budgetMinutes: 100 },
+      { id: randomUUID(), day: "2031-02-30", budgetMinutes: 100 },
+      ...[14, 721, 20.5, "30"].map((budgetMinutes) => ({
+        id: randomUUID(),
+        day,
+        budgetMinutes,
+      })),
+      { id: randomUUID(), day, budgetMinutes: 100, taskIds: [foreignTask.id] },
+    ])
+      assert.equal((await make(bad)).status, 400);
+
+    const input = { id: randomUUID(), day, budgetMinutes: 125 };
+    const attempts = await Promise.all([make(input), make(input)]);
+    assert.deepEqual(attempts.map(({ status }) => status).sort(), [200, 201]);
+    const created = await data(
+      attempts.find(({ status }) => status === 201),
+      201,
+    );
+    assert.deepEqual(
+      await data(
+        attempts.find(({ status }) => status === 200),
+        200,
+      ),
+      created,
+    );
+    assert.equal(created.timezone, "Asia/Kolkata");
+    assert.equal(created.basePlanVersion, savedPlan.version);
+    assert.equal(created.basePlanApprovedAt, savedPlan.approvedAt);
+    assert.equal(
+      Date.parse(created.expiresAt) - Date.parse(created.createdAt),
+      24 * 60 * 60 * 1000,
+    );
+    assert.deepEqual(
+      created.items,
+      [revised, overdue, dueLow, undated, futureHigh].map((task, i) => ({
+        taskId: task.id,
+        title: task.title,
+        taskVersion: task.version,
+        plannedMinutes: i === 4 ? 5 : 30,
+      })),
+    );
+    assert.deepEqual(
+      await data(await request(planPath, owner), 200),
+      savedPlan,
+    );
+    assert.deepEqual(await taskStates(), before);
+
+    const path = proposals + "/" + input.id;
+    assert.deepEqual(await data(await request(path, owner), 200), created);
+    assert.equal((await request(path, foreign)).status, 404);
+    assert.equal(
+      (await request(path, { ...owner, expectedOwner: b.userId })).status,
+      409,
+    );
+    assert.equal((await request(path)).status, 401);
+    assert.equal((await make({ ...input, budgetMinutes: 30 })).status, 409);
+    assert.deepEqual(await data(await request(proposals, foreign), 200), {
+      items: [],
+      nextCursor: null,
+    });
+    await assert.rejects(
+      pool.query(
+        'INSERT INTO "DailyPlanProposalItem" ("userId","proposalId","taskId","title","taskVersion","plannedMinutes","position") VALUES ($1,$2,$3,$4,1,15,24)',
+        [a.userId, input.id, foreignTask.id, "Foreign"],
+      ),
+      { code: "23503" },
+    );
+
+    const updated = await data(
+      await request("/tasks/" + revised.id, {
+        ...owner,
+        method: "PATCH",
+        version: revised.version,
+        body: { title: "Later edit" },
+      }),
+      200,
+    );
+    assert.deepEqual(await data(await make(input), 200), created);
+    const repeat = await data(await make({ ...input, id: randomUUID() }), 201);
+    assert.deepEqual(
+      repeat.items.map(({ taskId }) => taskId),
+      created.items.map(({ taskId }) => taskId),
+    );
+    assert.equal(repeat.items[0].taskVersion, updated.version);
+    const firstPage = await data(
+      await request(proposals + "?limit=1", owner),
+      200,
+    );
+    assert.deepEqual(firstPage.items, [repeat]);
+    assert.ok(firstPage.nextCursor);
+    assert.deepEqual(
+      await data(
+        await request(
+          proposals + "?limit=1&cursor=" + firstPage.nextCursor,
+          owner,
+        ),
+        200,
+      ),
+      { items: [created], nextCursor: null },
+    );
+
+    assert.equal(
+      (
+        await request("/tasks/" + foreignTask.id, {
+          ...foreign,
+          method: "DELETE",
+          version: foreignTask.version,
+        })
+      ).status,
+      204,
+    );
+    const empty = await data(
+      await make({ id: randomUUID(), day, budgetMinutes: 720 }, foreign),
+      201,
+    );
+    assert.equal(empty.basePlanVersion, 0);
+    assert.equal(empty.basePlanApprovedAt, null);
+    assert.deepEqual(empty.items, []);
+    assert.equal(
+      (await data(await request(planPath, foreign), 200)).version,
+      0,
+    );
+
+    await pool.query(
+      `INSERT INTO "Task" ("userId","id","title","creationFingerprint")
+     SELECT $1,gen_random_uuid(),'Extra task','fixture' FROM generate_series(1,30)`,
+      [a.userId],
+    );
+    const bounded = await data(
+      await make({ id: randomUUID(), day, budgetMinutes: 720 }),
+      201,
+    );
+    assert.equal(bounded.items.length, 24);
+    assert.equal(
+      bounded.items.reduce((minutes, item) => minutes + item.plannedMinutes, 0),
+      720,
+    );
+  },
+);
