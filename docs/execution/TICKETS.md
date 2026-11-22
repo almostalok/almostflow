@@ -180,13 +180,21 @@
 
 ## AF-062 Note collections
 
-**Status** — Active. AF-061 passed the notes review.
+**Status** — Accepted. Browser verification, production build, and 43 PostgreSQL integration and fixture checks passed.
 
 **Scope** — Create and rename private collections, link or unlink owned notes, and review a collection's current members. A note can belong to more than one collection. Deleting a collection preserves each member note and its revision history.
 
 **Acceptance** — Verify account isolation, a typed foreign key for membership, stable create and link retries, stale collection edits, and removing membership or deleting a collection. Walk through organizing and opening notes in a signed-in browser.
 
 **Scheduled separately** — Nested collections, shared membership, attachments, and search.
+
+## AF-063 Note attachments
+
+**Status** — Active. AF-062 passed the collections review.
+
+**Scope** — Upload, list, download, and remove bounded private files on owned notes. Verify file signatures and safe download headers. Store files through a private storage adapter with a local fixture for review.
+
+**Acceptance** — Test file type and size limits, concurrent and repeated writes, two-account isolation, downloads, and removal. Verify that failed persistence cannot expose a file and that deleted notes no longer expose their attachments.
 
 ## Later tickets
 
