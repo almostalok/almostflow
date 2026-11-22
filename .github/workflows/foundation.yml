@@ -11,6 +11,8 @@ permissions:
 jobs:
   workspace:
     runs-on: ubuntu-latest
+    env:
+      ALMOSTFLOW_POSTGRES_PASSWORD: almostflow_ci
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -35,14 +37,14 @@ jobs:
       - run: docker compose -f infra/compose.yaml exec -T redis redis-cli ping
       - name: Apply and verify identity migration
         env:
-          DATABASE_URL: postgresql://almostflow:almostflow_local@127.0.0.1:5432/almostflow
+          DATABASE_URL: postgresql://almostflow:almostflow_ci@127.0.0.1:5432/almostflow
         run: |
           pnpm --filter @almostflow/database exec prisma migrate deploy
           pnpm --filter @almostflow/database exec prisma migrate status
           docker compose -f infra/compose.yaml exec -T postgres psql -U almostflow -d almostflow -v ON_ERROR_STOP=1 < packages/database/prisma/identity-smoke.sql
       - name: Test identity API against PostgreSQL
         env:
-          IDENTITY_TEST_DATABASE_URL: postgresql://almostflow:almostflow_local@127.0.0.1:5432/almostflow
+          IDENTITY_TEST_DATABASE_URL: postgresql://almostflow:almostflow_ci@127.0.0.1:5432/almostflow
         run: node --test tests/identity-api.integration.mjs apps/api/tests/google-web.test.mjs apps/api/tests/google-native.test.mjs apps/api/tests/tasks-projects.test.mjs
       - name: Check worker startup and shutdown
         run: |
