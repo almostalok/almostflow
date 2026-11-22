@@ -1,6 +1,6 @@
 # Sprint 07 — Copilot and Agent handoff
 
-**Status** — Active. The Knowledge sprint passed its review.
+**Status** — Accepted. Sprint 08 is active.
 
 | Ticket | Deliverable               | Review evidence                                                                                 |
 | ------ | ------------------------- | ----------------------------------------------------------------------------------------------- |
@@ -27,4 +27,6 @@ AF-073 proposal approvals is the next active ticket.
 
 The signed-in browser verified that approval left the daily plan unchanged, application created an editable draft, and the result persisted after reload. A task changed after approval caused application to stop and left the draft unchanged. All 51 integration and fixture checks passed on fresh PostgreSQL with 27 migrations. The suite verified ownership, expiry, concurrent retries, and atomic rollback under a simulated write failure. The production web build, API and contracts builds, lint, formatting and Prisma validation passed.
 
-AF-074 audit and recovery is the next active ticket.
+## AF-074 review
+
+The signed-in browser verified that successful approvals and applications and rejected stale attempts survive reload. The recovery action restored the original date and time budget and moved focus to the generation form. All 52 checks passed on fresh PostgreSQL with 28 migrations. An upgrade fixture backfilled three existing approval and application events with their original timestamps and verified that reapplying migrations created no duplicates. API and contracts builds, production web build, lint, formatting, and Prisma validation passed.

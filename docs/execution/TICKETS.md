@@ -230,11 +230,19 @@
 
 ## AF-074 Proposal audit and recovery
 
-**Status** — Active. AF-073 passed the approvals review.
+**Status** — Accepted. Browser verification, upgrade backfill, production web build, and 52 PostgreSQL integration and fixture checks passed.
 
 **Scope** — Keep an owner-visible history of proposal approvals, application results, and rejected operations. Record successful transitions in the same transaction as their state changes. Keep audit entries free of prompt and task text. Guide owners to regenerate a proposal after expiry or stale state.
 
 **Acceptance** — Verify owner isolation, stable ordering and paging, retry behavior without duplicate successful transitions, rollback and retry evidence, and an accessible history and recovery flow.
+
+## AF-081 Gmail consent and mailbox preview
+
+**Status** — Active. Sprint 07 passed the Copilot and Agent review.
+
+**Scope** — Add separate account consent for reading Gmail thread metadata. Use an opt-in loopback adapter with sample metadata to review connect, refresh, and disconnect. Keep provider access disabled by default and leave live Google setup pending.
+
+**Acceptance** — Verify consent before read, two-account isolation, revocation, repeat refresh without duplicate threads, and a signed-in browser walkthrough. Production rejects attempts to enable the fixture.
 
 ## Later tickets
 
