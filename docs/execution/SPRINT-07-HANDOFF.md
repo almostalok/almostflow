@@ -22,3 +22,9 @@ The preview uses deterministic local replies. Production conversations can be re
 The signed-in browser verified an empty backlog, ordering open tasks by urgency, bounded time allocations, and reopening a saved proposal after reload. The existing daily plan stayed unchanged. All 49 integration and fixture checks passed on fresh PostgreSQL with 26 migrations. The review caught an account deletion failure caused by the item-to-task foreign key. Deferring that check until commit let both account cascades complete while preserving typed ownership. The production web build, API and contracts builds, lint, and Prisma validation passed.
 
 AF-073 proposal approvals is the next active ticket.
+
+## AF-073 review
+
+The signed-in browser verified that approval left the daily plan unchanged, application created an editable draft, and the result persisted after reload. A task changed after approval caused application to stop and left the draft unchanged. All 51 integration and fixture checks passed on fresh PostgreSQL with 27 migrations. The suite verified ownership, expiry, concurrent retries, and atomic rollback under a simulated write failure. The production web build, API and contracts builds, lint, formatting and Prisma validation passed.
+
+AF-074 audit and recovery is the next active ticket.

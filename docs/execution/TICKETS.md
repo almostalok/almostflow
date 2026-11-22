@@ -222,11 +222,19 @@
 
 ## AF-073 Proposal approvals and application
 
-**Status** — Active. AF-072 passed the typed proposals review.
+**Status** — Accepted. Browser verification, production web build, and 51 PostgreSQL integration and fixture checks passed.
 
 **Scope** — Let the owner approve a reviewed proposal for one specific daily plan draft. Bind the approval to that immutable proposal and expire it with the proposal. Apply an approved proposal at most once after rechecking task versions and the target plan version. Retain normal manual review for the resulting draft.
 
 **Acceptance** — Verify missing, foreign, expired, empty and stale approvals fail closed. Verify concurrent approval and retries, refreshed task and plan state, atomic application, and the owner-confirmed workflow in a signed-in browser.
+
+## AF-074 Proposal audit and recovery
+
+**Status** — Active. AF-073 passed the approvals review.
+
+**Scope** — Keep an owner-visible history of proposal approvals, application results, and rejected operations. Record successful transitions in the same transaction as their state changes. Keep audit entries free of prompt and task text. Guide owners to regenerate a proposal after expiry or stale state.
+
+**Acceptance** — Verify owner isolation, stable ordering and paging, retry behavior without duplicate successful transitions, rollback and retry evidence, and an accessible history and recovery flow.
 
 ## Later tickets
 
