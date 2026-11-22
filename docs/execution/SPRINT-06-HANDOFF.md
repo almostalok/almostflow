@@ -1,6 +1,6 @@
 # Sprint 06 — Knowledge handoff
 
-**Status** — Active. Sprint 05 implementation passed its review.
+**Status** — Accepted. Sprint 07 is active.
 
 **Objective** — Make private notes easy to write, organize, retrieve, and restore while preserving edit history.
 
@@ -38,4 +38,8 @@ AF-063 attachments is the next active ticket.
 
 The signed-in browser verified file type rejection, upload, reload, download with the original bytes and filename, and removal. All 45 integration and fixture checks passed on fresh PostgreSQL with 23 migrations. They covered upload retries, two-account isolation, rollback on storage failure, the per-note cap, and cleanup after note deletion. The production web build, API and contracts builds, and lint passed.
 
-Production attachment storage needs a deployed object store. The private PostgreSQL fixture is limited to loopback development and tests. AF-064 search is the next active ticket.
+Production attachment storage needs a deployed object store. The private PostgreSQL fixture is limited to loopback development and tests.
+
+## AF-064 review
+
+The signed-in browser verified invalid input, a query with no matches, title-first ordering, opening the matching note, and removal of deleted notes from results. All 46 integration and fixture checks passed on fresh PostgreSQL with 24 migrations. The production web build, API and contracts builds, and lint passed.

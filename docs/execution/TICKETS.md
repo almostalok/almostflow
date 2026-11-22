@@ -198,11 +198,19 @@
 
 ## AF-064 Note search
 
-**Status** — Active. AF-063 passed the attachment fixture review.
+**Status** — Accepted. Browser verification, production web build, and 46 PostgreSQL integration and fixture checks passed.
 
 **Scope** — Find current owned notes by title or body. Rank title matches ahead of body-only matches, use stable ordering, and limit the returned results. Open each result in the notes editor.
 
 **Acceptance** — Verify matching and ranking, empty or invalid input, account isolation, updated and deleted notes, and navigation from a search result in a signed-in browser.
+
+## AF-071 Copilot conversations
+
+**Status** — Active. Sprint 06 passed the Knowledge review.
+
+**Scope** — Persist private conversations, submit messages, and surface replies from a provider-neutral gateway. Use a deterministic loopback fixture for development and review. Start with explicit user messages and a read-only Copilot flow.
+
+**Acceptance** — Verify two-account isolation, retry-safe message submissions, ordered history, provider failures, and an accessible signed-in conversation flow.
 
 ## Later tickets
 
