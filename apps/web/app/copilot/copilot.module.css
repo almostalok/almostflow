@@ -1,0 +1,54 @@
+.layout {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(12rem, 1fr) minmax(0, 2.5fr);
+  align-items: start;
+}
+
+.thread {
+  display: grid;
+  gap: 0.8rem;
+  margin: 1rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.message {
+  padding: 0.8rem 1rem;
+  background: #edf2e9;
+  border-radius: 0.65rem;
+}
+
+.message p {
+  margin: 0.35rem 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.thread [data-role="user"] {
+  background: #f5efe3;
+}
+
+.composer textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.7rem;
+  color: inherit;
+  border: 1px solid #879388;
+  border-radius: 0.4rem;
+  background: #fffefa;
+  font: inherit;
+  resize: vertical;
+}
+
+.composer textarea:focus-visible {
+  outline: 3px solid #356d52;
+  outline-offset: 3px;
+}
+
+@media (max-width: 740px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
