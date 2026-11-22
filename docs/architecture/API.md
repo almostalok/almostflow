@@ -217,3 +217,7 @@ List metadata with GET on `/v1/notes/{noteId}/attachments`. Upload with PUT on `
 GET on the item route returns file bytes as a private download. DELETE on the item route removes the attachment without editing the note body or its revisions. The attachment route requires an authenticated owner and a current note.
 
 Loopback development and integration tests use a private PostgreSQL fixture. Production attachment storage requires a deployed object store and remains unavailable with the fixture configuration.
+
+## AF-064 note search
+
+GET `/v1/notes/search` accepts `q` and an optional `limit` from 1 through 50. The default limit is 25. The authenticated account can search current note titles and bodies with case-insensitive terms. Title matches rank ahead of body-only matches. The response includes ordered note summaries and `hasMore`. Edits and restored revisions update search results immediately. Deleted notes are excluded.

@@ -92,3 +92,23 @@ export const attachmentsSchema = z.strictObject({
   items: z.array(attachmentRecordSchema).max(ATTACHMENT_MAX_PER_NOTE),
 });
 export type AttachmentRecord = z.output<typeof attachmentRecordSchema>;
+
+export const noteSearchTextSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(120)
+  .refine((value) => validText(value) && /[\p{L}\p{N}]/u.test(value));
+export const noteSearchQuerySchema = z.strictObject({
+  q: noteSearchTextSchema,
+  limit: z
+    .string()
+    .regex(/^(?:[1-9]|[1-4][0-9]|50)$/)
+    .transform(Number)
+    .optional(),
+});
+export const noteSearchResultSchema = z.strictObject({
+  items: z.array(noteSummarySchema).max(50),
+  hasMore: z.boolean(),
+});
+export type NoteSearchResult = z.output<typeof noteSearchResultSchema>;

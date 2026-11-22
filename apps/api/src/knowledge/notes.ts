@@ -17,6 +17,7 @@ import {
 } from "@nestjs/common";
 import {
   noteCreateSchema,
+  noteSearchQuerySchema,
   noteUpdateSchema,
   noteVersionSchema,
   type NoteHistory,
@@ -24,6 +25,7 @@ import {
   type NoteRevision,
   type NotesPage,
   type NoteSummary,
+  type NoteSearchResult,
 } from "@almostflow/contracts/knowledge";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Pool, PoolClient } from "pg";
@@ -229,6 +231,44 @@ export class NoteController {
           )
         : null;
     return { data: { items, nextCursor } };
+  }
+
+  @Get("search")
+  @Header("Cache-Control", "no-store")
+  async search(
+    @Req() request: IncomingMessage,
+    @Query() raw: Record<string, unknown>,
+  ): Promise<{ data: NoteSearchResult }> {
+    const owner = await this.owner(request);
+    const input = noteSearchQuerySchema.safeParse(raw);
+    if (!input.success) throw invalidRequest();
+    const { q, limit = 25 } = input.data;
+    const { rows } = await this.pool.query<SummaryRow>(
+      `WITH search AS (
+         SELECT plainto_tsquery('pg_catalog.simple', $2) AS query,
+           tsvector_to_array(to_tsvector('pg_catalog.simple', $2)) AS terms
+       )
+       SELECT ${summaryColumns}
+       FROM "Note" CROSS JOIN search
+       WHERE "userId"=$1 AND "deletedAt" IS NULL
+         AND to_tsvector('pg_catalog.simple', "title" || ' ' || "body") @@ search.query
+       ORDER BY (to_tsvector('pg_catalog.simple', "title") @@ search.query) DESC,
+         (tsvector_to_array(to_tsvector('pg_catalog.simple', "title")) && search.terms) DESC,
+         ts_rank(
+           setweight(to_tsvector('pg_catalog.simple', "title"), 'A') ||
+           setweight(to_tsvector('pg_catalog.simple', "body"), 'D'),
+           search.query
+         ) DESC,
+         "updatedAt" DESC, "id" DESC
+       LIMIT $3`,
+      [owner, q, limit + 1],
+    );
+    return {
+      data: {
+        items: rows.slice(0, limit).map(summary),
+        hasMore: rows.length > limit,
+      },
+    };
   }
 
   @Get(":id")

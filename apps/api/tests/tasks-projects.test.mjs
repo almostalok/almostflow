@@ -3835,3 +3835,112 @@ test(
     assert.equal((await data(check, 503)).code, "ATTACHMENTS_UNAVAILABLE");
   },
 );
+
+test(
+  "note search ranks current owner-scoped text and returns a stable bounded result",
+  { skip: !databaseUrl },
+  async (t) => {
+    const { request, account, pool } = await fixture(t);
+    const a = await account();
+    const b = await account();
+    const owner = { token: a.token, expectedOwner: a.userId };
+    const foreign = { token: b.token, expectedOwner: b.userId };
+    const create = async (title, body, credentials = owner) => {
+      const id = randomUUID();
+      await data(
+        await request("/notes", {
+          ...credentials,
+          method: "POST",
+          body: { id, title, body },
+        }),
+        201,
+      );
+      return id;
+    };
+    const search = (q, options = "", credentials = owner) =>
+      request(
+        "/notes/search?q=" + encodeURIComponent(q) + options,
+        credentials,
+      );
+    const result = async (q, options, credentials) => {
+      const page = await data(await search(q, options, credentials), 200);
+      return { ids: page.items.map(({ id }) => id), hasMore: page.hasMore };
+    };
+    const firstTitle = await create("Orchid Field", "");
+    const secondTitle = await create("Orchid Field", "");
+    const bodyOnly = await create("Reference", "orchid field orchid field");
+    const split = await create("Orchid Notebook", "field");
+    const foreignTitle = await create("Orchid Field", "", foreign);
+    await create("Orchids in the field", "", owner);
+
+    await pool.query(
+      'UPDATE "Note" SET "updatedAt"=$3 WHERE "userId"=$1 AND "id"=ANY($2::uuid[])',
+      [a.userId, [firstTitle, secondTitle], "2025-04-01T10:00:00Z"],
+    );
+    const titleOrder = [firstTitle, secondTitle].sort().reverse();
+    assert.deepEqual(await result(" ORCHID field ", "&limit=2"), {
+      ids: titleOrder,
+      hasMore: true,
+    });
+    const all = await result("orchid field");
+    assert.deepEqual(all.ids.slice(0, 2), titleOrder);
+    assert.deepEqual(all.ids.slice(2), [split, bodyOnly]);
+    assert.equal(all.hasMore, false);
+    assert.deepEqual(await result("orchid field", "", foreign), {
+      ids: [foreignTitle],
+      hasMore: false,
+    });
+    assert.deepEqual(await result("unmatched term"), {
+      ids: [],
+      hasMore: false,
+    });
+    for (const [query, options] of [
+      ["", ""],
+      [" ", ""],
+      ["!", ""],
+      ["x".repeat(121), ""],
+      ["bad\0text", ""],
+      ["valid", "&q=another"],
+      ["valid", "&limit=0"],
+      ["valid", "&limit=51"],
+      ["valid", "&unsupported=1"],
+    ]) {
+      assert.equal((await search(query, options)).status, 400);
+    }
+    assert.equal(
+      (await search("orchid", "", { ...owner, expectedOwner: b.userId }))
+        .status,
+      409,
+    );
+    assert.equal((await search("orchid", "", {})).status, 401);
+
+    const notePath = "/notes/" + bodyOnly;
+    await data(
+      await request(notePath, {
+        ...owner,
+        method: "PATCH",
+        version: "1",
+        body: { body: "Iris meadow" },
+      }),
+      200,
+    );
+    assert.ok(!(await result("orchid field")).ids.includes(bodyOnly));
+    assert.deepEqual((await result("iris meadow")).ids, [bodyOnly]);
+    await data(
+      await request(notePath + "/versions/1/restore", {
+        ...owner,
+        method: "POST",
+        version: "2",
+      }),
+      200,
+    );
+    assert.ok((await result("orchid field")).ids.includes(bodyOnly));
+    assert.deepEqual((await result("iris meadow")).ids, []);
+    assert.equal(
+      (await request(notePath, { ...owner, method: "DELETE", version: "3" }))
+        .status,
+      204,
+    );
+    assert.ok(!(await result("orchid field")).ids.includes(bodyOnly));
+  },
+);
