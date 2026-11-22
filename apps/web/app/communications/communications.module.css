@@ -1,0 +1,32 @@
+.layout {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(14rem, 1fr) minmax(0, 2.2fr);
+  align-items: start;
+}
+
+.thread {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.thread h3 {
+  margin: 0;
+}
+
+@media (max-width: 740px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.consent {
+  display: flex;
+  gap: 0.65rem;
+  align-items: center;
+}
+
+.consent input {
+  flex: none;
+}
