@@ -214,11 +214,19 @@
 
 ## AF-072 Typed daily plan proposals
 
-**Status** — Active. AF-071 passed the Copilot fixture review.
+**Status** — Accepted. Browser verification, production web build, and 49 PostgreSQL integration and fixture checks passed. The reviewer verified account deletion after correcting the proposal item foreign key.
 
 **Scope** — Generate and save a typed daily plan proposal for a selected date and time budget using the account's open tasks. Record the task and plan versions observed at generation. Show the proposal and its proposed time allocations without changing the daily plan.
 
 **Acceptance** — Verify bounded input and output, account isolation, deterministic selection, version capture, safe replay, empty backlog handling, and that illustrating the proposal leaves tasks and daily plans unchanged.
+
+## AF-073 Proposal approvals and application
+
+**Status** — Active. AF-072 passed the typed proposals review.
+
+**Scope** — Let the owner approve a reviewed proposal for one specific daily plan draft. Bind the approval to that immutable proposal and expire it with the proposal. Apply an approved proposal at most once after rechecking task versions and the target plan version. Retain normal manual review for the resulting draft.
+
+**Acceptance** — Verify missing, foreign, expired, empty and stale approvals fail closed. Verify concurrent approval and retries, refreshed task and plan state, atomic application, and the owner-confirmed workflow in a signed-in browser.
 
 ## Later tickets
 

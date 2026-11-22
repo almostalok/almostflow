@@ -16,3 +16,9 @@ Use the provider-independent boundary in the [AI architecture](../architecture/A
 The signed-in browser verified creating a conversation, sending two messages, and reopening ordered history after reload. The failure fixture preserved the unsent message and allowed a retry. All 48 integration and fixture checks passed on fresh PostgreSQL with 25 migrations. The production web build, API and contracts builds, and lint passed.
 
 The preview uses deterministic local replies. Production conversations can be read and a live provider is required to generate replies. AF-072 typed proposals is the next active ticket.
+
+## AF-072 review
+
+The signed-in browser verified an empty backlog, ordering open tasks by urgency, bounded time allocations, and reopening a saved proposal after reload. The existing daily plan stayed unchanged. All 49 integration and fixture checks passed on fresh PostgreSQL with 26 migrations. The review caught an account deletion failure caused by the item-to-task foreign key. Deferring that check until commit let both account cascades complete while preserving typed ownership. The production web build, API and contracts builds, lint, and Prisma validation passed.
+
+AF-073 proposal approvals is the next active ticket.
