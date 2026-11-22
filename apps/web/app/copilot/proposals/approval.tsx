@@ -8,6 +8,7 @@ import { useState } from "react";
 import { api } from "../../identity-api";
 import styles from "../../tasks/workspace.module.css";
 import chat from "../copilot.module.css";
+import { ProposalAudit } from "./audit";
 
 function failure(code?: string) {
   switch (code) {
@@ -29,20 +30,25 @@ function failure(code?: string) {
 export function ProposalApproval({
   owner,
   proposal,
+  onRegenerate,
   onChange,
 }: {
   owner: string;
   proposal: DailyPlanProposal;
   onChange: (id: string, approval: Approval) => void;
+  onRegenerate: () => void;
 }) {
   const [busy, setBusy] = useState<"approve" | "apply">();
   const [error, setError] = useState("");
+
   const [notice, setNotice] = useState("");
+  const [auditRevision, setAuditRevision] = useState(0);
   const { approval } = proposal;
 
   async function submit(action: "approve" | "apply") {
     setBusy(action);
     setError("");
+
     setNotice("");
     try {
       const response = await api(
@@ -54,7 +60,8 @@ export function ProposalApproval({
       );
       if (!response.ok) {
         const problem: { error?: { code?: string } } = await response.json();
-        setError(failure(problem.error?.code));
+        const code = problem.error?.code;
+        setError(failure(code));
         return;
       }
       const { data } = await response.json();
@@ -71,63 +78,75 @@ export function ProposalApproval({
     } catch {
       setError(failure());
     } finally {
+      setAuditRevision((current) => current + 1);
       setBusy(undefined);
     }
   }
 
-  if (!proposal.items.length) return null;
+  const audit = (
+    <ProposalAudit
+      owner={owner}
+      proposalId={proposal.id}
+      revision={auditRevision}
+      onRegenerate={approval?.receipt ? undefined : onRegenerate}
+    />
+  );
+  if (!proposal.items.length) return audit;
 
   return (
-    <div className={chat.approval}>
-      <h3>Approval</h3>
-      {error && (
-        <p role="alert" className={styles.notice}>
-          {error}
-        </p>
-      )}
-      {notice && <p role="status">{notice}</p>}
-      {approval?.receipt ? (
-        <p>Applied to draft version {approval.receipt.plan.version}.</p>
-      ) : proposal.basePlanApprovedAt ? (
-        <p>
-          The daily plan was already approved when this proposal was created.
-        </p>
-      ) : (
-        <>
-          <p className={styles.muted}>
-            {proposal.basePlanVersion > 0
-              ? "Applying this proposal replaces the draft for " +
-                proposal.day +
-                "."
-              : "Applying this proposal creates a draft for " +
-                proposal.day +
-                "."}
+    <>
+      <div className={chat.approval}>
+        <h3>Approval</h3>
+        {error && (
+          <p role="alert" className={styles.notice}>
+            {error}
           </p>
-          {approval ? (
-            <button
-              type="button"
-              className={styles.primary}
-              disabled={!!busy}
-              onClick={() => void submit("apply")}
-            >
-              {busy === "apply"
-                ? "Applying…"
-                : proposal.basePlanVersion > 0
-                  ? "Replace daily plan draft"
-                  : "Apply to daily plan draft"}
-            </button>
-          ) : (
-            <button
-              type="button"
-              className={styles.primary}
-              disabled={!!busy}
-              onClick={() => void submit("approve")}
-            >
-              {busy === "approve" ? "Approving…" : "Approve proposal"}
-            </button>
-          )}
-        </>
-      )}
-    </div>
+        )}
+        {notice && <p role="status">{notice}</p>}
+        {approval?.receipt ? (
+          <p>Applied to draft version {approval.receipt.plan.version}.</p>
+        ) : proposal.basePlanApprovedAt ? (
+          <p>
+            The daily plan was already approved when this proposal was created.
+          </p>
+        ) : (
+          <>
+            <p className={styles.muted}>
+              {proposal.basePlanVersion > 0
+                ? "Applying this proposal replaces the draft for " +
+                  proposal.day +
+                  "."
+                : "Applying this proposal creates a draft for " +
+                  proposal.day +
+                  "."}
+            </p>
+            {approval ? (
+              <button
+                type="button"
+                className={styles.primary}
+                disabled={!!busy}
+                onClick={() => void submit("apply")}
+              >
+                {busy === "apply"
+                  ? "Applying…"
+                  : proposal.basePlanVersion > 0
+                    ? "Replace daily plan draft"
+                    : "Apply to daily plan draft"}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className={styles.primary}
+                disabled={!!busy}
+                onClick={() => void submit("approve")}
+              >
+                {busy === "approve" ? "Approving…" : "Approve proposal"}
+              </button>
+            )}
+          </>
+        )}
+      </div>
+      {audit}
+    </>
   );
 }

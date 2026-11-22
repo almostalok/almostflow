@@ -31,6 +31,7 @@ export default function PlanProposals() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const dateField = useRef<HTMLInputElement>(null);
   const pending = useRef<{ id: string; day: string; minutes: number }>(
     undefined,
   );
@@ -170,6 +171,7 @@ export default function PlanProposals() {
               >
                 <label htmlFor="proposal-day">Plan date</label>
                 <input
+                  ref={dateField}
                   id="proposal-day"
                   type="date"
                   required
@@ -247,6 +249,12 @@ export default function PlanProposals() {
                     key={selected.id}
                     owner={view.owner}
                     proposal={selected}
+                    onRegenerate={() => {
+                      setDay(selected.day);
+                      setBudget(String(selected.budgetMinutes));
+                      setError("");
+                      dateField.current?.focus();
+                    }}
                     onChange={(proposalId, approval) =>
                       setView((state) =>
                         state.status === "ready"
