@@ -233,3 +233,9 @@ Loopback development and tests use a deterministic reply fixture. A provider fai
 GET `/v1/copilot/proposals` lists private saved proposals. POST accepts a client-generated `id`, ISO `day`, and a `budgetMinutes` value from 15 through 720. GET on `/v1/copilot/proposals/{id}` retrieves the original proposal and its ordered allocations.
 
 A proposal records the account time zone, the current plan version, and the versions of the open tasks selected for the preview. The selection prioritizes work due by the selected local date, then work without a due date, then future work. Each allocation uses up to 30 minutes. The proposal can be reviewed after its 24-hour approval window expires.
+
+## AF-073 proposal approvals
+
+POST to `/v1/copilot/proposals/{id}/approve` records the owner's explicit approval for that proposal. POST to the same proposal's `/apply` route creates or replaces its target daily plan draft. The server checks proposal expiry, approval, the stored plan version, and the versions and open status of proposed tasks before applying. Existing manually approved plans stay locked.
+
+Applying a proposal returns the saved receipt and resulting draft. Repeating application returns the original receipt, including after expiry. The owner can open the draft in the daily planner to review and approve it as their daily plan.

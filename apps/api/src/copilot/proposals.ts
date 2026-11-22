@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   Header,
+  HttpCode,
   Inject,
   Param,
   Post,
@@ -15,8 +16,11 @@ import {
   dailyPlanProposalCreateSchema,
   type DailyPlanProposal,
   type DailyPlanProposalItem,
+  type DailyPlanProposalApproval,
+  type DailyPlanProposalReceipt,
   type DailyPlanProposalsPage,
 } from "@almostflow/contracts/copilot";
+import type { DailyPlanRecord } from "@almostflow/contracts/execution";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Pool, PoolClient } from "pg";
 import { AUTH_CONFIG } from "../auth/controller.js";
@@ -30,17 +34,27 @@ import { AuthenticatedRequests } from "../auth/requests.js";
 import { AuthStore } from "../auth/store.js";
 import { DATABASE_POOL, transaction } from "../database.js";
 import { requireExpectedOwner, requireJson } from "../execution/controller.js";
+import {
+  claimDailyPlanDraft,
+  replaceDailyPlanItems,
+} from "../execution/plans.js";
 import { listCursor, pageInputs } from "../knowledge/notes.js";
 
 type ProposalRow = Omit<
   DailyPlanProposal,
-  "createdAt" | "expiresAt" | "basePlanApprovedAt" | "items"
+  "createdAt" | "expiresAt" | "basePlanApprovedAt" | "items" | "approval"
 > & {
   createdAt: Date;
   expiresAt: Date;
   basePlanApprovedAt: Date | null;
 };
-type ProposalReadRow = ProposalRow & { items: DailyPlanProposalItem[] };
+type ApprovalRow = {
+  approvedAt: Date | null;
+  appliedAt: Date | null;
+  appliedPlan: DailyPlanRecord | null;
+};
+type ProposalReadRow = ProposalRow &
+  ApprovalRow & { items: DailyPlanProposalItem[] };
 type ProposalKey = [userId: string, proposalId: string];
 
 const fields = `p."id", to_char(p."day", 'YYYY-MM-DD') AS "day", p."timezone", p."budgetMinutes",
@@ -53,12 +67,30 @@ const itemsField = `COALESCE((
   FROM "DailyPlanProposalItem" i WHERE i."userId"=p."userId" AND i."proposalId"=p."id"
 ), '[]'::jsonb) AS "items"`;
 
-function record(row: ProposalReadRow): DailyPlanProposal {
+const approvalFields = 'a."approvedAt", a."appliedAt", a."appliedPlan"';
+const approvalJoin = `LEFT JOIN "DailyPlanProposalApproval" a
+  ON a."userId"=p."userId" AND a."proposalId"=p."id"`;
+
+function record({
+  approvedAt,
+  appliedAt,
+  appliedPlan,
+  ...row
+}: ProposalReadRow): DailyPlanProposal {
   return {
     ...row,
     createdAt: row.createdAt.toISOString(),
     expiresAt: row.expiresAt.toISOString(),
     basePlanApprovedAt: row.basePlanApprovedAt?.toISOString() ?? null,
+    approval: approvedAt
+      ? {
+          approvedAt: approvedAt.toISOString(),
+          receipt:
+            appliedAt && appliedPlan
+              ? { appliedAt: appliedAt.toISOString(), plan: appliedPlan }
+              : null,
+        }
+      : null,
   };
 }
 function missing() {
@@ -71,11 +103,58 @@ async function readProposal(
   const {
     rows: [row],
   } = await db.query<ProposalReadRow>(
-    `SELECT ${fields}, ${itemsField} FROM "DailyPlanProposal" p WHERE p."userId"=$1 AND p."id"=$2`,
+    `SELECT ${fields}, ${itemsField}, ${approvalFields} FROM "DailyPlanProposal" p ${approvalJoin} WHERE p."userId"=$1 AND p."id"=$2`,
     key,
   );
   if (!row) throw missing();
   return record(row);
+}
+
+async function lockProposal(client: PoolClient, key: ProposalKey) {
+  const result = await client.query(
+    'SELECT 1 FROM "DailyPlanProposal" WHERE "userId"=$1 AND "id"=$2 FOR UPDATE',
+    key,
+  );
+  if (!result.rowCount) throw missing();
+  return readProposal(client, key);
+}
+async function eligibleAt(
+  client: PoolClient,
+  proposal: DailyPlanProposal,
+): Promise<Date> {
+  const {
+    rows: [{ now }],
+  } = await client.query<{ now: Date }>("SELECT clock_timestamp() AS now");
+  if (now >= new Date(proposal.expiresAt)) {
+    throw authError(
+      409,
+      "PROPOSAL_EXPIRED",
+      "This proposal has expired. Generate a new proposal.",
+    );
+  }
+  return now;
+}
+function requireApplicable(proposal: DailyPlanProposal) {
+  if (!proposal.items.length) {
+    throw authError(
+      409,
+      "PROPOSAL_EMPTY",
+      "This proposal does not contain any tasks.",
+    );
+  }
+  if (
+    proposal.basePlanApprovedAt ||
+    proposal.basePlanVersion >= 2_147_483_647
+  ) {
+    throw stalePlan();
+  }
+}
+function stalePlan() {
+  return authError(
+    409,
+    "PROPOSAL_PLAN_STALE",
+    "The target daily plan changed or is already approved.",
+  );
 }
 
 async function allocate(
@@ -133,7 +212,7 @@ export class DailyPlanProposalController {
     const { limit, cursor } = pageInputs(raw, 50, 50);
     const [createdAt, id] = listCursor(cursor);
     const { rows } = await this.pool.query<ProposalReadRow>(
-      `SELECT ${fields}, ${itemsField} FROM "DailyPlanProposal" p
+      `SELECT ${fields}, ${itemsField}, ${approvalFields} FROM "DailyPlanProposal" p ${approvalJoin}
        WHERE p."userId"=$1 AND ($2::timestamptz IS NULL OR (p."createdAt",p."id") < ($2::timestamptz,$3::uuid))
        ORDER BY p."createdAt" DESC, p."id" DESC LIMIT $4`,
       [user.id, createdAt, id, limit + 1],
@@ -216,7 +295,101 @@ export class DailyPlanProposalController {
           ],
         );
       }
-      return { data: record({ ...proposal, items }) };
+      return {
+        data: record({
+          ...proposal,
+          items,
+          approvedAt: null,
+          appliedAt: null,
+          appliedPlan: null,
+        }),
+      };
+    });
+  }
+
+  @Post(":id/approve")
+  @HttpCode(200)
+  @Header("Cache-Control", "no-store")
+  async approve(
+    @Req() request: IncomingMessage,
+    @Param("id") id: string,
+  ): Promise<{ data: DailyPlanProposalApproval }> {
+    const user = await this.owner(request, true);
+    if (!validSessionId(id)) throw missing();
+    const key: ProposalKey = [user.id, id];
+    return transaction(this.pool, async (client) => {
+      const proposal = await lockProposal(client, key);
+      if (proposal.approval?.receipt) return { data: proposal.approval };
+      const now = await eligibleAt(client, proposal);
+      if (proposal.approval) return { data: proposal.approval };
+      requireApplicable(proposal);
+      await client.query(
+        'INSERT INTO "DailyPlanProposalApproval" ("userId","proposalId","approvedAt") VALUES ($1,$2,$3)',
+        [...key, now],
+      );
+      return { data: { approvedAt: now.toISOString(), receipt: null } };
+    });
+  }
+
+  @Post(":id/apply")
+  @HttpCode(200)
+  @Header("Cache-Control", "no-store")
+  async apply(
+    @Req() request: IncomingMessage,
+    @Param("id") id: string,
+  ): Promise<{ data: DailyPlanProposalReceipt }> {
+    const user = await this.owner(request, true);
+    if (!validSessionId(id)) throw missing();
+    const key: ProposalKey = [user.id, id];
+    return transaction(this.pool, async (client) => {
+      const proposal = await lockProposal(client, key);
+      if (!proposal.approval) {
+        throw authError(
+          409,
+          "PROPOSAL_APPROVAL_REQUIRED",
+          "Review and approve this proposal before applying it.",
+        );
+      }
+      if (proposal.approval.receipt) return { data: proposal.approval.receipt };
+      await eligibleAt(client, proposal);
+      requireApplicable(proposal);
+
+      const planKey: [string, string] = [user.id, proposal.day];
+      const draft = await claimDailyPlanDraft(
+        client,
+        planKey,
+        proposal.timezone,
+        proposal.basePlanVersion,
+      );
+      if (!draft) throw stalePlan();
+      const tasks = await client.query(
+        `SELECT t."id" FROM "DailyPlanProposalItem" i
+         JOIN "Task" t ON t."userId"=i."userId" AND t."id"=i."taskId"
+         WHERE i."userId"=$1 AND i."proposalId"=$2 AND t."deletedAt" IS NULL
+           AND t."status"='OPEN' AND t."version"=i."taskVersion"
+         ORDER BY t."id" FOR SHARE OF t`,
+        key,
+      );
+      if (tasks.rowCount !== proposal.items.length) {
+        throw authError(
+          409,
+          "PROPOSAL_TASKS_STALE",
+          "A task in the proposal changed. Generate a new proposal.",
+        );
+      }
+
+      const appliedAt = await eligibleAt(client, proposal);
+      const items = await replaceDailyPlanItems(
+        client,
+        planKey,
+        proposal.items,
+      );
+      const plan: DailyPlanRecord = { ...draft, approvedAt: null, items };
+      await client.query(
+        'UPDATE "DailyPlanProposalApproval" SET "appliedAt"=$3,"appliedPlan"=$4 WHERE "userId"=$1 AND "proposalId"=$2',
+        [...key, appliedAt, JSON.stringify(plan)],
+      );
+      return { data: { appliedAt: appliedAt.toISOString(), plan } };
     });
   }
 }

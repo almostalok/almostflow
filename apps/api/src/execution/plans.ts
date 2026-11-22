@@ -74,6 +74,54 @@ export async function readDailyPlan(
   };
 }
 
+export async function claimDailyPlanDraft(
+  client: PoolClient,
+  key: [string, string],
+  timezone: string,
+  version: number,
+): Promise<PlanRow | undefined> {
+  const result =
+    version === 0
+      ? await client.query<PlanRow>(
+          `INSERT INTO "DailyPlan" ("userId", "day", "timezone") VALUES ($1, $2, $3)
+         ON CONFLICT DO NOTHING RETURNING ${fields}`,
+          [...key, timezone],
+        )
+      : await client.query<PlanRow>(
+          `UPDATE "DailyPlan" SET "version" = "version" + 1
+         WHERE "userId" = $1 AND "day" = $2 AND "version" = $3 AND "approvedAt" IS NULL RETURNING ${fields}`,
+          [...key, version],
+        );
+  return result.rows[0];
+}
+
+export async function replaceDailyPlanItems(
+  client: PoolClient,
+  key: [string, string],
+  planned: Pick<
+    DailyPlanRecord["items"][number],
+    "taskId" | "plannedMinutes"
+  >[],
+) {
+  await client.query(
+    'DELETE FROM "DailyPlanItem" WHERE "userId" = $1 AND "day" = $2',
+    key,
+  );
+  if (planned.length) {
+    await client.query(
+      `INSERT INTO "DailyPlanItem" ("userId", "day", "taskId", "plannedMinutes", "position")
+       SELECT $1, $2, item."taskId", item.minutes, item.position
+       FROM unnest($3::uuid[], $4::int[]) WITH ORDINALITY AS item("taskId", minutes, position)`,
+      [
+        ...key,
+        planned.map(({ taskId }) => taskId),
+        planned.map(({ plannedMinutes }) => plannedMinutes),
+      ],
+    );
+  }
+  return items(client, key);
+}
+
 @Controller("v1/daily-plans")
 export class DailyPlanController {
   private readonly auth: AuthenticatedRequests;
@@ -118,19 +166,12 @@ export class DailyPlanController {
     const key: [string, string] = [user.id, planDate(day)];
     return transaction(this.pool, async (client) => {
       const { version, items: planned } = input.data;
-      const result =
-        version === 0
-          ? await client.query<PlanRow>(
-              `INSERT INTO "DailyPlan" ("userId", "day", "timezone") VALUES ($1, $2, $3)
-           ON CONFLICT DO NOTHING RETURNING ${fields}`,
-              [...key, user.timezone ?? "UTC"],
-            )
-          : await client.query<PlanRow>(
-              `UPDATE "DailyPlan" SET "version" = "version" + 1
-           WHERE "userId" = $1 AND "day" = $2 AND "version" = $3 AND "approvedAt" IS NULL RETURNING ${fields}`,
-              [...key, version],
-            );
-      const plan = result.rows[0];
+      const plan = await claimDailyPlanDraft(
+        client,
+        key,
+        user.timezone ?? "UTC",
+        version,
+      );
       if (!plan) throw conflict();
       const taskIds = planned.map(({ taskId }) => taskId);
       const owned = await client.query(
@@ -144,23 +185,12 @@ export class DailyPlanController {
           "A task in the plan could not be found.",
         );
       }
-      await client.query(
-        'DELETE FROM "DailyPlanItem" WHERE "userId" = $1 AND "day" = $2',
-        key,
-      );
-      if (planned.length) {
-        await client.query(
-          `INSERT INTO "DailyPlanItem" ("userId", "day", "taskId", "plannedMinutes", "position")
-           SELECT $1, $2, item."taskId", item.minutes, item.position
-           FROM unnest($3::uuid[], $4::int[]) WITH ORDINALITY AS item("taskId", minutes, position)`,
-          [
-            ...key,
-            taskIds,
-            planned.map(({ plannedMinutes }) => plannedMinutes),
-          ],
-        );
-      }
-      return { data: { ...plan, items: await items(client, key) } };
+      return {
+        data: {
+          ...plan,
+          items: await replaceDailyPlanItems(client, key, planned),
+        },
+      };
     });
   }
 

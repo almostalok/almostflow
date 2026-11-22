@@ -4402,3 +4402,308 @@ test(
     );
   },
 );
+
+test(
+  "proposal approval is owner-bound and concurrent application records one immutable draft receipt",
+  { skip: !databaseUrl },
+  async (t) => {
+    const { request, account, pool } = await fixture(t);
+    const a = await account();
+    const b = await account();
+    const owner = { token: a.token, expectedOwner: a.userId };
+    const foreign = { token: b.token, expectedOwner: b.userId };
+    const home = "/copilot/proposals";
+    const day = "2036-02-25";
+    const plan = "/daily-plans/" + day;
+    const createTask = async (title) =>
+      data(
+        await request("/tasks", {
+          ...owner,
+          method: "POST",
+          body: { id: randomUUID(), title },
+        }),
+        201,
+      );
+    const task = await createTask("Draft deliverable");
+    const create = async (budgetMinutes = 15) =>
+      data(
+        await request(home, {
+          ...owner,
+          method: "POST",
+          body: { id: randomUUID(), day, budgetMinutes },
+        }),
+        201,
+      );
+    const proposal = await create();
+    const other = await create(45);
+    const path = home + "/" + proposal.id;
+    const post = (action, auth = owner, base = path) =>
+      request(base + "/" + action, { ...auth, method: "POST" });
+    const readPlan = async () => data(await request(plan, owner), 200);
+    for (const verb of ["approve", "apply"]) {
+      assert.equal((await post(verb, foreign)).status, 404);
+      assert.equal(
+        (await post(verb, owner, home + "/" + randomUUID())).status,
+        404,
+      );
+      assert.equal((await post(verb, {})).status, 403);
+      assert.equal((await post(verb, { requestOrigin: origin })).status, 401);
+      assert.equal(
+        (await post(verb, { ...owner, expectedOwner: b.userId })).status,
+        409,
+      );
+    }
+    assert.equal(
+      (await data(await post("apply"), 409)).code,
+      "PROPOSAL_APPROVAL_REQUIRED",
+    );
+    assert.equal((await readPlan()).version, 0);
+
+    const approvals = await Promise.all([post("approve"), post("approve")]);
+    const approved = await data(approvals[0], 200);
+    assert.deepEqual(await data(approvals[1], 200), approved);
+    assert.ok(approved.approvedAt);
+    assert.equal(approved.receipt, null);
+    assert.equal((await readPlan()).version, 0);
+    assert.equal(
+      (await data(await post("apply", owner, home + "/" + other.id), 409)).code,
+      "PROPOSAL_APPROVAL_REQUIRED",
+    );
+
+    const results = await Promise.all([post("apply"), post("apply")]);
+    const receipt = await data(results[0], 200);
+    assert.deepEqual(await data(results[1], 200), receipt);
+    assert.ok(Date.parse(receipt.appliedAt) >= Date.parse(approved.approvedAt));
+    assert.deepEqual(receipt.plan, {
+      day,
+      timezone: "UTC",
+      version: 1,
+      approvedAt: null,
+      items: [{ taskId: task.id, title: task.title, plannedMinutes: 15 }],
+    });
+    assert.deepEqual(await readPlan(), receipt.plan);
+    assert.deepEqual((await data(await request(path, owner), 200)).approval, {
+      ...approved,
+      receipt,
+    });
+    assert.deepEqual(
+      (await data(await request(home, owner), 200)).items.find(
+        (item) => item.id === proposal.id,
+      ).approval,
+      { ...approved, receipt },
+    );
+
+    const changed = await data(
+      await request(plan, {
+        ...owner,
+        method: "PUT",
+        body: { version: 1, items: [{ taskId: task.id, plannedMinutes: 45 }] },
+      }),
+      200,
+    );
+    const reviewed = await data(
+      await request(plan + "/approve", {
+        ...owner,
+        method: "POST",
+        body: { version: changed.version },
+      }),
+      200,
+    );
+    assert.ok(reviewed.approvedAt);
+    await pool.query(
+      'UPDATE "DailyPlanProposal" SET "createdAt"=clock_timestamp()-interval \'2 days\',"expiresAt"=clock_timestamp()-interval \'1 day\' WHERE "userId"=$1 AND "id"=$2',
+      [a.userId, proposal.id],
+    );
+    assert.deepEqual(await data(await post("apply"), 200), receipt);
+    assert.deepEqual(await data(await post("approve"), 200), {
+      ...approved,
+      receipt,
+    });
+    assert.deepEqual(await readPlan(), reviewed);
+  },
+);
+
+test(
+  "proposal approval rejects empty, expired and stale state and application rolls back on failure",
+  { skip: !databaseUrl },
+  async (t) => {
+    const { request, account, pool } = await fixture(t);
+    const a = await account();
+    const owner = { token: a.token, expectedOwner: a.userId };
+    const home = "/copilot/proposals";
+    const create = async (day) =>
+      data(
+        await request(home, {
+          ...owner,
+          method: "POST",
+          body: { id: randomUUID(), day, budgetMinutes: 720 },
+        }),
+        201,
+      );
+    const approvalAction = (p, action) =>
+      request(home + "/" + p.id + "/" + action, { ...owner, method: "POST" });
+    const refresh = (p) => request(home + "/" + p.id, owner);
+    const approve = async (p) => data(await approvalAction(p, "approve"), 200);
+    const apply = (p) => approvalAction(p, "apply");
+    const getPlan = async (day) =>
+      data(await request("/daily-plans/" + day, owner), 200);
+    const savePlan = async (day, version, items) =>
+      data(
+        await request("/daily-plans/" + day, {
+          ...owner,
+          method: "PUT",
+          body: { version, items },
+        }),
+        200,
+      );
+    const newTask = async () =>
+      data(
+        await request("/tasks", {
+          ...owner,
+          method: "POST",
+          body: { id: randomUUID(), title: "Run review" },
+        }),
+        201,
+      );
+    const expire = (p) =>
+      pool.query(
+        'UPDATE "DailyPlanProposal" SET "createdAt"=clock_timestamp()-interval \'2 days\',"expiresAt"=clock_timestamp()-interval \'1 day\' WHERE "userId"=$1 AND "id"=$2',
+        [a.userId, p.id],
+      );
+    const empty = await create("2036-04-01");
+    assert.equal(
+      (await data(await approvalAction(empty, "approve"), 409)).code,
+      "PROPOSAL_EMPTY",
+    );
+    assert.equal((await data(await refresh(empty), 200)).approval, null);
+
+    const original = await newTask();
+    const alreadyExpired = await create("2036-04-02");
+    await expire(alreadyExpired);
+    assert.equal(
+      (await data(await approvalAction(alreadyExpired, "approve"), 409)).code,
+      "PROPOSAL_EXPIRED",
+    );
+    const expiringApproval = await create("2036-04-03");
+    await approve(expiringApproval);
+    await expire(expiringApproval);
+    assert.equal(
+      (await data(await apply(expiringApproval), 409)).code,
+      "PROPOSAL_EXPIRED",
+    );
+    assert.equal(
+      (await data(await approvalAction(expiringApproval, "approve"), 409)).code,
+      "PROPOSAL_EXPIRED",
+    );
+    assert.equal((await getPlan(expiringApproval.day)).version, 0);
+
+    const revised = await create("2036-04-04");
+    await approve(revised);
+    const edited = await data(
+      await request("/tasks/" + original.id, {
+        ...owner,
+        method: "PATCH",
+        version: original.version,
+        body: { title: "Edited title" },
+      }),
+      200,
+    );
+    assert.equal(
+      (await data(await apply(revised), 409)).code,
+      "PROPOSAL_TASKS_STALE",
+    );
+    assert.equal((await getPlan(revised.day)).version, 0);
+
+    const finished = await create("2036-04-05");
+    await approve(finished);
+    await data(
+      await request("/tasks/" + edited.id + "/complete", {
+        ...owner,
+        method: "POST",
+        version: edited.version,
+      }),
+      200,
+    );
+    assert.equal(
+      (await data(await apply(finished), 409)).code,
+      "PROPOSAL_TASKS_STALE",
+    );
+    assert.equal((await getPlan(finished.day)).version, 0);
+
+    const removed = await newTask();
+    const deletion = await create("2036-04-06");
+    await approve(deletion);
+    assert.equal(
+      (
+        await request("/tasks/" + removed.id, {
+          ...owner,
+          method: "DELETE",
+          version: removed.version,
+        })
+      ).status,
+      204,
+    );
+    assert.equal(
+      (await data(await apply(deletion), 409)).code,
+      "PROPOSAL_TASKS_STALE",
+    );
+    assert.equal((await getPlan(deletion.day)).version, 0);
+
+    const finalTask = await newTask();
+    const planDay = "2036-04-07";
+    const initial = await savePlan(planDay, 0, [
+      { taskId: finalTask.id, plannedMinutes: 20 },
+    ]);
+    const stale = await create(planDay);
+    await approve(stale);
+    const manual = await savePlan(planDay, initial.version, [
+      { taskId: finalTask.id, plannedMinutes: 50 },
+    ]);
+    assert.equal(
+      (await data(await apply(stale), 409)).code,
+      "PROPOSAL_PLAN_STALE",
+    );
+    assert.deepEqual(await getPlan(planDay), manual);
+    const beforeApproval = await create(planDay);
+    await approve(beforeApproval);
+    const reviewed = await data(
+      await request("/daily-plans/" + planDay + "/approve", {
+        ...owner,
+        method: "POST",
+        body: { version: manual.version },
+      }),
+      200,
+    );
+    assert.equal(
+      (await data(await apply(beforeApproval), 409)).code,
+      "PROPOSAL_PLAN_STALE",
+    );
+    const alreadyReviewed = await create(planDay);
+    assert.equal(
+      (await data(await approvalAction(alreadyReviewed, "approve"), 409)).code,
+      "PROPOSAL_PLAN_STALE",
+    );
+    assert.deepEqual(await getPlan(planDay), reviewed);
+
+    const recover = await create("2036-04-08");
+    const granted = await approve(recover);
+    await pool.query(
+      'ALTER TABLE "DailyPlanItem" ADD CONSTRAINT "reject_fixture_proposal_apply" CHECK ("day" <> DATE \'2036-04-08\')',
+    );
+    try {
+      assert.equal((await apply(recover)).status, 500);
+      assert.equal((await getPlan(recover.day)).version, 0);
+      assert.deepEqual(
+        (await data(await refresh(recover), 200)).approval,
+        granted,
+      );
+    } finally {
+      await pool.query(
+        'ALTER TABLE "DailyPlanItem" DROP CONSTRAINT "reject_fixture_proposal_apply"',
+      );
+    }
+    const recovered = await data(await apply(recover), 200);
+    assert.equal(recovered.plan.version, 1);
+    assert.deepEqual(await getPlan(recover.day), recovered.plan);
+  },
+);

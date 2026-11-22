@@ -707,16 +707,17 @@ model CopilotTurn {
 }
 
 model DailyPlanProposal {
-  userId             String                  @db.Uuid
-  id                 String                  @db.Uuid
-  day                DateTime                @db.Date
+  approval           DailyPlanProposalApproval?
+  userId             String                     @db.Uuid
+  id                 String                     @db.Uuid
+  day                DateTime                   @db.Date
   timezone           String
   budgetMinutes      Int
   basePlanVersion    Int
-  basePlanApprovedAt DateTime?               @db.Timestamptz(3)
-  createdAt          DateTime                @default(now()) @db.Timestamptz(3)
-  expiresAt          DateTime                @default(dbgenerated("(CURRENT_TIMESTAMP + '24:00:00'::interval)")) @db.Timestamptz(3)
-  user               User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  basePlanApprovedAt DateTime?                  @db.Timestamptz(3)
+  createdAt          DateTime                   @default(now()) @db.Timestamptz(3)
+  expiresAt          DateTime                   @default(dbgenerated("(CURRENT_TIMESTAMP + '24:00:00'::interval)")) @db.Timestamptz(3)
+  user               User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
   items              DailyPlanProposalItem[]
 
   @@id([userId, id])
@@ -737,4 +738,15 @@ model DailyPlanProposalItem {
   @@id([userId, proposalId, taskId])
   @@unique([userId, proposalId, position])
   @@index([userId, taskId])
+}
+
+model DailyPlanProposalApproval {
+  userId      String            @db.Uuid
+  proposalId  String            @db.Uuid
+  approvedAt  DateTime          @db.Timestamptz(3)
+  appliedAt   DateTime?         @db.Timestamptz(3)
+  appliedPlan Json?
+  proposal    DailyPlanProposal @relation(fields: [userId, proposalId], references: [userId, id], onDelete: Cascade)
+
+  @@id([userId, proposalId])
 }
