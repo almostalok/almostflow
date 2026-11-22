@@ -408,6 +408,7 @@ export default function Notes() {
           <Link href="/today">Today</Link>
           <Link href="/tasks">Tasks</Link>
           <Link href="/collections">Collections</Link>
+          <Link href="/notes/search">Search notes</Link>
           <Link href="/">Account</Link>
         </nav>
       </header>
