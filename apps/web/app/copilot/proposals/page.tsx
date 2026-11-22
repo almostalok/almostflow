@@ -14,6 +14,7 @@ import { readAll } from "../../execution-pages";
 import { api, session } from "../../identity-api";
 import styles from "../../tasks/workspace.module.css";
 import chat from "../copilot.module.css";
+import { ProposalApproval } from "./approval";
 
 type View =
   | { status: "loading" | "signedOut" | "error" }
@@ -96,10 +97,17 @@ export default function PlanProposals() {
       });
       if (!response.ok) throw new Error("Proposal creation failed");
       const data = dailyPlanProposalSchema.parse((await response.json()).data);
-      setView({
-        ...view,
-        proposals: [data, ...view.proposals.filter(({ id }) => id !== data.id)],
-      });
+      setView((state) =>
+        state.status === "ready"
+          ? {
+              ...state,
+              proposals: [
+                data,
+                ...state.proposals.filter(({ id }) => id !== data.id),
+              ],
+            }
+          : state,
+      );
       setActive(data.id);
       pending.current = undefined;
       setNotice("Plan proposal created.");
@@ -235,6 +243,25 @@ export default function PlanProposals() {
                   ) : (
                     <p>No open tasks available for this proposal.</p>
                   )}
+                  <ProposalApproval
+                    key={selected.id}
+                    owner={view.owner}
+                    proposal={selected}
+                    onChange={(proposalId, approval) =>
+                      setView((state) =>
+                        state.status === "ready"
+                          ? {
+                              ...state,
+                              proposals: state.proposals.map((proposal) =>
+                                proposal.id === proposalId
+                                  ? { ...proposal, approval }
+                                  : proposal,
+                              ),
+                            }
+                          : state,
+                      )
+                    }
+                  />
                   <p>
                     <Link href={"/plan?day=" + selected.day}>
                       View daily plan
