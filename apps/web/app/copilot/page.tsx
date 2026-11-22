@@ -283,6 +283,7 @@ export default function Copilot() {
         <nav className={styles.controls} aria-label="Workspace">
           <Link href="/today">Today</Link>
           <Link href="/notes">Notes</Link>
+          <Link href="/copilot/proposals">Plan proposals</Link>
           <Link href="/">Account</Link>
         </nav>
       </header>
