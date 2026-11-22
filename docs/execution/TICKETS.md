@@ -206,11 +206,19 @@
 
 ## AF-071 Copilot conversations
 
-**Status** — Active. Sprint 06 passed the Knowledge review.
+**Status** — Accepted with a local provider fixture. Browser verification, production web build, and 48 PostgreSQL integration and fixture checks passed.
 
 **Scope** — Persist private conversations, submit messages, and surface replies from a provider-neutral gateway. Use a deterministic loopback fixture for development and review. Start with explicit user messages and a read-only Copilot flow.
 
 **Acceptance** — Verify two-account isolation, retry-safe message submissions, ordered history, provider failures, and an accessible signed-in conversation flow.
+
+## AF-072 Typed daily plan proposals
+
+**Status** — Active. AF-071 passed the Copilot fixture review.
+
+**Scope** — Generate and save a typed daily plan proposal for a selected date and time budget using the account's open tasks. Record the task and plan versions observed at generation. Show the proposal and its proposed time allocations without changing the daily plan.
+
+**Acceptance** — Verify bounded input and output, account isolation, deterministic selection, version capture, safe replay, empty backlog handling, and that illustrating the proposal leaves tasks and daily plans unchanged.
 
 ## Later tickets
 
