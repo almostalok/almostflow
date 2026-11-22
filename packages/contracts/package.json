@@ -10,7 +10,8 @@
     "./analytics": "./dist/analytics.js",
     "./health": "./dist/health.js",
     "./knowledge": "./dist/knowledge.js",
-    "./copilot": "./dist/copilot.js"
+    "./copilot": "./dist/copilot.js",
+    "./communications": "./dist/communications.js"
   },
   "types": "./dist/identity.d.ts",
   "scripts": {

@@ -4867,3 +4867,199 @@ test(
     );
   },
 );
+
+test(
+  "Gmail metadata is consent-scoped, isolated, refreshed atomically and erased on revocation",
+  { skip: !databaseUrl },
+  async (t) => {
+    const { request, account, pool } = await fixture(t, {
+      GMAIL_METADATA_FIXTURE: "ON",
+      AUTH_ACCESS_SECRET: "gmail-metadata-consent-fixture-secret",
+    });
+    const a = await account();
+    const b = await account();
+    const owner = { token: a.token, expectedOwner: a.userId };
+    const other = { token: b.token, expectedOwner: b.userId };
+    const mailbox = "/communications/gmail";
+    const view = (credentials, api = request) => api(mailbox, credentials);
+    const consent = (credentials, version, scope, api = request) =>
+      api(mailbox + "/consent", {
+        ...credentials,
+        method: "PUT",
+        body: { version, scope },
+      });
+    const refresh = (credentials, api = request) =>
+      api(mailbox + "/refresh", { ...credentials, method: "POST" });
+    const state = (available, version = "0") => ({
+      available,
+      version,
+      consent: null,
+      lastRefreshedAt: null,
+      threads: [],
+    });
+
+    assert.deepEqual(await data(await view(owner), 200), state(true));
+    assert.deepEqual(await data(await view(other), 200), state(true));
+    assert.equal((await view(owner)).headers.get("cache-control"), "no-store");
+    assert.equal((await view({})).status, 401);
+    assert.equal(
+      (await view({ ...owner, expectedOwner: b.userId })).status,
+      409,
+    );
+    assert.equal(
+      (await data(await refresh(owner), 409)).code,
+      "GMAIL_CONSENT_REQUIRED",
+    );
+    assert.equal((await consent(owner, "0", "GMAIL_SEND")).status, 400);
+    assert.equal((await consent(owner, 0, "THREAD_METADATA")).status, 400);
+    assert.equal((await consent(owner, "01", "THREAD_METADATA")).status, 400);
+
+    const grants = await Promise.all([
+      consent(owner, "0", "THREAD_METADATA"),
+      consent(owner, "0", "THREAD_METADATA"),
+    ]);
+    const granted = await data(grants[0], 200);
+    assert.deepEqual(await data(grants[1], 200), granted);
+    assert.equal(granted.version, "1");
+    assert.deepEqual(granted.consent.scope, "THREAD_METADATA");
+    assert.ok(granted.consent.grantedAt);
+    assert.deepEqual(granted.threads, []);
+    assert.equal(granted.lastRefreshedAt, null);
+    assert.equal(
+      (await data(await consent(owner, "0", null), 409)).code,
+      "GMAIL_CONSENT_CONFLICT",
+    );
+
+    const refreshed = await Promise.all([refresh(owner), refresh(owner)]);
+    const first = await data(refreshed[0], 200);
+    const repeated = await data(refreshed[1], 200);
+    assert.ok(first.lastRefreshedAt);
+    assert.equal(first.version, granted.version);
+    assert.deepEqual(first.consent, granted.consent);
+    assert.equal(first.threads.length, 3);
+    assert.deepEqual(first.threads, repeated.threads);
+    assert.equal(
+      new Set(first.threads.map(({ threadId }) => threadId)).size,
+      3,
+    );
+    assert.deepEqual(
+      first.threads.map(({ receivedAt }) => receivedAt),
+      first.threads
+        .map(({ receivedAt }) => receivedAt)
+        .sort()
+        .reverse(),
+    );
+    for (const thread of first.threads) {
+      assert.deepEqual(Object.keys(thread).sort(), [
+        "messageCount",
+        "receivedAt",
+        "sender",
+        "subject",
+        "threadId",
+        "unread",
+      ]);
+      assert.match(thread.sender, /@example\.test$/);
+    }
+    assert.deepEqual(await data(await view(other), 200), state(true));
+    assert.equal(
+      (await data(await refresh(other), 409)).code,
+      "GMAIL_CONSENT_REQUIRED",
+    );
+
+    const firstThread = first.threads[0];
+    await pool.query(
+      'UPDATE "GmailMetadataThread" SET "subject"=$3 WHERE "userId"=$1 AND "threadId"=$2',
+      [a.userId, firstThread.threadId, "Saved test snapshot"],
+    );
+    const beforeFailed = await data(await view(owner), 200);
+    await pool.query(
+      `ALTER TABLE "GmailMetadataThread" ADD CONSTRAINT "reject_fixture_gmail_snapshot"
+     CHECK ("userId" <> '${a.userId}'::uuid OR "threadId" <> 'fixture-weekly-review' OR "subject" = 'Saved test snapshot')`,
+    );
+    try {
+      assert.equal((await refresh(owner)).status, 500);
+      assert.deepEqual(await data(await view(owner), 200), beforeFailed);
+    } finally {
+      await pool.query(
+        'ALTER TABLE "GmailMetadataThread" DROP CONSTRAINT "reject_fixture_gmail_snapshot"',
+      );
+    }
+    assert.deepEqual(
+      (await data(await refresh(owner), 200)).threads,
+      first.threads,
+    );
+
+    await data(await consent(other, "0", "THREAD_METADATA"), 200);
+    assert.deepEqual(
+      (await data(await refresh(other), 200)).threads,
+      first.threads,
+    );
+    const disabled = await startApi(t, {
+      GMAIL_METADATA_FIXTURE: undefined,
+      AUTH_ACCESS_SECRET: "gmail-metadata-consent-fixture-secret",
+    });
+    const hidden = await data(await view(owner, disabled), 200);
+    assert.equal(hidden.available, false);
+    assert.equal(hidden.version, "1");
+    assert.deepEqual(hidden.threads, []);
+    assert.equal(hidden.lastRefreshedAt, null);
+    assert.equal(
+      (await data(await refresh(owner, disabled), 503)).code,
+      "GMAIL_UNAVAILABLE",
+    );
+    assert.equal(
+      (await data(await consent(owner, "1", "THREAD_METADATA", disabled), 503))
+        .code,
+      "GMAIL_UNAVAILABLE",
+    );
+    assert.deepEqual(
+      await data(await consent(owner, "1", null, disabled), 200),
+      state(false, "2"),
+    );
+    assert.deepEqual(
+      await data(await consent(owner, "1", null), 200),
+      state(true, "2"),
+    );
+    assert.deepEqual(await data(await view(owner), 200), state(true, "2"));
+    assert.equal(
+      (await data(await consent(owner, "0", "THREAD_METADATA"), 409)).code,
+      "GMAIL_CONSENT_CONFLICT",
+    );
+    assert.equal(
+      (await data(await refresh(owner), 409)).code,
+      "GMAIL_CONSENT_REQUIRED",
+    );
+    assert.deepEqual(
+      (await data(await view(other), 200)).threads,
+      first.threads,
+    );
+    const { rows } = await pool.query(
+      'SELECT "userId", COUNT(*)::int AS count FROM "GmailMetadataThread" WHERE "userId"=ANY($1::uuid[]) GROUP BY "userId"',
+      [[a.userId, b.userId]],
+    );
+    assert.deepEqual(rows, [{ userId: b.userId, count: 3 }]);
+
+    const production = await startApi(t, {
+      NODE_ENV: "production",
+      GMAIL_METADATA_FIXTURE: "ON",
+      AUTH_ACCESS_SECRET: "gmail-metadata-consent-fixture-secret",
+      AUTH_WEB_ORIGIN: "https://example.test",
+    });
+    const disabledProduction = await data(await view(other, production), 200);
+    assert.equal(disabledProduction.available, false);
+    assert.deepEqual(disabledProduction.threads, []);
+    assert.equal(
+      (
+        await data(
+          await consent(owner, "2", "THREAD_METADATA", production),
+          503,
+        )
+      ).code,
+      "GMAIL_UNAVAILABLE",
+    );
+    assert.equal(
+      (await data(await refresh(other, production), 503)).code,
+      "GMAIL_UNAVAILABLE",
+    );
+  },
+);

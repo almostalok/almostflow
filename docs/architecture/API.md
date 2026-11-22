@@ -243,3 +243,9 @@ Applying a proposal returns the saved receipt and resulting draft. Repeating app
 ## AF-074 proposal activity
 
 GET `/v1/copilot/proposals/{id}/audit` provides the owner's activity history in reverse chronological order. Entries include the action, outcome, time, and a safe rejection code when applicable. Repeating a successful request returns the original result without creating another success event. The first rejection for each action and reason remains visible with the proposal.
+
+## AF-081 Gmail sample mailbox
+
+GET `/v1/communications/gmail` returns availability, current consent, and imported sample thread metadata. PUT on its `/consent` route accepts the current `version` with `scope` set to `THREAD_METADATA` to connect or `null` to revoke. POST to `/refresh` uses active consent to refresh the bounded sample mailbox.
+
+Set `GMAIL_METADATA_FIXTURE=ON` in loopback development or test environments to enable the preview. Revocation removes imported metadata and can be performed even when the fixture is disabled. Production Gmail access remains gated pending live Google setup.

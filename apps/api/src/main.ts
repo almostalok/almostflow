@@ -3,6 +3,11 @@ import "reflect-metadata";
 import { Controller, Get, Module } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { DailyPlanProposalController } from "./copilot/proposals.js";
+import { GmailMetadataController } from "./communications/gmail.js";
+import {
+  GMAIL_METADATA_ADAPTER,
+  createGmailMetadataAdapter,
+} from "./communications/gmail-fixture.js";
 import { CopilotController } from "./copilot/controller.js";
 import { COPILOT_PROVIDER, createCopilotProvider } from "./copilot/provider.js";
 import { AnalyticsController } from "./analytics/controller.js";
@@ -117,6 +122,7 @@ async function bootstrap(): Promise<void> {
       AttachmentController,
       CollectionController,
       CopilotController,
+      GmailMetadataController,
       DailyPlanProposalController,
       BodyMeasurementController,
       GoogleCalendarController,
@@ -126,6 +132,10 @@ async function bootstrap(): Promise<void> {
       GoalStore,
       GoalLinkStore,
       { provide: AUTH_CONFIG, useValue: auth },
+      {
+        provide: GMAIL_METADATA_ADAPTER,
+        useValue: createGmailMetadataAdapter(process.env),
+      },
       {
         provide: COPILOT_PROVIDER,
         useValue: createCopilotProvider(process.env),

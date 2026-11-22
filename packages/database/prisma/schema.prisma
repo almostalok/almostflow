@@ -13,6 +13,7 @@ enum DevicePlatform {
 }
 
 model User {
+  gmailMetadataConsent  GmailMetadataConsent?
   dailyPlanProposals    DailyPlanProposal[]
   copilotConversations  CopilotConversation[]
   collections           Collection[]
@@ -765,4 +766,27 @@ model DailyPlanProposalAudit {
   @@id([userId, proposalId, id])
   @@unique([userId, proposalId, action, reason])
   @@index([userId, proposalId, createdAt, id])
+}
+
+model GmailMetadataConsent {
+  userId          String                @id @db.Uuid
+  version         BigInt                @default(0)
+  grantedAt       DateTime?             @db.Timestamptz(3)
+  lastRefreshedAt DateTime?             @db.Timestamptz(3)
+  user            User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  threads         GmailMetadataThread[]
+}
+
+model GmailMetadataThread {
+  userId       String               @db.Uuid
+  threadId     String
+  subject      String
+  sender       String
+  receivedAt   DateTime             @db.Timestamptz(3)
+  messageCount Int
+  unread       Boolean
+  consent      GmailMetadataConsent @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@id([userId, threadId])
+  @@index([userId, receivedAt, threadId])
 }
