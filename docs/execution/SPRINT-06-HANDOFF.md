@@ -33,3 +33,9 @@ The browser verified creating and editing a note, retaining the unsaved draft wh
 The signed-in browser verified creating and renaming a collection, linking and unlinking notes, and opening the linked note directly. Deleting the collection preserved the note and its revision history. All 43 integration and fixture checks passed on fresh PostgreSQL with 22 migrations. The production web build, API and contracts builds, lint, and formatting passed.
 
 AF-063 attachments is the next active ticket.
+
+## AF-063 review
+
+The signed-in browser verified file type rejection, upload, reload, download with the original bytes and filename, and removal. All 45 integration and fixture checks passed on fresh PostgreSQL with 23 migrations. They covered upload retries, two-account isolation, rollback on storage failure, the per-note cap, and cleanup after note deletion. The production web build, API and contracts builds, and lint passed.
+
+Production attachment storage needs a deployed object store. The private PostgreSQL fixture is limited to loopback development and tests. AF-064 search is the next active ticket.

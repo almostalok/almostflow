@@ -190,11 +190,19 @@
 
 ## AF-063 Note attachments
 
-**Status** — Active. AF-062 passed the collections review.
+**Status** — Accepted with local fixture storage. Browser verification, production web build, and 45 PostgreSQL integration and fixture checks passed.
 
 **Scope** — Upload, list, download, and remove bounded private files on owned notes. Verify file signatures and safe download headers. Store files through a private storage adapter with a local fixture for review.
 
 **Acceptance** — Test file type and size limits, concurrent and repeated writes, two-account isolation, downloads, and removal. Verify that failed persistence cannot expose a file and that deleted notes no longer expose their attachments.
+
+## AF-064 Note search
+
+**Status** — Active. AF-063 passed the attachment fixture review.
+
+**Scope** — Find current owned notes by title or body. Rank title matches ahead of body-only matches, use stable ordering, and limit the returned results. Open each result in the notes editor.
+
+**Acceptance** — Verify matching and ranking, empty or invalid input, account isolation, updated and deleted notes, and navigation from a search result in a signed-in browser.
 
 ## Later tickets
 
