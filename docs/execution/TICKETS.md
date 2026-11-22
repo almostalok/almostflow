@@ -238,11 +238,19 @@
 
 ## AF-081 Gmail consent and mailbox preview
 
-**Status** — Active. Sprint 07 passed the Copilot and Agent review.
+**Status** — Accepted with a loopback Gmail fixture. Browser verification, production web build, and 53 PostgreSQL integration and fixture checks passed.
 
 **Scope** — Add separate account consent for reading Gmail thread metadata. Use an opt-in loopback adapter with sample metadata to review connect, refresh, and disconnect. Keep provider access disabled by default and leave live Google setup pending.
 
 **Acceptance** — Verify consent before read, two-account isolation, revocation, repeat refresh without duplicate threads, and a signed-in browser walkthrough. Production rejects attempts to enable the fixture.
+
+## AF-082 Private email drafts
+
+**Status** — Active. AF-081 passed the Gmail preview review.
+
+**Scope** — Create, view, edit, and delete account-owned draft emails. Save recipients, subject, and plain-text body locally, even when the Gmail adapter is unavailable. Version drafts so a stale edit cannot overwrite a newer one.
+
+**Acceptance** — Verify two-account isolation, bounded field validation, exact creation retries, stale edit handling, deletion, persistence after reload, and a signed-in browser walkthrough.
 
 ## Later tickets
 

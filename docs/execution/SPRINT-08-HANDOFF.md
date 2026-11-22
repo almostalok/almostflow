@@ -10,3 +10,9 @@
 | AF-084 | Send approval and recovery        | Verify explicit approval bound to a draft version, rejection of stale approval, and replay without duplicate fixture sends. |
 
 Use loopback fixtures for provider verification. The Gmail preview is scoped to thread metadata. Any live Gmail send path requires the account's separate consent and approval of the exact draft. [Gmail API scopes](https://developers.google.com/workspace/gmail/api/auth/scopes) [Gmail synchronization](https://developers.google.com/workspace/gmail/api/guides/sync)
+
+## AF-081 review
+
+The signed-in browser verified the default-disabled state and the opt-in sample workflow from consent through refresh, reload and revocation. All 53 integration and fixture checks passed on fresh PostgreSQL with 29 migrations. The suite verified account isolation, atomic refresh rollback, stale consent, and production fixture gating. The production web build, API and contracts builds, lint, formatting and Prisma validation passed.
+
+GitHub CI used the same PostgreSQL URL as the local default rejected by production authentication. The workspace job now starts and connects to Compose PostgreSQL using a separate CI fixture password. AF-082 email drafts is the next active ticket.
