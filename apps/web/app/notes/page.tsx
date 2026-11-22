@@ -10,6 +10,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { readAll } from "../execution-pages";
 import { api, session } from "../identity-api";
 import styles from "../tasks/workspace.module.css";
+import { Attachments } from "./attachments";
 import editor from "./notes.module.css";
 
 type Ready = {
@@ -267,6 +268,8 @@ function Editor({
             </div>
           </form>
         </section>
+
+        {note && <Attachments key={note.id} owner={owner} noteId={note.id} />}
 
         {note && (
           <section className={styles.card} aria-labelledby="note-history">
