@@ -96,11 +96,14 @@ async function startApi(t, environment = {}) {
           cookie,
           requestOrigin,
           expectedOwner,
+          rawBody,
+          headers,
         } = {},
       ) =>
         fetch(base + "/v1" + path, {
           method,
           headers: {
+            ...headers,
             ...(body !== undefined && { "content-type": "application/json" }),
             ...(token && { authorization: "Bearer " + token }),
             ...(cookie && { cookie }),
@@ -108,7 +111,7 @@ async function startApi(t, environment = {}) {
             ...(expectedOwner && { "x-almostflow-account": expectedOwner }),
             ...(version && { "if-match": `"${version}"` }),
           },
-          body: body === undefined ? undefined : JSON.stringify(body),
+          body: body === undefined ? rawBody : JSON.stringify(body),
           signal: AbortSignal.timeout(10000),
         });
     }
@@ -3651,5 +3654,184 @@ test(
         .items.length,
       1,
     );
+  },
+);
+
+test(
+  "private attachments bound bytes, replay writes, isolate downloads and remove objects",
+  { skip: !databaseUrl },
+  async (t) => {
+    const { request, account, pool } = await fixture(t);
+    const a = await account();
+    const b = await account();
+    const owner = { token: a.token, expectedOwner: a.userId };
+    const foreign = { token: b.token, expectedOwner: b.userId };
+    const noteId = randomUUID();
+    const note = "/notes/" + noteId;
+    const attachments = note + "/attachments";
+    const id = randomUUID();
+    const item = attachments + "/" + id;
+    const bytes = Buffer.alloc(130_000);
+    Buffer.from("%PDF-1.7").copy(bytes);
+    const fileName = "Notes (résumé).pdf";
+    const header = {
+      "content-type": "application/pdf",
+      "x-file-name": encodeURIComponent(fileName),
+    };
+    const put = (path, rawBody = bytes, headers = header, auth = owner) =>
+      request(path, { ...auth, rawBody, headers, method: "PUT" });
+
+    await data(
+      await request("/notes", {
+        ...owner,
+        method: "POST",
+        body: { id: noteId, title: "Attachments", body: "" },
+      }),
+      201,
+    );
+    const preflight = await request(item, {
+      method: "OPTIONS",
+      headers: {
+        origin,
+        "access-control-request-method": "PUT",
+        "access-control-request-headers":
+          "content-type,x-file-name,x-almostflow-account",
+      },
+    });
+    assert.equal(preflight.status, 204);
+    assert.match(
+      preflight.headers.get("access-control-allow-methods"),
+      /\bPUT\b/,
+    );
+    assert.match(
+      preflight.headers.get("access-control-allow-headers"),
+      /\bx-file-name\b/,
+    );
+    assert.deepEqual(await data(await request(attachments, owner), 200), {
+      items: [],
+    });
+    assert.equal((await put(item, Buffer.from("unknown"))).status, 415);
+    assert.equal(
+      (await put(item, Buffer.alloc(5 * 1024 * 1024 + 1))).status,
+      413,
+    );
+    assert.equal(
+      (await put(item, bytes, { ...header, "x-file-name": "%0D%0Afile.pdf" }))
+        .status,
+      400,
+    );
+    assert.equal((await put(item, bytes, header, foreign)).status, 404);
+
+    const uploads = await Promise.all([put(item), put(item)]);
+    assert.deepEqual(uploads.map(({ status }) => status).sort(), [200, 201]);
+    const first = await data(
+      uploads.find(({ status }) => status === 201),
+      201,
+    );
+    assert.deepEqual(
+      await data(
+        uploads.find(({ status }) => status === 200),
+        200,
+      ),
+      first,
+    );
+    assert.equal(first.fileName, fileName);
+    assert.equal(first.sizeBytes, bytes.length);
+    assert.equal((await put(item, Buffer.from("%PDF-2.0"))).status, 409);
+    assert.deepEqual(await data(await request(attachments, owner), 200), {
+      items: [first],
+    });
+    for (const path of [attachments, item]) {
+      assert.equal((await request(path, foreign)).status, 404);
+    }
+    assert.equal(
+      (await request(item, { ...foreign, method: "DELETE" })).status,
+      404,
+    );
+    const file = await request(item, owner);
+    assert.equal(file.status, 200);
+    assert.equal(file.headers.get("content-type"), "application/pdf");
+    assert.equal(file.headers.get("cache-control"), "private, no-store");
+    assert.equal(file.headers.get("x-content-type-options"), "nosniff");
+    assert.match(
+      file.headers.get("content-disposition"),
+      /^attachment;.*filename\*=UTF-8''Notes/,
+    );
+    assert.deepEqual(Buffer.from(await file.arrayBuffer()), bytes);
+
+    const objectCount = async () =>
+      (
+        await pool.query(
+          'SELECT COUNT(*)::int AS count FROM "NoteAttachmentFixtureObject" WHERE "userId"=$1 AND "noteId"=$2',
+          [a.userId, noteId],
+        )
+      ).rows[0].count;
+    assert.equal(await objectCount(), 1);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      assert.equal(
+        (await request(item, { ...owner, method: "DELETE" })).status,
+        204,
+      );
+    }
+    assert.equal((await request(item, owner)).status, 404);
+    assert.equal((await put(item)).status, 404);
+    assert.equal(await objectCount(), 0);
+
+    const blockedId = randomUUID();
+    const blocked = attachments + "/" + blockedId;
+    await pool.query(
+      `ALTER TABLE "NoteAttachmentFixtureObject" ADD CONSTRAINT "reject_fixture_payload"
+       CHECK ("attachmentId" <> '${blockedId}'::uuid)`,
+    );
+    try {
+      assert.equal((await put(blocked)).status, 500);
+      assert.deepEqual(await data(await request(attachments, owner), 200), {
+        items: [],
+      });
+      assert.equal(await objectCount(), 0);
+    } finally {
+      await pool.query(
+        'ALTER TABLE "NoteAttachmentFixtureObject" DROP CONSTRAINT "reject_fixture_payload"',
+      );
+    }
+    assert.equal((await put(blocked)).status, 201);
+
+    const sample = Buffer.from("%PDF-2.0");
+    for (let count = 1; count < 20; count++) {
+      assert.equal(
+        (await put(attachments + "/" + randomUUID(), sample)).status,
+        201,
+      );
+    }
+    assert.equal(await objectCount(), 20);
+    assert.equal((await put(blocked)).status, 200);
+    const excess = await put(attachments + "/" + randomUUID(), sample);
+    assert.equal((await data(excess, 409)).code, "ATTACHMENT_LIMIT");
+    assert.equal(await objectCount(), 20);
+    assert.equal(
+      (await request(note, { ...owner, method: "DELETE", version: "1" }))
+        .status,
+      204,
+    );
+    assert.equal((await request(attachments, owner)).status, 404);
+    assert.equal((await request(blocked, owner)).status, 404);
+    assert.equal(await objectCount(), 0);
+  },
+);
+
+test(
+  "the attachment store is available only for local fixtures and fails closed in production",
+  { skip: !databaseUrl },
+  async (t) => {
+    const { request, account } = await fixture(t, {
+      NODE_ENV: "production",
+      AUTH_ACCESS_SECRET: "attachment-production-test-secret-32-bytes",
+      AUTH_WEB_ORIGIN: "https://example.test",
+    });
+    const a = await account();
+    const check = await request("/notes/" + randomUUID() + "/attachments", {
+      token: a.token,
+    });
+    assert.equal((await data(check, 503)).code, "ATTACHMENTS_UNAVAILABLE");
   },
 );

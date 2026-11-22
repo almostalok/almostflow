@@ -60,6 +60,11 @@ import {
 import { GoogleCalendarStore } from "./integrations/google-calendar-store.js";
 import { GoogleCalendarProvider } from "./integrations/google-calendar.js";
 import type { Pool } from "pg";
+import {
+  ATTACHMENT_FIXTURE_ENABLED,
+  attachmentFixtureEnabled,
+} from "./knowledge/attachment-fixture.js";
+import { AttachmentController } from "./knowledge/attachments.js";
 import { CollectionController } from "./knowledge/collections.js";
 import { NoteController } from "./knowledge/notes.js";
 
@@ -106,6 +111,7 @@ async function bootstrap(): Promise<void> {
       HealthLogsController,
       HealthProviderController,
       NoteController,
+      AttachmentController,
       CollectionController,
       BodyMeasurementController,
       GoogleCalendarController,
@@ -115,6 +121,10 @@ async function bootstrap(): Promise<void> {
       GoalStore,
       GoalLinkStore,
       { provide: AUTH_CONFIG, useValue: auth },
+      {
+        provide: ATTACHMENT_FIXTURE_ENABLED,
+        useValue: attachmentFixtureEnabled(process.env),
+      },
       {
         provide: HEALTH_PROVIDER_FIXTURES,
         useValue: readHealthProviderFixtures(process.env),

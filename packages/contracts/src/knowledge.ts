@@ -61,3 +61,34 @@ export const collectionsPageSchema = z.strictObject({
 });
 export type CollectionRecord = z.output<typeof collectionRecordSchema>;
 export type CollectionsPage = z.output<typeof collectionsPageSchema>;
+
+export const ATTACHMENT_MAX_BYTES = 5 * 1024 * 1024;
+export const ATTACHMENT_MAX_PER_NOTE = 20;
+export const attachmentMediaTypeSchema = z.enum([
+  "image/png",
+  "image/jpeg",
+  "application/pdf",
+]);
+export const attachmentFileNameSchema = z
+  .string()
+  .min(1)
+  .max(160)
+  .refine(
+    (value) =>
+      validText(value) &&
+      value.trim() === value &&
+      !/[\p{Cc}\p{Cf}/\\]/u.test(value) &&
+      value !== "." &&
+      value !== "..",
+  );
+export const attachmentRecordSchema = z.strictObject({
+  id,
+  fileName: attachmentFileNameSchema,
+  mediaType: attachmentMediaTypeSchema,
+  sizeBytes: z.int().min(1).max(ATTACHMENT_MAX_BYTES),
+  createdAt: z.iso.datetime(),
+});
+export const attachmentsSchema = z.strictObject({
+  items: z.array(attachmentRecordSchema).max(ATTACHMENT_MAX_PER_NOTE),
+});
+export type AttachmentRecord = z.output<typeof attachmentRecordSchema>;

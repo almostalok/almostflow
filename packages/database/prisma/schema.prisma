@@ -592,6 +592,7 @@ model HealthProviderConsent {
 }
 
 model Note {
+  attachments         NoteAttachment[]
   collectionLinks     CollectionNote[]
   userId              String           @db.Uuid
   id                  String           @db.Uuid
@@ -647,4 +648,30 @@ model CollectionNote {
 
   @@id([userId, collectionId, noteId])
   @@index([userId, noteId])
+}
+
+model NoteAttachment {
+  userId        String                       @db.Uuid
+  noteId        String                       @db.Uuid
+  id            String                       @db.Uuid
+  fileName      String
+  mediaType     String
+  sizeBytes     Int
+  sha256        String
+  createdAt     DateTime                     @default(now()) @db.Timestamptz(3)
+  deletedAt     DateTime?                    @db.Timestamptz(3)
+  note          Note                         @relation(fields: [userId, noteId], references: [userId, id], onDelete: Cascade)
+  fixtureObject NoteAttachmentFixtureObject?
+
+  @@id([userId, noteId, id])
+}
+
+model NoteAttachmentFixtureObject {
+  userId       String         @db.Uuid
+  noteId       String         @db.Uuid
+  attachmentId String         @db.Uuid
+  content      Bytes
+  attachment   NoteAttachment @relation(fields: [userId, noteId, attachmentId], references: [userId, noteId, id], onDelete: Cascade, map: "NoteAttachmentFixtureObject_attachment_fkey")
+
+  @@id([userId, noteId, attachmentId])
 }

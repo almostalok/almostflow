@@ -43,6 +43,7 @@ import {
   requireJson,
 } from "../execution/controller.js";
 
+import { attachmentFixtureStore } from "./attachment-fixture.js";
 type Key = [string, string];
 export type SummaryRow = Omit<NoteSummary, "createdAt" | "updatedAt"> & {
   createdAt: Date;
@@ -307,7 +308,7 @@ export class NoteController {
     @Param("id") id: string,
   ): Promise<void> {
     const owner = await this.owner(request, true);
-    const key = [owner, routeId(id)];
+    const key: Key = [owner, routeId(id)];
     const version = readVersion(request);
     await transaction(this.pool, async (client) => {
       const { rows } = await client.query<
@@ -323,6 +324,7 @@ export class NoteController {
         throw missing();
       }
       verifyVersion(existing.version, version);
+      await attachmentFixtureStore.removeForNote(client, key);
       await client.query(
         `UPDATE "Note" SET "deletedAt"=CURRENT_TIMESTAMP, "updatedAt"=CURRENT_TIMESTAMP, "version"="version"+1
          WHERE "userId"=$1 AND "id"=$2`,

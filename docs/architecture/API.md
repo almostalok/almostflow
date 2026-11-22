@@ -209,3 +209,11 @@ Use a client-generated UUID and an explicit timestamp to log water. Sleep uses e
 `GET /v1/notes` pages through note summaries. `GET /v1/notes/{id}` returns the current title, body and version. Creating a note uses a client-generated ID. Updating or deleting a note requires its quoted version in `If-Match`. A stale save returns 409, and the web editor keeps the unsaved text available.
 
 `GET /v1/notes/{id}/versions` returns immutable revisions, with the most recent first. Restore an earlier revision with `POST /v1/notes/{id}/versions/{version}/restore` and the current version in `If-Match`. Restoring saves a new revision with a reference to its source.
+
+## AF-063 note attachments
+
+List metadata with GET on `/v1/notes/{noteId}/attachments`. Upload with PUT on `/v1/notes/{noteId}/attachments/{attachmentId}` using a client-generated UUID, the raw file body, the file media type as `Content-Type`, and the URI-encoded filename in `X-File-Name`. PNG, JPEG, and PDF files are limited to 5 MiB each and 20 active attachments per note. An exact upload retry returns the existing metadata.
+
+GET on the item route returns file bytes as a private download. DELETE on the item route removes the attachment without editing the note body or its revisions. The attachment route requires an authenticated owner and a current note.
+
+Loopback development and integration tests use a private PostgreSQL fixture. Production attachment storage requires a deployed object store and remains unavailable with the fixture configuration.
