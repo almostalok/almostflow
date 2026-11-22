@@ -13,6 +13,7 @@ enum DevicePlatform {
 }
 
 model User {
+  collections           Collection[]
   notes                 Note[]
   bodyMeasurements      BodyMeasurement[]
   waterLogs             WaterLog[]
@@ -591,16 +592,17 @@ model HealthProviderConsent {
 }
 
 model Note {
-  userId              String         @db.Uuid
-  id                  String         @db.Uuid
+  collectionLinks     CollectionNote[]
+  userId              String           @db.Uuid
+  id                  String           @db.Uuid
   title               String
   body                String
-  version             BigInt         @default(1)
-  createdAt           DateTime       @default(now()) @db.Timestamptz(3)
-  updatedAt           DateTime       @default(now()) @updatedAt @db.Timestamptz(3)
-  deletedAt           DateTime?      @db.Timestamptz(3)
+  version             BigInt           @default(1)
+  createdAt           DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime         @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt           DateTime?        @db.Timestamptz(3)
   creationFingerprint String
-  user                User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user                User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   revisions           NoteRevision[]
 
   @@id([userId, id])
@@ -618,4 +620,31 @@ model NoteRevision {
   note                Note     @relation(fields: [userId, noteId], references: [userId, id], onDelete: Cascade)
 
   @@id([userId, noteId, version])
+}
+
+model Collection {
+  userId        String           @db.Uuid
+  id            String           @db.Uuid
+  title         String
+  version       BigInt           @default(1)
+  createdAt     DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime         @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt     DateTime?        @db.Timestamptz(3)
+  originalTitle String
+  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  notes         CollectionNote[]
+
+  @@id([userId, id])
+  @@index([userId, updatedAt, id])
+}
+
+model CollectionNote {
+  userId       String     @db.Uuid
+  collectionId String     @db.Uuid
+  noteId       String     @db.Uuid
+  collection   Collection @relation(fields: [userId, collectionId], references: [userId, id], onDelete: Cascade)
+  note         Note       @relation(fields: [userId, noteId], references: [userId, id], onDelete: Cascade)
+
+  @@id([userId, collectionId, noteId])
+  @@index([userId, noteId])
 }

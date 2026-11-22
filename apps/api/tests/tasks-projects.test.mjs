@@ -3580,3 +3580,76 @@ test(
     );
   },
 );
+
+test(
+  "collections isolate membership and retain notes and revisions on deletion",
+  { skip: !databaseUrl },
+  async (t) => {
+    const { request, account } = await fixture(t);
+    const owner = { token: (await account()).token };
+    const foreign = { token: (await account()).token };
+    const noteId = randomUUID();
+    const foreignId = randomUUID();
+    for (const [id, credentials] of [
+      [noteId, owner],
+      [foreignId, foreign],
+    ]) {
+      await data(
+        await request("/notes", {
+          ...credentials,
+          method: "POST",
+          body: { id, title: "Note", body: "Keep this." },
+        }),
+        201,
+      );
+    }
+    const input = { id: randomUUID(), title: "Reference" };
+    const collection = "/collections/" + input.id;
+    const members = collection + "/notes";
+    const create = () =>
+      request("/collections", { ...owner, method: "POST", body: input });
+    const first = await data(await create(), 201);
+    assert.deepEqual(await data(await create(), 200), first);
+    assert.equal(first.noteCount, 0);
+    assert.equal((await request(members, foreign)).status, 404);
+    assert.equal(
+      (await request(members + "/" + foreignId, { ...owner, method: "PUT" }))
+        .status,
+      404,
+    );
+    for (const method of ["PUT", "PUT", "DELETE", "PUT"]) {
+      assert.equal(
+        (await request(members + "/" + noteId, { ...owner, method })).status,
+        204,
+      );
+    }
+    const linked = await data(await request(members, owner), 200);
+    assert.deepEqual(
+      linked.items.map((note) => note.id),
+      [noteId],
+    );
+    const rename = () =>
+      request(collection, {
+        ...owner,
+        method: "PATCH",
+        version: "1",
+        body: { title: "Research" },
+      });
+    assert.equal((await data(await rename(), 200)).noteCount, 1);
+    assert.equal((await rename()).status, 409);
+    const remove = () =>
+      request(collection, { ...owner, method: "DELETE", version: "2" });
+    assert.equal((await remove()).status, 204);
+    assert.equal((await remove()).status, 204);
+    assert.equal((await request(members, owner)).status, 404);
+    assert.equal(
+      (await data(await request("/notes/" + noteId, owner), 200)).body,
+      "Keep this.",
+    );
+    assert.equal(
+      (await data(await request("/notes/" + noteId + "/versions", owner), 200))
+        .items.length,
+      1,
+    );
+  },
+);

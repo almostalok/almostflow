@@ -48,3 +48,16 @@ export type NoteRecord = z.output<typeof noteRecordSchema>;
 export type NoteRevision = z.output<typeof noteRevisionSchema>;
 export type NoteHistory = z.output<typeof noteHistorySchema>;
 export type NotesPage = z.output<typeof notesPageSchema>;
+
+export const collectionCreateSchema = z.strictObject({ id, title });
+export const collectionUpdateSchema = z.strictObject({ title });
+export const collectionRecordSchema = z.strictObject({
+  ...summary,
+  noteCount: z.int().nonnegative(),
+});
+export const collectionsPageSchema = z.strictObject({
+  items: z.array(collectionRecordSchema).max(100),
+  nextCursor: z.string().nullable(),
+});
+export type CollectionRecord = z.output<typeof collectionRecordSchema>;
+export type CollectionsPage = z.output<typeof collectionsPageSchema>;

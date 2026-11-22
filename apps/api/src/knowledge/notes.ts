@@ -44,7 +44,7 @@ import {
 } from "../execution/controller.js";
 
 type Key = [string, string];
-type SummaryRow = Omit<NoteSummary, "createdAt" | "updatedAt"> & {
+export type SummaryRow = Omit<NoteSummary, "createdAt" | "updatedAt"> & {
   createdAt: Date;
   updatedAt: Date;
 };
@@ -84,7 +84,7 @@ function verifyVersion(current: string, expected: string) {
     );
   }
 }
-function summary(row: SummaryRow): NoteSummary {
+export function summary(row: SummaryRow): NoteSummary {
   return {
     id: row.id,
     title: row.title,
@@ -97,7 +97,7 @@ function note(row: NoteRow): NoteRecord {
   return { ...summary(row), body: row.body };
 }
 
-function pageInputs(
+export function pageInputs(
   query: Record<string, unknown>,
   fallback: number,
   max: number,
@@ -114,7 +114,7 @@ function pageInputs(
   return { limit: Number(limit), cursor };
 }
 
-function listCursor(value: unknown): [string | null, string | null] {
+export function listCursor(value: unknown): [string | null, string | null] {
   if (value === undefined) return [null, null];
   if (typeof value !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(value))
     throw invalidRequest();

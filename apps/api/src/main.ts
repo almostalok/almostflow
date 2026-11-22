@@ -60,6 +60,7 @@ import {
 import { GoogleCalendarStore } from "./integrations/google-calendar-store.js";
 import { GoogleCalendarProvider } from "./integrations/google-calendar.js";
 import type { Pool } from "pg";
+import { CollectionController } from "./knowledge/collections.js";
 import { NoteController } from "./knowledge/notes.js";
 
 @Controller()
@@ -105,6 +106,7 @@ async function bootstrap(): Promise<void> {
       HealthLogsController,
       HealthProviderController,
       NoteController,
+      CollectionController,
       BodyMeasurementController,
       GoogleCalendarController,
     ],
