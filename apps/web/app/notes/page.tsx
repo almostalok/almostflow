@@ -349,11 +349,13 @@ export default function Notes() {
           return;
         }
         const notes = await readAll<NoteSummary>(resource, account.id, signal);
+        const requested =
+          wanted ?? new URLSearchParams(window.location.search).get("note");
         const selected =
-          wanted === "new"
+          requested === "new"
             ? undefined
-            : wanted
-              ? notes.find(({ id }) => id === wanted)
+            : requested
+              ? notes.find(({ id }) => id === requested)
               : notes[0];
         const [note, history] = selected
           ? await Promise.all([
@@ -384,6 +386,11 @@ export default function Notes() {
   function open(selection?: string, message = "") {
     setNotice(message);
     setWanted(selection);
+    const url = new URL(window.location.href);
+    if (selection && selection !== "new")
+      url.searchParams.set("note", selection);
+    else url.searchParams.delete("note");
+    window.history.replaceState(window.history.state, "", url);
     setView({ status: "loading" });
     setAttempt((current) => current + 1);
   }
@@ -397,6 +404,7 @@ export default function Notes() {
         <nav className={styles.controls} aria-label="Workspace">
           <Link href="/today">Today</Link>
           <Link href="/tasks">Tasks</Link>
+          <Link href="/collections">Collections</Link>
           <Link href="/">Account</Link>
         </nav>
       </header>
@@ -412,7 +420,16 @@ export default function Notes() {
         {view.status === "error" && (
           <div className={styles.notice}>
             <p role="alert">Couldn’t load your notes.</p>
-            <button type="button" onClick={() => open(wanted)}>
+            <button
+              type="button"
+              onClick={() =>
+                open(
+                  wanted ??
+                    new URLSearchParams(window.location.search).get("note") ??
+                    undefined,
+                )
+              }
+            >
               Try again
             </button>
           </div>
