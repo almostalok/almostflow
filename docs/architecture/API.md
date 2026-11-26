@@ -261,3 +261,9 @@ Drafts are saved in the workspace and remain available when the Gmail adapter is
 GET and POST `/v1/communications/follow-ups` list and schedule reminders for owned drafts. Create with a client-generated ID, draft ID, and due instant. PATCH and DELETE on a reminder require a quoted `If-Match` version. PATCH can reschedule a reminder or set its status to `PENDING` or `DONE`.
 
 The browser converts the account's local time to a stored UTC instant. Deleting a draft removes its reminders in the same transaction.
+
+## AF-084 simulated email delivery
+
+GET and PUT `/v1/communications/send/consent` manage separate, versioned consent for simulated delivery. Grant `SIMULATED_SEND` or revoke with a null scope. GET `/v1/communications/drafts/{id}/delivery` returns the current version's approval and receipt. POST to its `/approve` and `/send` routes with a quoted `If-Match` version. The server requires an owned, complete draft, active consent, and approval for that exact version.
+
+The loopback-only fixture is enabled by `GMAIL_SEND_FIXTURE=ON`. `GMAIL_SEND_FIXTURE=FAIL` exercises a retryable rejection. A successful simulation records one receipt per draft version. Live sending remains disabled.

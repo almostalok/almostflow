@@ -13,6 +13,7 @@ enum DevicePlatform {
 }
 
 model User {
+  emailSendConsent      EmailSendConsent?
   emailDrafts           EmailDraft[]
   gmailMetadataConsent  GmailMetadataConsent?
   dailyPlanProposals    DailyPlanProposal[]
@@ -793,18 +794,19 @@ model GmailMetadataThread {
 }
 
 model EmailDraft {
+  sendApprovals       EmailDraftSendApproval[]
   followUps           FollowUpReminder[]
-  userId              String             @db.Uuid
-  id                  String             @db.Uuid
-  recipients          String[]           @default([])
-  subject             String             @default("")
-  body                String             @default("")
-  version             BigInt             @default(1)
+  userId              String                   @db.Uuid
+  id                  String                   @db.Uuid
+  recipients          String[]                 @default([])
+  subject             String                   @default("")
+  body                String                   @default("")
+  version             BigInt                   @default(1)
   creationFingerprint String?
-  createdAt           DateTime           @default(now()) @db.Timestamptz(3)
-  updatedAt           DateTime           @default(now()) @updatedAt @db.Timestamptz(3)
-  deletedAt           DateTime?          @db.Timestamptz(3)
-  user                User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt           DateTime                 @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime                 @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt           DateTime?                @db.Timestamptz(3)
+  user                User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, id])
   @@index([userId, updatedAt, id])
@@ -826,4 +828,25 @@ model FollowUpReminder {
   @@id([userId, id])
   @@index([userId, dueAt, id])
   @@index([userId, draftId])
+}
+
+model EmailSendConsent {
+  userId    String    @id @db.Uuid
+  version   BigInt    @default(0)
+  grantedAt DateTime? @db.Timestamptz(3)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model EmailDraftSendApproval {
+  userId         String     @db.Uuid
+  draftId        String     @db.Uuid
+  draftVersion   BigInt
+  consentVersion BigInt
+  approvedAt     DateTime   @db.Timestamptz(3)
+  expiresAt      DateTime   @db.Timestamptz(3)
+  receiptId      String?    @unique @db.Uuid
+  deliveredAt    DateTime?  @db.Timestamptz(3)
+  draft          EmailDraft @relation(fields: [userId, draftId], references: [userId, id], onDelete: Cascade)
+
+  @@id([userId, draftId, draftVersion])
 }

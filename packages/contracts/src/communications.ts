@@ -130,3 +130,39 @@ export type FollowUpReminder = z.output<typeof followUpReminderSchema>;
 export type FollowUpRemindersPage = z.output<
   typeof followUpRemindersPageSchema
 >;
+
+export const SIMULATED_SEND_SCOPE = "SIMULATED_SEND";
+export const SEND_APPROVAL_TTL_MINUTES = 15;
+const sendScope = z.literal(SIMULATED_SEND_SCOPE);
+export const emailSendConsentChangeSchema = z.strictObject({
+  version,
+  scope: sendScope.nullable(),
+});
+export const emailSendConsentSchema = z.strictObject({
+  available: z.boolean(),
+  version,
+  consent: z
+    .strictObject({ scope: sendScope, grantedAt: z.iso.datetime() })
+    .nullable(),
+});
+export const emailSendApprovalSchema = z.strictObject({
+  draftVersion,
+  approvedAt: z.iso.datetime(),
+  expiresAt: z.iso.datetime(),
+});
+export const emailSendReceiptSchema = z.strictObject({
+  id: draftId,
+  draftVersion,
+  deliveredAt: z.iso.datetime(),
+  mode: z.literal("SIMULATED"),
+});
+export const emailDraftDeliverySchema = z.strictObject({
+  ...emailSendConsentSchema.shape,
+  draftVersion,
+  approval: emailSendApprovalSchema.nullable(),
+  receipt: emailSendReceiptSchema.nullable(),
+});
+export type EmailSendConsent = z.output<typeof emailSendConsentSchema>;
+export type EmailSendApproval = z.output<typeof emailSendApprovalSchema>;
+export type EmailSendReceipt = z.output<typeof emailSendReceiptSchema>;
+export type EmailDraftDelivery = z.output<typeof emailDraftDeliverySchema>;

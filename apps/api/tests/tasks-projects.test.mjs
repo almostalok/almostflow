@@ -5411,3 +5411,314 @@ test(
     );
   },
 );
+
+test(
+  "simulated delivery requires separate consent and exact approval and preserves a single receipt",
+  { skip: !databaseUrl },
+  async (t) => {
+    const { request, account, pool } = await fixture(t, {
+      GMAIL_METADATA_FIXTURE: "ON",
+      GMAIL_SEND_FIXTURE: "ON",
+    });
+    const a = await account();
+    const b = await account();
+    const owner = { token: a.token, expectedOwner: a.userId };
+    const foreign = { token: b.token, expectedOwner: b.userId };
+    const drafts = "/communications/drafts";
+    const sendConsent = "/communications/send/consent";
+    const putConsent = (version, scope, credentials = owner) =>
+      request(sendConsent, {
+        ...credentials,
+        method: "PUT",
+        body: { version, scope },
+      });
+    const complete = {
+      recipients: ["teammate@example.test"],
+      subject: "Review",
+      body: "An exact message.",
+    };
+    const create = async (body = complete) =>
+      data(
+        await request(drafts, {
+          ...owner,
+          method: "POST",
+          body: { id: randomUUID(), ...body },
+        }),
+        201,
+      );
+    const draft = await create();
+    const path = drafts + "/" + draft.id + "/delivery";
+    const act = (
+      verb,
+      version = draft.version,
+      credentials = owner,
+      target = path,
+    ) =>
+      request(target + "/" + verb, { ...credentials, method: "POST", version });
+    const read = async () => data(await request(path, owner), 200);
+    const edit = async (version, body) =>
+      data(
+        await request(drafts + "/" + draft.id, {
+          ...owner,
+          method: "PATCH",
+          version,
+          body,
+        }),
+        200,
+      );
+
+    assert.deepEqual(await data(await request(sendConsent, owner), 200), {
+      available: true,
+      version: "0",
+      consent: null,
+    });
+    await data(
+      await request("/communications/gmail/consent", {
+        ...owner,
+        method: "PUT",
+        body: { version: "0", scope: "THREAD_METADATA" },
+      }),
+      200,
+    );
+    assert.equal(
+      (await data(await act("approve"), 409)).code,
+      "SEND_CONSENT_REQUIRED",
+    );
+    assert.equal(
+      (await data(await act("send"), 409)).code,
+      "SEND_CONSENT_REQUIRED",
+    );
+    assert.equal((await putConsent("0", "THREAD_METADATA")).status, 400);
+    assert.equal((await act("approve", draft.version, foreign)).status, 404);
+    assert.equal((await act("send", draft.version, foreign)).status, 404);
+    assert.equal((await request(path, foreign)).status, 404);
+    assert.equal(
+      (await request(path, { ...owner, expectedOwner: b.userId })).status,
+      409,
+    );
+    assert.equal(
+      (await request(path, owner)).headers.get("cache-control"),
+      "no-store",
+    );
+    assert.equal((await request(path)).status, 401);
+
+    const grants = await Promise.all([
+      putConsent("0", "SIMULATED_SEND"),
+      putConsent("0", "SIMULATED_SEND"),
+    ]);
+    const granted = await data(grants[0], 200);
+    assert.deepEqual(await data(grants[1], 200), granted);
+    assert.equal(granted.version, "1");
+    assert.equal(granted.consent.scope, "SIMULATED_SEND");
+    assert.equal(
+      (await data(await request(sendConsent, foreign), 200)).consent,
+      null,
+    );
+    assert.equal(
+      (await data(await act("send"), 409)).code,
+      "SEND_APPROVAL_REQUIRED",
+    );
+    for (const partial of [
+      { recipients: [] },
+      { subject: " " },
+      { body: "\n " },
+    ]) {
+      const incomplete = await create({ ...complete, ...partial });
+      const target = drafts + "/" + incomplete.id + "/delivery";
+      assert.equal(
+        (
+          await data(
+            await act("approve", incomplete.version, owner, target),
+            409,
+          )
+        ).code,
+        "DRAFT_INCOMPLETE",
+      );
+    }
+
+    const approvals = await Promise.all([act("approve"), act("approve")]);
+    const oldApproval = await data(approvals[0], 200);
+    assert.deepEqual(await data(approvals[1], 200), oldApproval);
+    assert.deepEqual((await read()).approval, oldApproval);
+    assert.equal(
+      Date.parse(oldApproval.expiresAt) - Date.parse(oldApproval.approvedAt),
+      15 * 60 * 1000,
+    );
+    const updated = await edit("1", { body: "Edited text." });
+    assert.equal(
+      (await data(await act("send", "1"), 409)).code,
+      "VERSION_CONFLICT",
+    );
+    assert.equal(
+      (await data(await act("approve", "1"), 409)).code,
+      "VERSION_CONFLICT",
+    );
+    assert.equal((await read()).approval, null);
+    await data(await act("approve", updated.version), 200);
+
+    assert.equal((await data(await putConsent("1", null), 200)).version, "2");
+    assert.equal((await read()).approval, null);
+    assert.equal(
+      (await data(await act("send", updated.version), 409)).code,
+      "SEND_CONSENT_REQUIRED",
+    );
+    assert.equal(
+      (await data(await putConsent("0", "SIMULATED_SEND"), 409)).code,
+      "SEND_CONSENT_CONFLICT",
+    );
+    assert.equal(
+      (await data(await putConsent("2", "SIMULATED_SEND"), 200)).version,
+      "3",
+    );
+    assert.equal((await read()).approval, null);
+    assert.equal(
+      (await data(await act("send", updated.version), 409)).code,
+      "SEND_APPROVAL_REQUIRED",
+    );
+    await data(await act("approve", updated.version), 200);
+    await pool.query(
+      `UPDATE "EmailDraftSendApproval" SET "approvedAt"=clock_timestamp()-interval '20 minutes',
+     "expiresAt"=clock_timestamp()-interval '5 minutes' WHERE "userId"=$1 AND "draftId"=$2 AND "draftVersion"=$3`,
+      [a.userId, draft.id, updated.version],
+    );
+    assert.equal((await read()).approval, null);
+    assert.equal(
+      (await data(await act("send", updated.version), 409)).code,
+      "SEND_APPROVAL_EXPIRED",
+    );
+    const renewed = await data(await act("approve", updated.version), 200);
+    assert.deepEqual((await read()).approval, renewed);
+
+    const delivery = await Promise.all([
+      act("send", updated.version),
+      act("send", updated.version),
+    ]);
+    const receipt = await data(delivery[0], 200);
+    assert.deepEqual(await data(delivery[1], 200), receipt);
+    assert.equal(receipt.mode, "SIMULATED");
+    assert.equal(receipt.draftVersion, updated.version);
+    assert.deepEqual((await read()).receipt, receipt);
+    assert.equal((await read()).approval, null);
+    assert.equal((await data(await putConsent("3", null), 200)).consent, null);
+    assert.deepEqual((await read()).receipt, receipt);
+    await edit(updated.version, { subject: "A later draft" });
+    assert.equal((await read()).receipt, null);
+    assert.deepEqual(
+      await data(await act("send", updated.version), 200),
+      receipt,
+    );
+    const {
+      rows: [stored],
+    } = await pool.query(
+      'SELECT COUNT(*)::int AS count FROM "EmailDraftSendApproval" WHERE "userId"=$1 AND "draftId"=$2 AND "receiptId" IS NOT NULL',
+      [a.userId, draft.id],
+    );
+    assert.equal(stored.count, 1);
+  },
+);
+
+test(
+  "simulated delivery rejection is retryable and fixture gating fails closed",
+  { skip: !databaseUrl },
+  async (t) => {
+    const secret = "simulated-delivery-recovery-test-secret";
+    const { request, account, pool } = await fixture(t, {
+      GMAIL_SEND_FIXTURE: "FAIL",
+      AUTH_ACCESS_SECRET: secret,
+    });
+    const a = await account();
+    const owner = { token: a.token, expectedOwner: a.userId };
+    const drafts = "/communications/drafts";
+    const sendConsent = "/communications/send/consent";
+    const draft = await data(
+      await request(drafts, {
+        ...owner,
+        method: "POST",
+        body: {
+          id: randomUUID(),
+          recipients: ["one@example.test"],
+          subject: "Receipt",
+          body: "Message body",
+        },
+      }),
+      201,
+    );
+    const path = drafts + "/" + draft.id + "/delivery";
+    const consentChange = (api, version, scope) =>
+      api(sendConsent, { ...owner, method: "PUT", body: { version, scope } });
+    const action = (api, verb) =>
+      api(path + "/" + verb, {
+        ...owner,
+        method: "POST",
+        version: draft.version,
+      });
+    const status = async (api) => data(await api(path, owner), 200);
+
+    const disabled = await startApi(t, {
+      GMAIL_SEND_FIXTURE: undefined,
+      AUTH_ACCESS_SECRET: secret,
+    });
+    assert.equal((await status(disabled)).available, false);
+    assert.equal(
+      (await data(await consentChange(disabled, "0", "SIMULATED_SEND"), 503))
+        .code,
+      "SEND_UNAVAILABLE",
+    );
+    assert.equal(
+      (await data(await action(disabled, "approve"), 503)).code,
+      "SEND_UNAVAILABLE",
+    );
+
+    await data(await consentChange(request, "0", "SIMULATED_SEND"), 200);
+    const approval = await data(await action(request, "approve"), 200);
+    assert.equal(
+      (await data(await action(request, "send"), 502)).code,
+      "SIMULATED_SEND_FAILED",
+    );
+    assert.equal(
+      (await data(await action(request, "send"), 502)).code,
+      "SIMULATED_SEND_FAILED",
+    );
+    const failed = await status(request);
+    assert.deepEqual(failed.approval, approval);
+    assert.equal(failed.receipt, null);
+
+    const recovered = await startApi(t, {
+      GMAIL_SEND_FIXTURE: "ON",
+      AUTH_ACCESS_SECRET: secret,
+    });
+    await pool.query(
+      `ALTER TABLE "EmailDraftSendApproval" ADD CONSTRAINT "reject_fixture_delivery_receipt"
+     CHECK ("draftId" <> '${draft.id}'::uuid OR "receiptId" IS NULL)`,
+    );
+    try {
+      assert.equal((await action(recovered, "send")).status, 500);
+      assert.deepEqual((await status(recovered)).approval, approval);
+      assert.equal((await status(recovered)).receipt, null);
+    } finally {
+      await pool.query(
+        'ALTER TABLE "EmailDraftSendApproval" DROP CONSTRAINT "reject_fixture_delivery_receipt"',
+      );
+    }
+
+    const production = await startApi(t, {
+      NODE_ENV: "production",
+      GMAIL_SEND_FIXTURE: "ON",
+      AUTH_ACCESS_SECRET: secret,
+      AUTH_WEB_ORIGIN: "https://example.test",
+    });
+    assert.equal((await status(production)).available, false);
+    assert.equal(
+      (await data(await action(production, "send"), 503)).code,
+      "SEND_UNAVAILABLE",
+    );
+    assert.equal((await status(production)).receipt, null);
+    const receipt = await data(await action(recovered, "send"), 200);
+    assert.deepEqual(await data(await action(recovered, "send"), 200), receipt);
+    assert.deepEqual(
+      await data(await action(production, "send"), 200),
+      receipt,
+    );
+    assert.deepEqual((await status(production)).receipt, receipt);
+  },
+);

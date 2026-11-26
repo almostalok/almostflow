@@ -4,6 +4,11 @@ import { Controller, Get, Module } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { DailyPlanProposalController } from "./copilot/proposals.js";
 import { FollowUpReminderController } from "./communications/follow-ups.js";
+import {
+  SIMULATED_DELIVERY,
+  SimulatedEmailDeliveryController,
+  createDeliveryFixture,
+} from "./communications/delivery.js";
 import { EmailDraftController } from "./communications/drafts.js";
 import { GmailMetadataController } from "./communications/gmail.js";
 import {
@@ -126,6 +131,7 @@ async function bootstrap(): Promise<void> {
       CopilotController,
       GmailMetadataController,
       EmailDraftController,
+      SimulatedEmailDeliveryController,
       FollowUpReminderController,
       DailyPlanProposalController,
       BodyMeasurementController,
@@ -136,6 +142,10 @@ async function bootstrap(): Promise<void> {
       GoalStore,
       GoalLinkStore,
       { provide: AUTH_CONFIG, useValue: auth },
+      {
+        provide: SIMULATED_DELIVERY,
+        useValue: createDeliveryFixture(process.env),
+      },
       {
         provide: GMAIL_METADATA_ADAPTER,
         useValue: createGmailMetadataAdapter(process.env),
