@@ -14,6 +14,7 @@ import { readAll } from "../../execution-pages";
 import { api, session } from "../../identity-api";
 import styles from "../../tasks/workspace.module.css";
 import mail from "../communications.module.css";
+import { DraftDelivery } from "./delivery";
 
 type Ready = {
   status: "ready";
@@ -217,6 +218,14 @@ function DraftEditor({
             )}
           </div>
         </form>
+        {current && (
+          <DraftDelivery
+            key={current.id + "/" + current.version}
+            owner={owner}
+            draft={current}
+            dirty={dirty || busy || conflict}
+          />
+        )}
       </section>
     </div>
   );

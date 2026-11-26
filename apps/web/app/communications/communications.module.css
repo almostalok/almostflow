@@ -47,3 +47,13 @@
   outline: 3px solid #356d52;
   outline-offset: 3px;
 }
+
+.delivery {
+  border-top: 1px solid #d8ded6;
+  margin-top: 0.75rem;
+  padding-top: 1rem;
+}
+
+.delivery h3 {
+  margin: 0;
+}
