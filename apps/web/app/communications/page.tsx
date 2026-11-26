@@ -255,6 +255,7 @@ export default function Communications() {
         <nav className={styles.controls} aria-label="Workspace">
           <Link href="/today">Today</Link>
           <Link href="/copilot">Copilot</Link>
+          <Link href="/communications/drafts">Drafts</Link>
           <Link href="/">Account</Link>
         </nav>
       </header>

@@ -30,3 +30,20 @@
 .consent input {
   flex: none;
 }
+
+.body {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  border: 1px solid #879388;
+  border-radius: 0.4rem;
+  background: #fffefa;
+  color: inherit;
+  font: inherit;
+  padding: 0.7rem;
+}
+
+.body:focus-visible {
+  outline: 3px solid #356d52;
+  outline-offset: 3px;
+}
