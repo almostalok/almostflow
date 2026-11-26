@@ -246,11 +246,19 @@
 
 ## AF-082 Private email drafts
 
-**Status** — Active. AF-081 passed the Gmail preview review.
+**Status** — Accepted. Browser verification, production web build, and 54 PostgreSQL checks passed.
 
 **Scope** — Create, view, edit, and delete account-owned draft emails. Save recipients, subject, and plain-text body locally, even when the Gmail adapter is unavailable. Version drafts so a stale edit cannot overwrite a newer one.
 
 **Acceptance** — Verify two-account isolation, bounded field validation, exact creation retries, stale edit handling, deletion, persistence after reload, and a signed-in browser walkthrough.
+
+## AF-083 Follow-up reminders
+
+**Status** — Active. AF-082 passed review.
+
+**Scope** — Schedule reminders against owned email drafts, reschedule them in the account time zone, and mark them done or reopen them. Keep reminders private and remove them when their draft is deleted.
+
+**Acceptance** — Verify ownership, time-zone conversion, stale mutation handling, draft deletion, and the signed-in workflow.
 
 ## Later tickets
 

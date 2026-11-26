@@ -16,3 +16,7 @@ Use loopback fixtures for provider verification. The Gmail preview is scoped to 
 The signed-in browser verified the default-disabled state and the opt-in sample workflow from consent through refresh, reload and revocation. All 53 integration and fixture checks passed on fresh PostgreSQL with 29 migrations. The suite verified account isolation, atomic refresh rollback, stale consent, and production fixture gating. The production web build, API and contracts builds, lint, formatting and Prisma validation passed.
 
 GitHub CI used the same PostgreSQL URL as the local default rejected by production authentication. The workspace job now starts and connects to Compose PostgreSQL using a separate CI fixture password. AF-082 email drafts is the next active ticket.
+
+## AF-082 review
+
+The browser verified create, reload, conflict recovery without losing local text, editing, and deletion. All 54 PostgreSQL checks passed with 30 migrations. Scoped lint, Prisma validation, and the production build passed. The corrected Foundation CI run passed on GitHub.
