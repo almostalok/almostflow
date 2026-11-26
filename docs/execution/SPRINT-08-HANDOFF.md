@@ -20,3 +20,7 @@ GitHub CI used the same PostgreSQL URL as the local default rejected by producti
 ## AF-082 review
 
 The browser verified create, reload, conflict recovery without losing local text, editing, and deletion. All 54 PostgreSQL checks passed with 30 migrations. Scoped lint, Prisma validation, and the production build passed. The corrected Foundation CI run passed on GitHub.
+
+## AF-083 review
+
+The browser verified scheduling and rescheduling in Asia/Kolkata, marking a reminder done, reopening it, and removal when the draft was deleted. All 55 PostgreSQL checks passed with 31 migrations, including concurrent scheduling and draft deletion. Build, lint, formatting, and Prisma validation passed.

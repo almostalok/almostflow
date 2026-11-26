@@ -254,11 +254,19 @@
 
 ## AF-083 Follow-up reminders
 
-**Status** — Active. AF-082 passed review.
+**Status** — Accepted. Browser verification, production build, and 55 PostgreSQL checks passed.
 
 **Scope** — Schedule reminders against owned email drafts, reschedule them in the account time zone, and mark them done or reopen them. Keep reminders private and remove them when their draft is deleted.
 
 **Acceptance** — Verify ownership, time-zone conversion, stale mutation handling, draft deletion, and the signed-in workflow.
+
+## AF-084 Send approval and recovery
+
+**Status** — Active. AF-083 passed review.
+
+**Scope** — Use a separately consented, opt-in loopback delivery fixture. Approve a specific version of an owned draft, then explicitly submit it for simulated delivery. Persist a single receipt and make an unsuccessful fixture delivery retryable. Keep live Gmail sending disabled.
+
+**Acceptance** — Verify separate consent, ownership, version binding, refusal of incomplete drafts, replay without duplicate delivery, revocation, failure recovery, and browser confirmation.
 
 ## Later tickets
 
