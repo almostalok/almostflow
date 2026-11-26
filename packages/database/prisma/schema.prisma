@@ -13,6 +13,7 @@ enum DevicePlatform {
 }
 
 model User {
+  emailDrafts           EmailDraft[]
   gmailMetadataConsent  GmailMetadataConsent?
   dailyPlanProposals    DailyPlanProposal[]
   copilotConversations  CopilotConversation[]
@@ -789,4 +790,21 @@ model GmailMetadataThread {
 
   @@id([userId, threadId])
   @@index([userId, receivedAt, threadId])
+}
+
+model EmailDraft {
+  userId              String    @db.Uuid
+  id                  String    @db.Uuid
+  recipients          String[]  @default([])
+  subject             String    @default("")
+  body                String    @default("")
+  version             BigInt    @default(1)
+  creationFingerprint String?
+  createdAt           DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt           DateTime? @db.Timestamptz(3)
+  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, id])
+  @@index([userId, updatedAt, id])
 }

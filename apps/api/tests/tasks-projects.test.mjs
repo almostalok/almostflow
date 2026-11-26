@@ -5063,3 +5063,194 @@ test(
     );
   },
 );
+
+test(
+  "email drafts are private, bounded, versioned and independent of Gmail",
+  { skip: !databaseUrl },
+  async (t) => {
+    const { request, account, pool } = await fixture(t, {
+      GMAIL_METADATA_FIXTURE: undefined,
+    });
+    const a = await account();
+    const b = await account();
+    const owner = { token: a.token, expectedOwner: a.userId };
+    const foreign = { token: b.token, expectedOwner: b.userId };
+    const home = "/communications/drafts";
+    const draft = {
+      id: randomUUID(),
+      recipients: ["CaseSensitive@Example.Test", "second@example.test"],
+      subject: "  Follow-up  ",
+      body: "<b>Plain text</b>\nSecond line.",
+    };
+    const path = home + "/" + draft.id;
+    const create = (body = draft, credentials = owner) =>
+      request(home, { ...credentials, method: "POST", body });
+    const patch = (body, version, credentials = owner) =>
+      request(path, { ...credentials, method: "PATCH", body, version });
+    const remove = (version, credentials = owner) =>
+      request(path, { ...credentials, method: "DELETE", version });
+
+    assert.equal(
+      (await data(await request("/communications/gmail", owner), 200))
+        .available,
+      false,
+    );
+    assert.deepEqual(await data(await request(home, owner), 200), {
+      items: [],
+      nextCursor: null,
+    });
+    const creations = await Promise.all([create(), create()]);
+    assert.deepEqual(creations.map(({ status }) => status).sort(), [200, 201]);
+    const first = await data(
+      creations.find(({ status }) => status === 201),
+      201,
+    );
+    assert.deepEqual(
+      await data(
+        creations.find(({ status }) => status === 200),
+        200,
+      ),
+      first,
+    );
+    assert.equal(first.version, "1");
+    assert.equal(first.subject, draft.subject);
+    assert.equal(first.body, draft.body);
+    assert.deepEqual(first.recipients, [
+      "CaseSensitive@example.test",
+      "second@example.test",
+    ]);
+    assert.equal(
+      (await create({ ...draft, subject: "Changed initial value" })).status,
+      409,
+    );
+
+    const detail = await request(path, owner);
+    assert.equal(detail.headers.get("cache-control"), "no-store");
+    assert.deepEqual(await data(detail, 200), first);
+    assert.equal((await request(path)).status, 401);
+    assert.equal(
+      (await request(path, { ...owner, expectedOwner: b.userId })).status,
+      409,
+    );
+    assert.equal((await request(path, foreign)).status, 404);
+    assert.equal(
+      (await patch({ body: "Foreign overwrite" }, "1", foreign)).status,
+      404,
+    );
+    assert.equal((await remove("1", foreign)).status, 404);
+    assert.deepEqual(await data(await request(home, foreign), 200), {
+      items: [],
+      nextCursor: null,
+    });
+
+    const allRecipients = Array.from(
+      { length: 20 },
+      (_, index) => "contact" + index + "@example.test",
+    );
+    const blank = await data(
+      await create({ id: randomUUID(), recipients: [], subject: "", body: "" }),
+      201,
+    );
+    const atLimit = await data(
+      await create({
+        id: randomUUID(),
+        recipients: allRecipients,
+        subject: "x".repeat(200),
+        body: "x".repeat(16000),
+      }),
+      201,
+    );
+    assert.equal(blank.body, "");
+    assert.equal(atLimit.body.length, 16000);
+    assert.equal(atLimit.recipients.length, 20);
+    for (const invalid of [
+      { recipients: [...allRecipients, "extra@example.test"] },
+      { recipients: ["invalid address"] },
+      { recipients: ["a@example.test", "a@EXAMPLE.TEST"] },
+      { recipients: ["a@example.test\r\nBcc:b@example.test"] },
+      { subject: "line\r\nbreak" },
+      { subject: "x".repeat(201) },
+      { body: "x".repeat(16001) },
+      { body: "binary\0text" },
+      { body: "\ud800" },
+      { sender: "other@example.test" },
+    ]) {
+      assert.equal(
+        (await create({ ...draft, id: randomUUID(), ...invalid })).status,
+        400,
+      );
+      assert.equal((await patch(invalid, "1")).status, 400);
+    }
+    assert.equal((await patch({}, "1")).status, 400);
+    assert.equal((await patch({ subject: "Edited" })).status, 428);
+
+    const changes = await Promise.all([
+      patch({ body: "Edit one" }, "1"),
+      patch({ body: "Edit two" }, "1"),
+    ]);
+    assert.deepEqual(changes.map(({ status }) => status).sort(), [200, 409]);
+    const changed = await data(
+      changes.find(({ status }) => status === 200),
+      200,
+    );
+    const conflict = await data(
+      changes.find(({ status }) => status === 409),
+      409,
+    );
+    assert.equal(conflict.code, "VERSION_CONFLICT");
+    assert.deepEqual(conflict.details, { currentVersion: "2" });
+    assert.equal(changed.subject, first.subject);
+    assert.deepEqual(changed.recipients, first.recipients);
+    assert.deepEqual(await data(await create(), 200), changed);
+
+    await pool.query(
+      'UPDATE "EmailDraft" SET "updatedAt"=$2 WHERE "userId"=$1',
+      [a.userId, "2030-01-01T00:00:00Z"],
+    );
+    const listed = await data(await request(home + "?limit=2", owner), 200);
+    assert.ok(listed.nextCursor);
+    const next = await data(
+      await request(home + "?limit=2&cursor=" + listed.nextCursor, owner),
+      200,
+    );
+    const pages = [...listed.items, ...next.items];
+    assert.deepEqual(
+      pages.map(({ id }) => id),
+      [draft.id, blank.id, atLimit.id].sort().reverse(),
+    );
+    assert.ok(pages.every((item) => !("body" in item)));
+    assert.equal(next.nextCursor, null);
+
+    const separate = await data(
+      await create({ ...draft, subject: "Other account" }, foreign),
+      201,
+    );
+    assert.equal(separate.id, draft.id);
+    assert.equal((await remove("1")).status, 409);
+    assert.equal((await remove("2")).status, 204);
+    assert.equal((await remove("2")).status, 204);
+    assert.equal((await remove("1")).status, 404);
+    assert.equal((await create()).status, 404);
+    assert.equal((await request(path, owner)).status, 404);
+    assert.equal((await patch({ body: "No resurrection" }, "3")).status, 404);
+    assert.ok(
+      !(await data(await request(home, owner), 200)).items.some(
+        ({ id }) => id === draft.id,
+      ),
+    );
+    assert.deepEqual(await data(await request(path, foreign), 200), separate);
+    const {
+      rows: [deleted],
+    } = await pool.query(
+      'SELECT "recipients","subject","body","creationFingerprint","version" FROM "EmailDraft" WHERE "userId"=$1 AND "id"=$2',
+      [a.userId, draft.id],
+    );
+    assert.deepEqual(deleted, {
+      recipients: [],
+      subject: "",
+      body: "",
+      creationFingerprint: null,
+      version: "3",
+    });
+  },
+);

@@ -38,3 +38,60 @@ export const gmailMetadataMailboxSchema = z.strictObject({
 });
 export type GmailMetadataMailbox = z.output<typeof gmailMetadataMailboxSchema>;
 export type GmailThreadMetadata = z.output<typeof gmailThreadMetadataSchema>;
+
+export const EMAIL_DRAFT_MAX_RECIPIENTS = 20;
+export const EMAIL_DRAFT_MAX_SUBJECT = 200;
+export const EMAIL_DRAFT_MAX_BODY = 16_000;
+const draftId = z.uuid().transform((value) => value.toLowerCase());
+const draftVersion = version.refine((value) => value !== "0");
+const validText = (value: string) =>
+  !value.includes("\0") && !/[\uD800-\uDFFF]/u.test(value);
+const recipient = z
+  .string()
+  .trim()
+  .pipe(z.email().max(254))
+  .transform((address) => {
+    const separator = address.lastIndexOf("@");
+    return (
+      address.slice(0, separator + 1) +
+      address.slice(separator + 1).toLowerCase()
+    );
+  });
+const recipients = z
+  .array(recipient)
+  .max(EMAIL_DRAFT_MAX_RECIPIENTS)
+  .refine((values) => new Set(values).size === values.length);
+const subject = z
+  .string()
+  .max(EMAIL_DRAFT_MAX_SUBJECT)
+  .refine((value) => validText(value) && !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(value));
+const draftBody = z.string().max(EMAIL_DRAFT_MAX_BODY).refine(validText);
+const draftContent = { recipients, subject, body: draftBody };
+export const emailDraftCreateSchema = z.strictObject({
+  id: draftId,
+  ...draftContent,
+});
+export const emailDraftUpdateSchema = z
+  .strictObject(draftContent)
+  .partial()
+  .refine((value) => Object.keys(value).length > 0);
+const draftSummary = {
+  id: draftId,
+  recipients,
+  subject,
+  version: draftVersion,
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+};
+export const emailDraftSummarySchema = z.strictObject(draftSummary);
+export const emailDraftSchema = z.strictObject({
+  ...draftSummary,
+  body: draftBody,
+});
+export const emailDraftsPageSchema = z.strictObject({
+  items: z.array(emailDraftSummarySchema).max(50),
+  nextCursor: z.string().nullable(),
+});
+export type EmailDraftSummary = z.output<typeof emailDraftSummarySchema>;
+export type EmailDraft = z.output<typeof emailDraftSchema>;
+export type EmailDraftsPage = z.output<typeof emailDraftsPageSchema>;

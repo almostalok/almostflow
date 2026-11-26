@@ -3,6 +3,7 @@ import "reflect-metadata";
 import { Controller, Get, Module } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { DailyPlanProposalController } from "./copilot/proposals.js";
+import { EmailDraftController } from "./communications/drafts.js";
 import { GmailMetadataController } from "./communications/gmail.js";
 import {
   GMAIL_METADATA_ADAPTER,
@@ -123,6 +124,7 @@ async function bootstrap(): Promise<void> {
       CollectionController,
       CopilotController,
       GmailMetadataController,
+      EmailDraftController,
       DailyPlanProposalController,
       BodyMeasurementController,
       GoogleCalendarController,

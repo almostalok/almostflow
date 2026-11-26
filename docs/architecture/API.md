@@ -249,3 +249,9 @@ GET `/v1/copilot/proposals/{id}/audit` provides the owner's activity history in 
 GET `/v1/communications/gmail` returns availability, current consent, and imported sample thread metadata. PUT on its `/consent` route accepts the current `version` with `scope` set to `THREAD_METADATA` to connect or `null` to revoke. POST to `/refresh` uses active consent to refresh the bounded sample mailbox.
 
 Set `GMAIL_METADATA_FIXTURE=ON` in loopback development or test environments to enable the preview. Revocation removes imported metadata and can be performed even when the fixture is disabled. Production Gmail access remains gated pending live Google setup.
+
+## AF-082 private email drafts
+
+GET `/v1/communications/drafts` lists owned draft summaries, and GET on an item returns the body. POST accepts a client-generated `id`, up to 20 recipients, a single-line subject up to 200 characters, and plain-text body up to 16,000 characters. PATCH and DELETE on an item require a quoted `If-Match` version. Exact creation retries return the existing draft. A stale mutation returns a version conflict.
+
+Drafts are saved in the workspace and remain available when the Gmail adapter is disabled.
