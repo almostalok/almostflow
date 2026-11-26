@@ -1,6 +1,6 @@
 # Sprint 08 — Communications handoff
 
-**Status** — Active. The Copilot and Agent sprint passed its review.
+**Status** — Accepted. Sprint 09 is next.
 
 | Ticket | Deliverable                       | Review evidence                                                                                                             |
 | ------ | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
@@ -24,3 +24,9 @@ The browser verified create, reload, conflict recovery without losing local text
 ## AF-083 review
 
 The browser verified scheduling and rescheduling in Asia/Kolkata, marking a reminder done, reopening it, and removal when the draft was deleted. All 55 PostgreSQL checks passed with 31 migrations, including concurrent scheduling and draft deletion. Build, lint, formatting, and Prisma validation passed.
+
+## AF-084 review
+
+The signed-in browser verified that simulated delivery is disabled by default, separate consent is required, unsaved edits block approval, and the exact saved draft can be approved and submitted. The receipt survived reload and consent revocation. The failure fixture preserved approval and offered a retry. All 57 PostgreSQL checks passed with 32 migrations, including expiry, stale versions, concurrent send replay, and rollback and recovery. The production web build, API and contracts builds, lint, formatting and Prisma validation passed.
+
+Live Gmail delivery remains disabled. No Google project or real emails were used.

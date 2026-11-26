@@ -262,7 +262,7 @@
 
 ## AF-084 Send approval and recovery
 
-**Status** — Active. AF-083 passed review.
+**Status** — Accepted with simulated delivery. Browser verification, production build, and 57 PostgreSQL checks passed.
 
 **Scope** — Use a separately consented, opt-in loopback delivery fixture. Approve a specific version of an owned draft, then explicitly submit it for simulated delivery. Persist a single receipt and make an unsuccessful fixture delivery retryable. Keep live Gmail sending disabled.
 
