@@ -256,6 +256,7 @@ export default function Communications() {
           <Link href="/today">Today</Link>
           <Link href="/copilot">Copilot</Link>
           <Link href="/communications/drafts">Drafts</Link>
+          <Link href="/communications/follow-ups">Follow-ups</Link>
           <Link href="/">Account</Link>
         </nav>
       </header>
