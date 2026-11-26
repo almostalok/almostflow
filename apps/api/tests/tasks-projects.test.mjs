@@ -5254,3 +5254,160 @@ test(
     });
   },
 );
+
+test(
+  "follow-up reminders preserve due instants, transitions and owned draft links",
+  { skip: !databaseUrl },
+  async (t) => {
+    const { request, account, pool } = await fixture(t);
+    const a = await account();
+    const b = await account();
+    const owner = { token: a.token, expectedOwner: a.userId };
+    const other = { token: b.token, expectedOwner: b.userId };
+    const home = "/communications/follow-ups";
+    const drafts = "/communications/drafts";
+    const createDraft = async (credentials = owner) =>
+      data(
+        await request(drafts, {
+          ...credentials,
+          method: "POST",
+          body: { id: randomUUID(), recipients: [], subject: "", body: "" },
+        }),
+        201,
+      );
+    const draft = await createDraft();
+    const foreignDraft = await createDraft(other);
+    const form = {
+      id: randomUUID(),
+      draftId: draft.id,
+      dueAt: "2032-10-01T08:15:00+05:30",
+    };
+    const reminder = home + "/" + form.id;
+    const create = (body = form, credentials = owner) =>
+      request(home, { ...credentials, method: "POST", body });
+    const update = (body, version, credentials = owner) =>
+      request(reminder, { ...credentials, method: "PATCH", body, version });
+    const erase = (version, credentials = owner) =>
+      request(reminder, { ...credentials, method: "DELETE", version });
+
+    assert.equal(
+      (await create({ ...form, draftId: foreignDraft.id })).status,
+      404,
+    );
+    assert.equal((await create(form, other)).status, 404);
+    for (const dueAt of [
+      "2032-02-30T12:00:00Z",
+      "2032-10-01T08:15:00",
+      "0000-01-01T12:00:00Z",
+      "9999-12-31T23:59:59-05:30",
+    ]) {
+      assert.equal((await create({ ...form, dueAt })).status, 400);
+    }
+    const writes = await Promise.all([
+      create(),
+      create({ ...form, dueAt: "2032-10-01T02:45:00Z" }),
+    ]);
+    assert.deepEqual(writes.map(({ status }) => status).sort(), [200, 201]);
+    const first = await data(
+      writes.find(({ status }) => status === 201),
+      201,
+    );
+    assert.deepEqual(
+      await data(
+        writes.find(({ status }) => status === 200),
+        200,
+      ),
+      first,
+    );
+    assert.equal(first.dueAt, "2032-10-01T02:45:00.000Z");
+    assert.equal(first.status, "PENDING");
+    assert.equal(first.completedAt, null);
+    assert.equal(first.version, "1");
+    assert.equal(
+      (await create({ ...form, dueAt: "2032-10-01T02:45:01Z" })).status,
+      409,
+    );
+    assert.equal((await request(reminder, other)).status, 404);
+    assert.equal(
+      (await request(reminder, { ...owner, expectedOwner: b.userId })).status,
+      409,
+    );
+    assert.equal(
+      (await request(reminder, owner)).headers.get("cache-control"),
+      "no-store",
+    );
+    assert.equal((await update({ status: "DONE" }, "1", other)).status, 404);
+    assert.equal((await erase("1", other)).status, 404);
+    assert.deepEqual(await data(await request(home, other), 200), {
+      items: [],
+      nextCursor: null,
+    });
+    await assert.rejects(
+      pool.query(
+        'INSERT INTO "FollowUpReminder" ("userId","id","draftId","dueAt","originalDueAt") VALUES ($1,$2,$3,now(),now())',
+        [a.userId, randomUUID(), foreignDraft.id],
+      ),
+      { code: "23503" },
+    );
+
+    assert.equal((await update({ status: "SENT" }, "1")).status, 400);
+    assert.equal((await update({ draftId: foreignDraft.id }, "1")).status, 400);
+    assert.equal((await update({ status: "DONE" })).status, 428);
+    const done = await data(await update({ status: "DONE" }, "1"), 200);
+    assert.equal(done.status, "DONE");
+    assert.equal(done.version, "2");
+    assert.ok(done.completedAt);
+    const stale = await data(await update({ status: "PENDING" }, "1"), 409);
+    assert.equal(stale.code, "VERSION_CONFLICT");
+    assert.equal(stale.details.currentVersion, "2");
+    const moved = await data(
+      await update({ dueAt: "2032-10-02T12:00:00Z" }, "2"),
+      200,
+    );
+    assert.equal(moved.completedAt, done.completedAt);
+    const reopened = await data(await update({ status: "PENDING" }, "3"), 200);
+    assert.equal(reopened.status, "PENDING");
+    assert.equal(reopened.completedAt, null);
+    assert.equal(reopened.version, "4");
+    assert.deepEqual(await data(await create(), 200), reopened);
+    assert.deepEqual(await data(await request(reminder, owner), 200), reopened);
+
+    const early = await data(await create({ ...form, id: randomUUID() }), 201);
+    const page = await data(await request(home + "?limit=1", owner), 200);
+    assert.deepEqual(page.items, [early]);
+    assert.deepEqual(
+      await data(
+        await request(home + "?limit=1&cursor=" + page.nextCursor, owner),
+        200,
+      ),
+      { items: [reopened], nextCursor: null },
+    );
+    assert.equal((await erase("3")).status, 409);
+    assert.equal((await erase("4")).status, 204);
+    assert.equal((await erase("4")).status, 204);
+    assert.equal((await request(reminder, owner)).status, 404);
+
+    const racing = { ...form, id: randomUUID() };
+    const [raced, deleted] = await Promise.all([
+      create(racing),
+      request(drafts + "/" + draft.id, {
+        ...owner,
+        method: "DELETE",
+        version: draft.version,
+      }),
+    ]);
+    assert.ok([201, 404].includes(raced.status));
+    assert.equal(deleted.status, 204);
+    assert.equal((await request(home + "/" + racing.id, owner)).status, 404);
+    assert.equal((await request(home + "/" + early.id, owner)).status, 404);
+    assert.deepEqual(await data(await request(home, owner), 200), {
+      items: [],
+      nextCursor: null,
+    });
+    assert.equal((await create({ ...form, id: randomUUID() })).status, 404);
+    assert.equal(
+      (await request(drafts + "/" + foreignDraft.id, other)).status,
+      200,
+    );
+  },
+);

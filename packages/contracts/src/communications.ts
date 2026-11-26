@@ -95,3 +95,38 @@ export const emailDraftsPageSchema = z.strictObject({
 export type EmailDraftSummary = z.output<typeof emailDraftSummarySchema>;
 export type EmailDraft = z.output<typeof emailDraftSchema>;
 export type EmailDraftsPage = z.output<typeof emailDraftsPageSchema>;
+
+const reminderTime = z.iso
+  .datetime({ offset: true })
+  .transform((value) => new Date(value).toISOString())
+  .refine((value) => /^(?!0000)\d{4}-/.test(value));
+const reminderStatus = z.enum(["PENDING", "DONE"]);
+export const followUpReminderCreateSchema = z.strictObject({
+  id: draftId,
+  draftId,
+  dueAt: reminderTime,
+});
+export const followUpReminderUpdateSchema = z
+  .strictObject({
+    dueAt: reminderTime.optional(),
+    status: reminderStatus.optional(),
+  })
+  .refine((value) => Object.keys(value).length > 0);
+export const followUpReminderSchema = z.strictObject({
+  id: draftId,
+  draftId,
+  dueAt: z.iso.datetime(),
+  status: reminderStatus,
+  completedAt: z.iso.datetime().nullable(),
+  version: draftVersion,
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+});
+export const followUpRemindersPageSchema = z.strictObject({
+  items: z.array(followUpReminderSchema).max(50),
+  nextCursor: z.string().nullable(),
+});
+export type FollowUpReminder = z.output<typeof followUpReminderSchema>;
+export type FollowUpRemindersPage = z.output<
+  typeof followUpRemindersPageSchema
+>;

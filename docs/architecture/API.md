@@ -255,3 +255,9 @@ Set `GMAIL_METADATA_FIXTURE=ON` in loopback development or test environments to 
 GET `/v1/communications/drafts` lists owned draft summaries, and GET on an item returns the body. POST accepts a client-generated `id`, up to 20 recipients, a single-line subject up to 200 characters, and plain-text body up to 16,000 characters. PATCH and DELETE on an item require a quoted `If-Match` version. Exact creation retries return the existing draft. A stale mutation returns a version conflict.
 
 Drafts are saved in the workspace and remain available when the Gmail adapter is disabled.
+
+## AF-083 follow-up reminders
+
+GET and POST `/v1/communications/follow-ups` list and schedule reminders for owned drafts. Create with a client-generated ID, draft ID, and due instant. PATCH and DELETE on a reminder require a quoted `If-Match` version. PATCH can reschedule a reminder or set its status to `PENDING` or `DONE`.
+
+The browser converts the account's local time to a stored UTC instant. Deleting a draft removes its reminders in the same transaction.

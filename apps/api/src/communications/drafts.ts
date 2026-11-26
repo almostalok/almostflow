@@ -252,6 +252,11 @@ export class EmailDraftController {
       }
       verifyVersion(current.version, version);
       await client.query(
+        `UPDATE "FollowUpReminder" SET "deletedAt"=statement_timestamp(),"updatedAt"=statement_timestamp(),
+         "version"="version"+1 WHERE "userId"=$1 AND "draftId"=$2 AND "deletedAt" IS NULL`,
+        key,
+      );
+      await client.query(
         `UPDATE "EmailDraft" SET "deletedAt"=statement_timestamp(),"updatedAt"=statement_timestamp(),
          "version"="version"+1,"recipients"=ARRAY[]::text[],"subject"='',"body"='',"creationFingerprint"=NULL
          WHERE "userId"=$1 AND "id"=$2`,
