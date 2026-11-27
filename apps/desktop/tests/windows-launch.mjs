@@ -38,9 +38,9 @@ async function jsonBody(request) {
   return JSON.parse(body);
 }
 
-function apiFixture(calls) {
+function apiFixture(calls, workspace) {
   return createServer(async (request, response) => {
-    const route = `${request.method} ${request.url}`;
+    const route = `${request.method} ${new URL(request.url, fixtureOrigin).pathname}`;
     function send(status, data) {
       response.writeHead(status, { "Content-Type": "application/json" });
       response.end(data === undefined ? undefined : JSON.stringify({ data }));
@@ -80,6 +80,33 @@ function apiFixture(calls) {
           status = route.startsWith("GET") ? 200 : 204;
           data = status === 200 ? account : undefined;
           break;
+        case "GET /v1/tasks":
+        case "GET /v1/projects":
+        case "POST /v1/tasks": {
+          if (request.headers.authorization !== `Bearer ${grant.accessToken}`) {
+            send(401);
+            return;
+          }
+          if (route === "POST /v1/tasks") {
+            if (!workspace.acceptWrites) {
+              send(503);
+              return;
+            }
+            const task = await jsonBody(request);
+            const existing = workspace.tasks.get(task.id);
+            data = existing ?? { ...task, status: "OPEN" };
+            workspace.tasks.set(task.id, data);
+            status = existing ? 200 : 201;
+          } else {
+            status = 200;
+            data = {
+              items:
+                route === "GET /v1/tasks" ? [...workspace.tasks.values()] : [],
+              nextCursor: null,
+            };
+          }
+          break;
+        }
         default:
           send(404);
           return;
@@ -226,7 +253,8 @@ async function main() {
   assert.ok(process.argv[2], "Pass the Win64 debug fixture executable");
   const executable = resolve(process.argv[2]);
   const calls = [];
-  const fixture = apiFixture(calls);
+  const workspace = { acceptWrites: false, tasks: new Map() };
+  const fixture = apiFixture(calls, workspace);
   fixture.listen(Number(fixtureOrigin.port), fixtureOrigin.hostname);
   await once(fixture, "listening");
   let app;
@@ -241,6 +269,29 @@ async function main() {
     await heading(app, "Welcome, Windows Fixture.");
     assert.ok(calls.includes("POST /v1/auth/login"));
 
+    const click = (text) =>
+      app.evaluate(`Array.from(document.querySelectorAll('button')).find(
+      (button) => button.textContent.trim() === ${JSON.stringify(text)}
+    ).click()`);
+    await click("Open workspace");
+    await heading(app, "Tasks and projects");
+    await ready(
+      () => app.evaluate("Boolean(document.querySelector('#taskTitle'))"),
+      "task editor",
+    );
+    await app.evaluate(`(() => {
+      const title = document.querySelector('#taskTitle');
+      title.value = 'Windows queued task';
+      title.form.requestSubmit();
+    })()`);
+    await ready(
+      () =>
+        app.evaluate(
+          "document.body.textContent.includes('1 change waiting to sync.')",
+        ),
+      "queued task while writes are unavailable",
+    );
+    assert.equal(workspace.tasks.size, 0);
     await app.close();
     app = await launch(executable);
     await heading(app, "Welcome, Windows Fixture.");
@@ -249,13 +300,39 @@ async function main() {
       "Session should restore from the Windows vault",
     );
 
-    await app.evaluate(`Array.from(document.querySelectorAll('button')).find(
-      (button) => button.textContent.trim() === 'Sign out'
-    ).click()`);
+    await click("Open workspace");
+    await heading(app, "Tasks and projects");
+    await ready(
+      () =>
+        app.evaluate(
+          "document.body.textContent.includes('1 change waiting to sync.')",
+        ),
+      "saved queue after restart",
+    );
+    workspace.acceptWrites = true;
+    await ready(
+      () =>
+        app.evaluate(
+          "!Array.from(document.querySelectorAll('button')).find(button => button.textContent.trim() === 'Refresh and sync')?.disabled",
+        ),
+      "refresh control",
+    );
+    await click("Refresh and sync");
+    await ready(
+      () =>
+        app.evaluate(
+          "Boolean(document.querySelector('[aria-label=\"Complete Windows queued task\"]'))",
+        ),
+      "acknowledged task after reconnect",
+    );
+    assert.equal(workspace.tasks.size, 1);
+    assert.equal(calls.filter((route) => route === "POST /v1/tasks").length, 1);
+    await click("Account");
+    await click("Sign out");
     await heading(app, "Welcome back");
     assert.ok(calls.includes("POST /v1/auth/logout"));
     console.log(
-      "Windows native window and WebView2 verified. Fixture sign-in, process restart, vault-backed session restore and sign-out passed.",
+      "Windows native window and WebView2 verified. Fixture sign-in, process restart, vault-backed session restore, persisted task replay and sign-out passed.",
     );
   } finally {
     try {
