@@ -2,6 +2,11 @@ name: Windows native launch smoke
 
 on:
   workflow_dispatch:
+    inputs:
+      verify_on_runner:
+        description: Run the UI smoke on a runner with an interactive desktop
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -36,6 +41,7 @@ jobs:
           } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $config
           pnpm --filter @almostflow/desktop build:native --debug --config $config --ci
       - name: Verify native launch and fixture sign-in
+        if: inputs.verify_on_runner
         run: node apps/desktop/tests/windows-launch.mjs apps/desktop/src-tauri/target/debug/almostflow-desktop.exe
       - name: Upload isolated executable
         if: always() && steps.build.outcome == 'success'
