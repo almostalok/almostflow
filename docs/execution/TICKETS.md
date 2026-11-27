@@ -268,6 +268,20 @@
 
 **Acceptance** — Verify separate consent, ownership, version binding, refusal of incomplete drafts, replay without duplicate delivery, revocation, failure recovery, and browser confirmation.
 
+## AF-091 Native launch verification
+
+**Status** — Active. Sprint 08 passed review.
+
+**Scope** — Confirm packaged native clients launch on each available platform. Record the exact build and runtime evidence and identify unavailable device environments.
+
+## AF-092 Task sync convergence
+
+**Scope** — Verify restart, replay, rejection, and account isolation. Fix discrepancies between authoritative tasks and local projections.
+
+## AF-093 Accessibility and end-to-end journeys
+
+**Scope** — Verify keyboard focus, narrow layouts, landmarks, and signed-in workflows. Record route and platform coverage.
+
 ## Later tickets
 
 Define an ID, title, prerequisites and dependencies, specification references, implementation scope, database changes, API and client behavior, tests, acceptance, exclusions and completion report for each approved unit of work. The roadmap establishes their ordering.
