@@ -132,3 +132,30 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.skipLink {
+  position: absolute;
+  z-index: 1;
+  top: 0.5rem;
+  left: 0.5rem;
+  transform: translateY(calc(-100% - 1rem));
+  background: #fffefa;
+  color: #182d27;
+  padding: 0.5rem 0.75rem;
+}
+
+.skipLink:focus {
+  transform: none;
+}
+
+.shell textarea:focus-visible {
+  outline: 3px solid #356d52;
+  outline-offset: 3px;
+}
+
+@media (max-width: 740px) {
+  .header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

@@ -123,7 +123,10 @@ export default function Today() {
   }, [attempt]);
 
   return (
-    <main className={styles.shell}>
+    <div className={styles.shell}>
+      <a className={styles.skipLink} href="#today-content">
+        Skip to content
+      </a>
       <header className={styles.header}>
         <Link href="/" className={styles.wordmark}>
           almostflow.
@@ -144,7 +147,7 @@ export default function Today() {
           <Link href="/">Account</Link>
         </nav>
       </header>
-      <div className={styles.content}>
+      <main id="today-content" tabIndex={-1} className={styles.content}>
         <h1>Today</h1>
         {view.status === "loading" && <p role="status">Loading today…</p>}
         {view.status === "signedOut" && (
@@ -167,7 +170,7 @@ export default function Today() {
           </div>
         )}
         {view.status === "ready" && <TodaySections today={view.today} />}
-      </div>
-    </main>
+      </main>
+    </div>
   );
 }
