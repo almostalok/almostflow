@@ -72,7 +72,15 @@ export function append<T extends { id: string }>(
 
 export function visibleTasks(state: WorkspaceState): Task[] {
   const tasks = new Map(state.tasks.items.map((task) => [task.id, task]));
+  const rejectedCreates = new Set<string>();
+  const queued = new Set<string>();
   for (const change of state.queue) {
+    if (change.blocked) {
+      if (change.kind === "create") rejectedCreates.add(change.id);
+      continue;
+    }
+    if (rejectedCreates.has(change.id)) continue;
+    queued.add(change.id);
     if (change.kind === "create" && !tasks.has(change.id)) {
       tasks.set(change.id, {
         id: change.id,
@@ -90,7 +98,6 @@ export function visibleTasks(state: WorkspaceState): Task[] {
       });
     }
   }
-  const queued = new Set(state.queue.map((change) => change.id));
   return Array.from(tasks.values()).sort(
     (a, b) => Number(queued.has(b.id)) - Number(queued.has(a.id)),
   );
