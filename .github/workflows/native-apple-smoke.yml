@@ -1,0 +1,139 @@
+name: Apple native launch smoke
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  macos-launch:
+    runs-on: macos-26
+    timeout-minutes: 35
+    env:
+      ALMOSTFLOW_DESKTOP_API_URL: http://127.0.0.1:43192
+      ALMOSTFLOW_DESKTOP_GOOGLE_SIGN_IN: "false"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: rustup default stable
+      - run: corepack enable pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @almostflow/contracts build
+      - name: Build isolated macOS app bundle
+        shell: bash
+        run: |
+          config="$RUNNER_TEMP/almostflow-macos-smoke.json"
+          cat > "$config" <<'JSON'
+          {
+            "identifier": "dev.almostflow.desktop.macsmoke",
+            "productName": "almostflow Smoke",
+            "app": {
+              "windows": [{ "label": "main", "title": "almostflow. Smoke", "width": 1024, "height": 768 }]
+            },
+            "bundle": { "active": true, "targets": ["app"], "icon": ["icons/icon.png"] }
+          }
+          JSON
+          pnpm --filter @almostflow/desktop exec tauri build --debug --bundles app --no-sign --config "$config" --ci
+      - name: Verify packaged app creates a native window
+        shell: bash
+        run: |
+          bundle="$GITHUB_WORKSPACE/apps/desktop/src-tauri/target/debug/bundle/macos/almostflow Smoke.app"
+          plist="$bundle/Contents/Info.plist"
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$plist")" = dev.almostflow.desktop.macsmoke
+          executable="$bundle/Contents/MacOS/$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$plist")"
+          codesign --force --sign - "$bundle"
+          codesign --verify "$bundle"
+          checker="$RUNNER_TEMP/almostflow-launch-check"
+          xcrun swiftc tests/apple-launch.swift -o "$checker"
+          log="$RUNNER_TEMP/almostflow-macos-launch.log"
+          "$executable" > "$log" 2>&1 &
+          app_pid=$!
+          trap 'kill "$app_pid" 2>/dev/null || true; wait "$app_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..45}; do
+            if ! kill -0 "$app_pid" 2>/dev/null; then break; fi
+            if "$checker" window "$app_pid"; then
+              sleep 2
+              "$checker" window "$app_pid"
+              printf 'Verified packaged macOS WindowServer window (PID %s).\n' "$app_pid"
+              exit 0
+            fi
+            sleep 1
+          done
+          cat "$log"
+          exit 1
+
+  ios-launch:
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      EXPO_PUBLIC_ALMOSTFLOW_API_ORIGIN: https://127.0.0.1:43193
+      EXPO_PUBLIC_ALMOSTFLOW_GOOGLE_SIGN_IN: "false"
+      EXPO_NO_TELEMETRY: "1"
+      EXPO_NO_DOTENV: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: corepack enable pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build isolated unsigned iOS Simulator app
+        shell: bash
+        working-directory: apps/mobile
+        run: |
+          node --input-type=commonjs <<'JS'
+          const fs = require("node:fs");
+          const path = "app.json";
+          const config = JSON.parse(fs.readFileSync(path, "utf8"));
+          config.expo.ios.bundleIdentifier = "dev.almostflow.mobile.smoke";
+          config.expo.scheme = "dev.almostflow.mobile.smoke";
+          fs.writeFileSync(path, JSON.stringify(config, null, 2));
+          JS
+          xcodebuild -version
+          pnpm exec expo run:ios --configuration Release --device generic --output "$RUNNER_TEMP/almostflow-ios"
+      - name: Boot simulator and verify rendered sign-in screen
+        shell: bash
+        run: |
+          fixture_id=dev.almostflow.mobile.smoke
+          bundle=$(find "$RUNNER_TEMP/almostflow-ios" -type d -name '*.app' -prune -print)
+          test -d "$bundle"
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$bundle/Info.plist")" = "$fixture_id"
+          device=$(xcrun simctl list devices available -j | node -e '
+            const input = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+            const runtimes = Object.entries(input.devices).filter(([runtime]) => runtime.includes(".iOS-"));
+            const devices = runtimes.reverse().flatMap(([, entries]) => entries);
+            const device = devices.find((entry) => entry.name.startsWith("iPhone") && entry.isAvailable);
+            if (!device) process.exit(1);
+            process.stdout.write(device.udid);
+          ')
+          trap 'xcrun simctl shutdown "$device" >/dev/null 2>&1 || true' EXIT
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" "$bundle"
+          launch=$(xcrun simctl launch --terminate-running-process "$device" "$fixture_id")
+          printf '%s\n' "$launch"
+          [[ "$launch" =~ ^dev\.almostflow\.mobile\.smoke:\ [0-9]+$ ]]
+          checker="$RUNNER_TEMP/almostflow-launch-check"
+          xcrun swiftc tests/apple-launch.swift -o "$checker"
+          for attempt in {1..25}; do
+            screenshot="$RUNNER_TEMP/almostflow-ios-$attempt.png"
+            xcrun simctl io "$device" screenshot "$screenshot"
+            if "$checker" screenshot "$screenshot"; then
+              cp "$screenshot" "$RUNNER_TEMP/almostflow-ios-launch.png"
+              printf 'Verified unsigned iOS Simulator launch and rendered sign-in.\n'
+              exit 0
+            fi
+            sleep 1
+          done
+          exit 1
+      - name: Upload simulator launch evidence
+        uses: actions/upload-artifact@v6
+        with:
+          name: ios-simulator-launch-evidence
+          path: ${{ runner.temp }}/almostflow-ios-launch.png
+          if-no-files-found: error
+          retention-days: 5
