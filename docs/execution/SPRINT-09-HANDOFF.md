@@ -9,3 +9,15 @@
 | AF-093 | Accessibility and end-to-end journeys | Check keyboard access, narrow viewports, focus visibility, and account journeys. Record the platforms actually exercised. |
 
 Live Google sign-in remains deferred at the owner's request. Record the unavailable device and provider checks explicitly.
+
+## Web accessibility and task replay evidence
+
+Microsoft Edge with a signed-in fixture account exercised Today, Tasks, Communications, Drafts, and Follow-ups at 320 CSS pixels. Each route had a main landmark and no horizontal overflow. Keyboard navigation exposed the Today skip link and moved focus to its main content. The draft message field showed its focus outline. axe returned zero violations for the checked WCAG A and AA tags on these five views.
+
+The Tasks browser queued a create while offline, replayed it after reconnect, and showed exactly one task after reload. Six mobile model tests passed. They covered recovery from serialized state and local projections when the server rejects a create or completion. The Windows native smoke confirmed task replay after a process restart. Mobile offline task replay requires device runtime verification. The web production build and all 57 PostgreSQL integration and fixture checks passed against PostgreSQL 17 with 32 migrations.
+
+## Native launch procedure
+
+Dispatch the Windows native launch smoke workflow to build its isolated debug executable. Download the unsigned fixture artifact and run the Windows launch smoke on a machine with an interactive desktop and WebView2. The hosted UI probe is optional. Run 46044992086 built and uploaded the executable. Its hosted probe timed out waiting for WebView2. The same executable passed the local native window, fixture sign-in, restart, vault-backed session restore, task replay, and sign-out checks. [Windows build and artifact](https://github.com/almostalok/almostflow/actions/runs/46044992086)
+
+This host has WebView2 and Rust but lacks the MSVC linker and Windows SDK for local native compilation. macOS and iOS runtime checks need a macOS host and a suitable iOS simulator or device. Android runtime verification needs an Android SDK and emulator or a configured device. Live Google sign-in remains deferred. The hosted foundation compile and mobile bundle export checks are recorded separately from runtime results. Hosted Apple and Android workflows provide a separate simulator or emulator launch path.
