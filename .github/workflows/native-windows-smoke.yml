@@ -1,0 +1,48 @@
+name: Windows native launch smoke
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-launch:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    env:
+      ALMOSTFLOW_DESKTOP_API_URL: http://127.0.0.1:43191
+      ALMOSTFLOW_DESKTOP_GOOGLE_SIGN_IN: "false"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: rustup default stable
+      - run: corepack enable pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @almostflow/contracts build
+      - name: Build isolated Windows executable
+        id: build
+        shell: pwsh
+        run: |
+          $config = Join-Path $env:RUNNER_TEMP 'almostflow-native-smoke.json'
+          @{
+            identifier = 'dev.almostflow.desktop.smoke'
+            app = @{
+              windows = @(@{ label = 'main'; title = 'almostflow. Smoke'; width = 1024; height = 768 })
+            }
+          } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $config
+          pnpm --filter @almostflow/desktop build:native --debug --config $config --ci
+      - name: Verify native launch and fixture sign-in
+        run: node apps/desktop/tests/windows-launch.mjs apps/desktop/src-tauri/target/debug/almostflow-desktop.exe
+      - name: Upload isolated executable
+        if: always() && steps.build.outcome == 'success'
+        uses: actions/upload-artifact@v6
+        with:
+          name: windows-native-launch-fixture
+          path: apps/desktop/src-tauri/target/debug/almostflow-desktop.exe
+          if-no-files-found: error
+          compression-level: 3
+          retention-days: 5
