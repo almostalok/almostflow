@@ -1,0 +1,58 @@
+name: Android native launch smoke
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-launch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      EXPO_PUBLIC_ALMOSTFLOW_API_ORIGIN: https://127.0.0.1:3001
+      EXPO_PUBLIC_ALMOSTFLOW_GOOGLE_SIGN_IN: "false"
+      EXPO_NO_TELEMETRY: "1"
+      EXPO_USE_PRECOMPILED_MODULES: "1"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Check hosted Android prerequisites
+        run: |
+          test -c /dev/kvm || { echo "::error::Android emulator hardware acceleration is unavailable"; exit 1; }
+          sudo chown "$(id -u):$(id -g)" /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+      - run: corepack enable pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install official Android emulator and image
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          { yes || true; } | "$sdkmanager" --licenses
+          "$sdkmanager" --install "emulator" "system-images;android-36;google_apis;x86_64"
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+      - name: Generate Android project in the disposable checkout
+        working-directory: apps/mobile
+        run: pnpm exec expo prebuild --platform android --no-install --template expo-template-bare-minimum@58.0.36
+      - name: Build test-signed standalone APK
+        working-directory: apps/mobile/android
+        run: |
+          bash ./gradlew :app:assembleRelease --no-daemon --max-workers=2 -PreactNativeArchitectures=x86_64
+          test -s app/build/outputs/apk/release/app-release.apk
+      - name: Launch emulator and verify rendered sign-in screen
+        run: bash .github/scripts/android-launch-smoke.sh apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+      - name: Upload native launch evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: android-native-launch-fixture
+          path: ${{ runner.temp }}/almostflow-android-evidence/
+          if-no-files-found: ignore
+          retention-days: 5

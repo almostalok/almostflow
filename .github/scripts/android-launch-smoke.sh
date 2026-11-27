@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+apk=${1:?Pass the standalone APK path}
+evidence="$RUNNER_TEMP/almostflow-android-evidence"
+export ANDROID_AVD_HOME="$RUNNER_TEMP/almostflow-android-avd"
+mkdir -p "$evidence" "$ANDROID_AVD_HOME"
+
+adb=("$ANDROID_HOME/platform-tools/adb" -s emulator-5554)
+app=dev.almostflow.mobile
+component="$app/.MainActivity"
+remote_dump=/sdcard/almostflow-smoke.xml
+
+# Called by the EXIT trap.
+# shellcheck disable=SC2329
+capture() {
+  local result=$?
+  trap - EXIT
+  if [[ $result -ne 0 ]]; then
+    timeout 10s "${adb[@]}" logcat -d -t 500 > "$evidence/logcat.txt" 2>&1 || true
+  fi
+  timeout 10s "${adb[@]}" exec-out screencap -p > "$evidence/screen.png" 2>/dev/null || true
+  timeout 10s "${adb[@]}" emu kill >/dev/null 2>&1 || true
+  exit "$result"
+}
+trap capture EXIT
+
+printf 'no\n' | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd \
+  --name almostflow-smoke --package 'system-images;android-36;google_apis;x86_64' --device pixel_6
+
+"$ANDROID_HOME/emulator/emulator" @almostflow-smoke -port 5554 \
+  -accel on -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader \
+  > "$evidence/emulator.log" 2>&1 &
+
+timeout 150s "${adb[@]}" wait-for-device
+for _ in {1..60}; do
+  if [[ "$(timeout 5s "${adb[@]}" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" == 1 ]]; then
+    break
+  fi
+  sleep 2
+done
+[[ "$(timeout 5s "${adb[@]}" shell getprop sys.boot_completed | tr -d '\r')" == 1 ]] || {
+  echo "::error::Android emulator did not finish booting"
+  exit 1
+}
+
+"${adb[@]}" shell wm dismiss-keyguard
+"${adb[@]}" shell settings put global window_animation_scale 0
+"${adb[@]}" shell settings put global transition_animation_scale 0
+"${adb[@]}" shell settings put global animator_duration_scale 0
+timeout 60s "${adb[@]}" install "$apk"
+timeout 35s "${adb[@]}" shell am start -W -n "$component" | tee "$evidence/launch.txt"
+grep -Eq '^Status: ok[[:space:]]*$' "$evidence/launch.txt"
+
+for _ in {1..12}; do
+  if timeout 10s "${adb[@]}" shell uiautomator dump "$remote_dump" >/dev/null 2>&1 &&
+    timeout 10s "${adb[@]}" pull "$remote_dump" "$evidence/window.xml" >/dev/null &&
+    python3 - "$app" "$evidence/window.xml" <<'PY'
+import sys
+import xml.etree.ElementTree as ET
+
+package, filename = sys.argv[1:]
+labels = set()
+for node in ET.parse(filename).iter("node"):
+    if node.get("package") == package:
+        labels.update(node.get(attr, "") for attr in ("text", "content-desc"))
+expected = {"almostflow.", "Sign in", "Email", "Password"}
+sys.exit(0 if expected <= labels else 1)
+PY
+  then
+    "${adb[@]}" shell dumpsys activity activities > "$evidence/activities.txt"
+    grep -E 'topResumedActivity|mResumedActivity' "$evidence/activities.txt" > "$evidence/resumed.txt"
+    grep -F "$component" "$evidence/resumed.txt"
+    echo "Verified foreground Android app and bundled sign-in UI."
+    exit 0
+  fi
+  sleep 2
+done
+
+echo "::error::Android launched but the sign-in screen did not render"
+exit 1
