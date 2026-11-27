@@ -44,7 +44,7 @@ jobs:
       - name: Build test-signed standalone APK
         working-directory: apps/mobile/android
         run: |
-          grep -Fx 'rootProject.name = "almostflow"' settings.gradle
+          grep -Fx -e 'rootProject.name = "almostflow"' -e "rootProject.name = 'almostflow'" settings.gradle
           bash ./gradlew :app:assembleRelease --no-daemon --max-workers=2 -PreactNativeArchitectures=x86_64
           test -s app/build/outputs/apk/release/app-release.apk
       - name: Launch emulator and verify rendered sign-in screen

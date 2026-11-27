@@ -44,4 +44,3 @@ case "screenshot":
 default:
     exit(2)
 }
-
