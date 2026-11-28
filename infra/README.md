@@ -20,3 +20,17 @@ For host-side development, use `postgresql://almostflow:almostflow_local@127.0.0
 Set `ALMOSTFLOW_POSTGRES_PORT` or `ALMOSTFLOW_REDIS_PORT` in your shell before starting Compose if a default port is occupied. Set `ALMOSTFLOW_POSTGRES_PASSWORD` before the PostgreSQL data volume is initialized to use a different local password. An existing volume retains its configured password. Update the host connection strings to match your settings.
 
 Use `docker compose -f infra/compose.yaml logs postgres redis` to inspect startup errors and `docker compose -f infra/compose.yaml down` to stop and remove the containers while preserving their named data volumes.
+
+## Relational backup and restore drill
+
+From a checkout with workspace dependencies installed, run:
+
+```sh
+node infra/verify-postgres-restore.mjs
+```
+
+Use PostgreSQL 17 server and client tools on PATH. If they are in a separate directory, set `ALMOSTFLOW_PG_BIN` to the directory containing `initdb`, `pg_ctl`, `psql`, `pg_dump`, and `pg_restore`. On Windows, the official portable binaries can be used without registering a service. [PostgreSQL Windows downloads](https://www.postgresql.org/download/windows/)
+
+The drill starts a disposable PostgreSQL instance on loopback with a generated credential and an ephemeral port. It applies the repository migrations, inserts synthetic owner, task, project and note records, then backs up the fixture database in custom format. It restores the archive into a fresh database and verifies the migration history, fixture rows, cross-owner foreign key, and immutable note revision trigger. A successful drill prints the PostgreSQL version, migration count, archive size, and SHA-256, then removes the temporary instance and archive.
+
+This verifies the local relational restore workflow. A staging release still requires a managed backup configuration and a staging restore drill covering the deployed environment, including its actual retention and recovery objectives.
