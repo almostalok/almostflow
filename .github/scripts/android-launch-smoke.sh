@@ -52,6 +52,13 @@ done
 "${adb[@]}" shell settings put global window_animation_scale 0
 "${adb[@]}" shell settings put global transition_animation_scale 0
 "${adb[@]}" shell settings put global animator_duration_scale 0
+# System crash dialogs can cover the foreground app on a loaded CI emulator.
+"${adb[@]}" shell settings put global hide_error_dialogs 1
+"${adb[@]}" shell settings put global show_first_crash_dialog 0
+"${adb[@]}" shell input keyevent KEYCODE_BACK
+"${adb[@]}" shell wm size 720x1280
+"${adb[@]}" shell wm density 320
+sleep 5
 timeout 60s "${adb[@]}" install "$apk"
 timeout 35s "${adb[@]}" shell am start -W -n "$component" | tee "$evidence/launch.txt"
 grep -Eq '^Status: ok[[:space:]]*$' "$evidence/launch.txt"
