@@ -1,6 +1,6 @@
 # Sprint 09 — Cross-platform hardening
 
-**Status** — Active. Sprint 08 passed its review.
+**Status** — Active. Android sign-in screen verification is blocked by GitHub Actions billing.
 
 | Ticket | Deliverable                           | Review evidence                                                                                                           |
 | ------ | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
@@ -23,3 +23,11 @@ Dispatch the Windows native launch smoke workflow to build its isolated debug ex
 This host has WebView2 and Rust but lacks the MSVC linker and Windows SDK for local native compilation. macOS and iOS runtime checks need a macOS host and a suitable iOS simulator or device. Android runtime verification needs an Android SDK and emulator or a configured device. Live Google sign-in remains deferred. The hosted foundation compile and mobile bundle export checks are recorded separately from runtime results. Hosted Apple and Android workflows provide a separate simulator or emulator launch path.
 
 The hosted Apple workflow opened a packaged macOS window and booted an unsigned iOS app on its iPhone Simulator. The iOS screenshot contained the sign-in controls. [Apple launch run](https://github.com/almostalok/almostflow/actions/runs/46046430118)
+
+## Android runtime verification
+
+The Android build exposed a Gradle project name error caused by the trailing punctuation in the display name. The Expo config plugin now generates a valid Gradle root name while preserving the visible `almostflow.` label. The corrected standalone APK built. The first emulator run then exhausted the shared runner's disk after compilation. The workflow now uploads the APK and installs it on an independent emulator runner. [Android retry](https://github.com/almostalok/almostflow/actions/runs/46158052524)
+
+The standalone APK installed and cold-launched `MainActivity` successfully. An Android System UI dialog covered the sign-in screen during the visual check. The follow-up probe dismisses that system dialog and still requires the app's own sign-in controls and foreground Activity. GitHub did not start the job and reported a payment or spending-limit issue. Rerun the job after Actions billing is restored. [APK and launch evidence](https://github.com/almostalok/almostflow/actions/runs/46159938175) [Blocked retry](https://github.com/almostalok/almostflow/actions/runs/46161052906)
+
+The Foundation run passed for the APK build revision. [Foundation CI](https://github.com/almostalok/almostflow/actions/runs/46158052577)
