@@ -77,6 +77,8 @@ jobs:
           { yes || true; } | "$sdkmanager" --licenses
           "$sdkmanager" --install "emulator" "system-images;android-36;google_apis;x86_64"
           "$ANDROID_HOME/emulator/emulator" -accel-check
+          # The dedicated runner does not use the preinstalled .NET SDK.
+          sudo rm -rf -- /usr/share/dotnet
           df -h "$RUNNER_TEMP"
       - name: Launch emulator and verify rendered sign-in screen
         run: bash .github/scripts/android-launch-smoke.sh "$RUNNER_TEMP/almostflow-apk/app-release.apk"
