@@ -2,12 +2,19 @@ name: Android native launch smoke
 
 on:
   workflow_dispatch:
+    inputs:
+      apk_run_id:
+        description: Reuse an APK artifact from a previous run of this workflow
+        type: string
+        required: false
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   android-build:
+    if: inputs.apk_run_id == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     env:
@@ -48,6 +55,7 @@ jobs:
 
   android-launch:
     needs: android-build
+    if: ${{ !cancelled() && (needs.android-build.result == 'success' || (inputs.apk_run_id != '' && needs.android-build.result == 'skipped')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -57,6 +65,8 @@ jobs:
       - uses: actions/download-artifact@v7
         with:
           name: android-smoke-apk
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.apk_run_id || github.run_id }}
           path: ${{ runner.temp }}/almostflow-apk
       - name: Set up the emulator on a fresh runner
         run: |

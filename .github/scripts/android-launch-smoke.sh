@@ -28,6 +28,10 @@ trap capture EXIT
 printf 'no\n' | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd \
   --name almostflow-smoke --package 'system-images;android-36;google_apis;x86_64' --device pixel_6
 
+# The smoke installs one APK on a clean device.
+config="$ANDROID_AVD_HOME/almostflow-smoke.avd/config.ini"
+sed -i '/^disk\.dataPartition\.size[[:space:]]*=/d' "$config"
+printf 'disk.dataPartition.size=2048M\n' >> "$config"
 "$ANDROID_HOME/emulator/emulator" @almostflow-smoke -port 5554 \
   -accel on -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader \
   > "$evidence/emulator.log" 2>&1 &
