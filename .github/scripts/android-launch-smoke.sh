@@ -85,6 +85,28 @@ PY
     echo "Verified foreground Android app and bundled sign-in UI."
     exit 0
   fi
+  if [[ -s "$evidence/window.xml" ]]; then
+    if coordinates=$(python3 - "$evidence/window.xml" <<'PY'
+import re
+import sys
+import xml.etree.ElementTree as ET
+
+nodes = list(ET.parse(sys.argv[1]).iter("node"))
+if any(node.get("text") == "System UI isn't responding" for node in nodes):
+    for node in nodes:
+        if node.get("text") == "Wait":
+            bounds = [int(value) for value in re.findall(r"\d+", node.get("bounds", ""))]
+            if len(bounds) == 4:
+                x1, y1, x2, y2 = bounds
+                print((x1 + x2) // 2, (y1 + y2) // 2)
+                sys.exit(0)
+sys.exit(1)
+PY
+    ); then
+      read -r x y <<< "$coordinates"
+      timeout 5s "${adb[@]}" shell input tap "$x" "$y" || true
+    fi
+  fi
   sleep 2
 done
 
