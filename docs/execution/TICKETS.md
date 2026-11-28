@@ -282,6 +282,26 @@
 
 **Scope** — Verify keyboard focus, narrow layouts, landmarks, and signed-in workflows. Record route and platform coverage.
 
+## AF-101 Operational health and staging handoff
+
+**Status** — Local acceptance passed. Staging verification remains open.
+
+**Scope** — Separate API process liveness from PostgreSQL readiness and document the remaining staging prerequisites.
+
+**Acceptance** — Verify readiness against reachable and unavailable database endpoints. Liveness continues to respond during a database outage.
+
+## AF-102 Backup and recovery
+
+**Status** — Local fixture drill passed. Managed staging recovery remains open.
+
+## AF-103 Security and performance
+
+**Status** — Local audit and latency smoke completed. Staging load results and the Expo tooling advisory review remain open.
+
+## AF-104 Release candidate
+
+**Status** — Local workspace build passed. Staging deployment, signed artifacts, and operational approval remain open.
+
 ## Later tickets
 
 Define an ID, title, prerequisites and dependencies, specification references, implementation scope, database changes, API and client behavior, tests, acceptance, exclusions and completion report for each approved unit of work. The roadmap establishes their ordering.

@@ -1,0 +1,34 @@
+# Sprint 10 — Release readiness
+
+**Status** — Active. Sprint 09 Android visual verification remains open.
+
+| Ticket | Deliverable                            | Review evidence                                                                                                                         |
+| ------ | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| AF-101 | Operational health and staging handoff | Verify API process liveness, PostgreSQL readiness, and dependency failure handling. Document operational controls and staging evidence. |
+| AF-102 | Backup and recovery                    | Restore an isolated fixture backup and verify migration history and representative data. Record recovery evidence.                      |
+| AF-103 | Security and performance               | Review dependency advisories and measure representative workflows in the target environment.                                            |
+| AF-104 | Release candidate                      | Verify release builds and staging smoke tests before operational approval.                                                              |
+
+## Operational health
+
+The API serves GET /health for process liveness and GET /ready for PostgreSQL connectivity. Both responses disable caching. Readiness returns HTTP 503 while PostgreSQL cannot be reached. The readiness probe checks connectivity. A deployment must also verify migration status before admitting traffic.
+
+Monitor readiness failures and HTTP error rate and latency at the deployment boundary. Monitor PostgreSQL connectivity and backups through the managed database service, and worker connectivity through the worker process and Redis. Set alert destinations and service thresholds in the target environment. Keep database URLs, tokens, and user data out of probe responses and rollout evidence.
+
+## Staging and release gates
+
+A staging environment needs a deployment target and isolated PostgreSQL and Redis instances. Configure the production origin and secret settings outside the repository. Deploy and verify migrations, check the worker connection and API probes, and use fixture accounts for signed-in smoke and latency checks. Record the deployed revision, environment, and results before approving release builds. Keep live Google capabilities disabled until provider testing is authorized.
+
+The Android sign-in screen retry is still waiting for a GitHub runner. See the [Sprint 09 handoff](SPRINT-09-HANDOFF.md).
+
+## Dependency review
+
+The Prisma CLI configuration path now resolves Effect 3.22.1 through a scoped override. The full workspace audit reports no high or critical advisories. One moderate minimatch advisory remains through Expo's fingerprint tooling. Its listed fix crosses a major version boundary. Review a supported Expo update and rerun native bundle and launch checks before release.
+
+## Local verification results
+
+- All 58 integration and fixture checks passed on fresh PostgreSQL with all 32 migrations. The readiness test verified HTTP 200 against the migrated database and HTTP 503 against an unavailable endpoint. Process liveness still returned HTTP 200 in the failure case.
+- The worker accepts `REDIS_URL` for authenticated Redis and optional TLS via `rediss:`. A loopback protocol fixture verified authentication and database selection. Managed Redis TLS and worker restart behavior still need staging evidence.
+- The [restore drill](../../infra/README.md) restored all 32 migrations and synthetic project, task, note, and revision records on PostgreSQL 17.12. The restored foreign key rejected a cross-account link and the trigger rejected mutation of an immutable revision.
+- A loopback smoke seeded 25 tasks and sampled 30 sequential requests per route after five warmups. Observed p95 was 1.2 ms for readiness, 1.6 ms for the account endpoint, 2.5 ms for the task list, and 4.0 ms for Today. This run used a small synthetic dataset on one machine. Staging load and latency targets remain open.
+- The workspace build passed for the API, worker, web, desktop frontend, contracts, and Android/iOS JavaScript exports. Signed native builds and staging rollout remain open.
