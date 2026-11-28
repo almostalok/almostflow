@@ -19,7 +19,7 @@ Monitor readiness failures and HTTP error rate and latency at the deployment bou
 
 A staging environment needs a deployment target and isolated PostgreSQL and Redis instances. Configure the production origin and secret settings outside the repository. Deploy and verify migrations, check the worker connection and API probes, and use fixture accounts for signed-in smoke and latency checks. Record the deployed revision, environment, and results before approving release builds. Keep live Google capabilities disabled until provider testing is authorized.
 
-The Android sign-in screen retry is still waiting for a GitHub runner. See the [Sprint 09 handoff](SPRINT-09-HANDOFF.md).
+Android sign-in screen verification and hosted CI are deferred until the GitHub Actions allowance resets. See the [Sprint 09 handoff](SPRINT-09-HANDOFF.md). The staging API smoke command is in the [infrastructure runbook](../../infra/README.md).
 
 ## Dependency review
 
@@ -30,5 +30,5 @@ The Prisma CLI configuration path now resolves Effect 3.22.1 through a scoped ov
 - All 58 integration and fixture checks passed on fresh PostgreSQL with all 32 migrations. The readiness test verified HTTP 200 against the migrated database and HTTP 503 against an unavailable endpoint. Process liveness still returned HTTP 200 in the failure case.
 - The worker accepts `REDIS_URL` for authenticated Redis and optional TLS via `rediss:`. A loopback protocol fixture verified authentication and database selection. Managed Redis TLS and worker restart behavior still need staging evidence.
 - The [restore drill](../../infra/README.md) restored all 32 migrations and synthetic project, task, note, and revision records on PostgreSQL 17.12. The restored foreign key rejected a cross-account link and the trigger rejected mutation of an immutable revision.
-- A loopback smoke seeded 25 tasks and sampled 30 sequential requests per route after five warmups. Observed p95 was 1.2 ms for readiness, 1.6 ms for the account endpoint, 2.5 ms for the task list, and 4.0 ms for Today. This run used a small synthetic dataset on one machine. Staging load and latency targets remain open.
+- A loopback smoke seeded 25 tasks and sampled 30 sequential requests per route after five warmups. The reusable smoke command observed p95 of 1.2 ms for liveness, 0.9 ms for readiness, 1.3 ms for the account endpoint, 2.5 ms for the task list, and 2.4 ms for Today. This run used a small synthetic dataset on one machine. Staging load and latency targets remain open.
 - The workspace build passed for the API, worker, web, desktop frontend, contracts, and Android/iOS JavaScript exports. Signed native builds and staging rollout remain open.

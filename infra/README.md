@@ -34,3 +34,13 @@ Use PostgreSQL 17 server and client tools on PATH. If they are in a separate dir
 The drill starts a disposable PostgreSQL instance on loopback with a generated credential and an ephemeral port. It applies the repository migrations, inserts synthetic owner, task, project and note records, then backs up the fixture database in custom format. It restores the archive into a fresh database and verifies the migration history, fixture rows, cross-owner foreign key, and immutable note revision trigger. A successful drill prints the PostgreSQL version, migration count, archive size, and SHA-256, then removes the temporary instance and archive.
 
 This verifies the local relational restore workflow. A staging release still requires a managed backup configuration and a staging restore drill covering the deployed environment, including its actual retention and recovery objectives.
+
+## Staging API smoke
+
+From the repository root, set `ALMOSTFLOW_SMOKE_ORIGIN` to the staging API HTTPS origin and inject `ALMOSTFLOW_SMOKE_TOKEN` from a short-lived fixture account session through your local secret mechanism. Use an isolated fixture account with representative tasks. Run:
+
+```sh
+node infra/verify-api-smoke.mjs
+```
+
+The script performs read-only checks on health, readiness, account, Tasks and Today. It reports 30 measured requests per route after five warmups and prints p95 timing without printing tokens or response bodies. It fails on redirects, unexpected status codes or response shapes. Treat the results as a smoke test. Staging load and recovery checks still require the actual release environment.
