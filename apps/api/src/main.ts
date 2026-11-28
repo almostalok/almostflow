@@ -1,6 +1,7 @@
 import "reflect-metadata";
 
-import { Controller, Get, Module } from "@nestjs/common";
+import { Controller, Get, Header, Inject, Module, Res } from "@nestjs/common";
+import type { ServerResponse } from "node:http";
 import { NestFactory } from "@nestjs/core";
 import { DailyPlanProposalController } from "./copilot/proposals.js";
 import { FollowUpReminderController } from "./communications/follow-ups.js";
@@ -85,9 +86,24 @@ import { NoteController } from "./knowledge/notes.js";
 
 @Controller()
 class HealthController {
+  constructor(@Inject(DATABASE_POOL) private readonly pool: Pool) {}
+
   @Get("health")
+  @Header("Cache-Control", "no-store")
   getHealth(): { status: "ok" } {
     return { status: "ok" };
+  }
+  @Get("ready")
+  @Header("Cache-Control", "no-store")
+  async getReady(@Res({ passthrough: true }) response: ServerResponse) {
+    try {
+      const probe = { text: "SELECT 1", query_timeout: 2000 };
+      await this.pool.query(probe);
+      return { status: "ready" };
+    } catch {
+      response.statusCode = 503;
+      return { status: "unavailable" };
+    }
   }
 }
 

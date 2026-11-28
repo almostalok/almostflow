@@ -329,3 +329,35 @@ test("profile setup persists each step and rejects unauthorized or invalid updat
   );
   assert.equal(repeated.onboardingCompletedAt, completed.onboardingCompletedAt);
 });
+
+test("readiness checks PostgreSQL while liveness remains available", async (t) => {
+  let healthyBase;
+  await startApi(t, (port) => {
+    healthyBase = "http://127.0.0.1:" + port;
+    return {};
+  });
+  const ready = await fetch(healthyBase + "/ready");
+  assert.equal(ready.status, 200);
+  assert.equal(ready.headers.get("cache-control"), "no-store");
+  assert.deepEqual(await ready.json(), { status: "ready" });
+
+  const unavailable = createServer((socket) => socket.destroy());
+  unavailable.listen(0, "127.0.0.1");
+  await once(unavailable, "listening");
+  t.after(() => unavailable.close());
+  let unavailableBase;
+  await startApi(t, (port) => {
+    unavailableBase = "http://127.0.0.1:" + port;
+    return {
+      DATABASE_URL:
+        "postgresql://fixture@127.0.0.1:" +
+        unavailable.address().port +
+        "/fixture",
+    };
+  });
+  const failure = await fetch(unavailableBase + "/ready");
+  assert.equal(failure.status, 503);
+  assert.equal(failure.headers.get("cache-control"), "no-store");
+  assert.deepEqual(await failure.json(), { status: "unavailable" });
+  assert.equal((await fetch(unavailableBase + "/health")).status, 200);
+});
