@@ -361,3 +361,45 @@ test("readiness checks PostgreSQL while liveness remains available", async (t) =
   assert.deepEqual(await failure.json(), { status: "unavailable" });
   assert.equal((await fetch(unavailableBase + "/health")).status, 200);
 });
+
+test("production browser sessions use secure cookies and retain the origin boundary", async (t) => {
+  const origin = "https://staging.example.test";
+  const request = await startApi(t, () => ({
+    NODE_ENV: "production",
+    AUTH_WEB_ORIGIN: origin,
+    AUTH_ACCESS_SECRET: randomUUID() + randomUUID(),
+  }));
+  const signedIn = await request("/auth/register", {
+    method: "POST",
+    body: account("WEB"),
+    origin,
+  });
+  const payload = await json(signedIn, 201);
+  assert.equal("accessToken" in payload, false);
+  assert.equal("refreshToken" in payload, false);
+  assert.equal(signedIn.headers.get("access-control-allow-origin"), origin);
+  const cookies = signedIn.headers.getSetCookie();
+  assert.equal(cookies.length, 2);
+  for (const value of cookies) {
+    assert.match(value, /^__Host-/);
+    assert.match(value, /;\s*Secure(?:;|$)/i);
+    assert.match(value, /;\s*HttpOnly(?:;|$)/i);
+    assert.match(value, /;\s*SameSite=Strict(?:;|$)/i);
+    assert.match(value, /;\s*Path=\/(?:;|$)/i);
+    assert.doesNotMatch(value, /;\s*Domain=/i);
+  }
+  const cookie = cookies.map((value) => value.split(";", 1)[0]).join("; ");
+  const denied = await request("/auth/logout", {
+    method: "POST",
+    origin: "http://127.0.0.1:3000",
+    cookie,
+  });
+  assert.equal(denied.status, 403);
+  assert.equal(denied.headers.get("access-control-allow-origin"), null);
+  assert.equal((await request("/me", { cookie })).status, 200);
+  assert.equal(
+    (await request("/auth/logout", { method: "POST", origin, cookie })).status,
+    204,
+  );
+  assert.equal((await request("/me", { cookie })).status, 401);
+});

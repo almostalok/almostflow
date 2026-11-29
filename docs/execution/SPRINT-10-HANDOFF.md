@@ -32,3 +32,11 @@ The Prisma CLI configuration path now resolves Effect 3.22.1 through a scoped ov
 - The [restore drill](../../infra/README.md) restored all 32 migrations and synthetic project, task, note, and revision records on PostgreSQL 17.12. The restored foreign key rejected a cross-account link and the trigger rejected mutation of an immutable revision.
 - A loopback smoke seeded 25 tasks and sampled 30 sequential requests per route after five warmups. The reusable smoke command observed p95 of 1.2 ms for liveness, 0.9 ms for readiness, 1.3 ms for the account endpoint, 2.5 ms for the task list, and 2.4 ms for Today. This run used a small synthetic dataset on one machine. Staging load and latency targets remain open.
 - The workspace build passed for the API, worker, web, desktop frontend, contracts, and Android/iOS JavaScript exports. Signed native builds and staging rollout remain open.
+
+## Deferred hosted verification
+
+The Android visual check and Foundation CI remain deferred. Foundation can be started manually when the account's Actions allowance is available. For Android, reuse the existing APK artifact when it is still available. If it has expired, the Android workflow can rebuild it before launching the emulator.
+
+## Production-mode session rehearsal
+
+A focused loopback integration test on fresh PostgreSQL passed with production settings and a simulated HTTPS web origin. It verified Secure, HttpOnly, SameSite=Strict host-only cookies, CORS, rejection of logout from an unapproved origin, and session revocation. Live TLS and deployed browser behavior remain staging checks.
