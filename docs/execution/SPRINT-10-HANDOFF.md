@@ -39,4 +39,4 @@ The Android visual check and Foundation CI remain deferred. Foundation can be st
 
 ## Production-mode session rehearsal
 
-A focused loopback integration test on fresh PostgreSQL passed with production settings and a simulated HTTPS web origin. It verified Secure, HttpOnly, SameSite=Strict host-only cookies, CORS, rejection of logout from an unapproved origin, and session revocation. Live TLS and deployed browser behavior remain staging checks.
+A focused loopback integration test on fresh PostgreSQL passed with production settings and a simulated HTTPS web origin. It verified Secure, HttpOnly, SameSite=Strict host-only cookies, CORS, rejection of logout from an unapproved origin, and session revocation. A separate Edge run used a temporary HTTPS reverse proxy on loopback and an isolated profile with trust limited to the fixture certificate key. Edge stored both restricted session cookies, sent them after reload, and lost account access after sign-out. Public certificate trust and deployed browser behavior remain staging checks.
