@@ -21,16 +21,8 @@ async function smoke(t, options) {
   });
   t.after(() => service.kill());
   let logs = "";
-  for (const stream of [service.stdout, service.stderr]) {
-    stream.on("data", (data) => {
-      logs += data.toString();
-    });
-  }
-  for (
-    let attempt = 0;
-    attempt < 60 && service.exitCode === null;
-    attempt += 1
-  ) {
+  const deadline = Date.now() + 45_000;
+  while (Date.now() < deadline && service.exitCode === null) {
     const response = await fetch(options.url, {
       signal: AbortSignal.timeout(1000),
     }).catch(() => null);

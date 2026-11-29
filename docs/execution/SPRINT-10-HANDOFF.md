@@ -40,3 +40,14 @@ The Android visual check and Foundation CI remain deferred. Foundation can be st
 ## Production-mode session rehearsal
 
 A focused loopback integration test on fresh PostgreSQL passed with production settings and a simulated HTTPS web origin. It verified Secure, HttpOnly, SameSite=Strict host-only cookies, CORS, rejection of logout from an unapproved origin, and session revocation. A separate Edge run used a temporary HTTPS reverse proxy on loopback and an isolated profile with trust limited to the fixture certificate key. Edge stored both restricted session cookies, sent them after reload, and lost account access after sign-out. Public certificate trust and deployed browser behavior remain staging checks.
+
+## Local release candidate
+
+Built from `82943aa306a5afc6b2b5c9b96ec27940982f2ebb` with `corepack pnpm build --force`. All six workspace build tasks completed with Turbo's cache bypassed. The API and web startup smoke passed after extending the local startup deadline to 45 seconds. Lint, formatting, the six mobile queue tests, and the dependency audit passed. All 59 integration and fixture checks passed after applying 32 migrations to fresh PostgreSQL.
+
+The exported Hermes bundles had these SHA-256 hashes. Native application packages and signatures are checked separately.
+
+| Export  | SHA-256                                                            |
+| ------- | ------------------------------------------------------------------ |
+| Android | `8ebde43e0325d3a960da86926429f78d76560ef0c381a737dfb87fbaaf9f51ee` |
+| iOS     | `71d62128d5ddfa7c823f30d14d600abbbfa6ff71d3d20a83f076ef2fd2810f72` |
