@@ -23,7 +23,7 @@ Android sign-in screen verification and hosted CI are deferred until the GitHub 
 
 ## Dependency review
 
-The Prisma CLI configuration path now resolves Effect 3.22.1 through a scoped override. The full workspace audit reports no high or critical advisories. One moderate minimatch advisory remains through Expo's fingerprint tooling. Its listed fix crosses a major version boundary. Review a supported Expo update and rerun native bundle and launch checks before release.
+The Prisma CLI configuration path now resolves Effect 3.22.1 through a scoped override. The full workspace audit reports no high or critical advisories. Expo fingerprint tooling now resolves minimatch 11.0.9 through a scoped override. A frozen install, Expo fingerprint generation, Android and iOS bundle exports, and the workspace dependency audit passed. Native launch verification still uses the release gates below.
 
 ## Local verification results
 

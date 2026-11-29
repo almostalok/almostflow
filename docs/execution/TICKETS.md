@@ -296,7 +296,7 @@
 
 ## AF-103 Security and performance
 
-**Status** — Local audit and latency smoke completed. Staging load results and the Expo tooling advisory review remain open.
+**Status** — Local audit and latency smoke completed. The Expo tooling advisory was patched and fingerprint generation passed. Staging load results remain open.
 
 ## AF-104 Release candidate
 
