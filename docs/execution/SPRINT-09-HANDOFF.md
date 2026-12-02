@@ -1,6 +1,6 @@
 # Sprint 09 — Cross-platform hardening
 
-**Status** — Active. Android sign-in screen verification is blocked by GitHub Actions billing.
+**Status** — Accepted for the tested runtime scope. Physical-device mobile offline replay and live Google sign-in remain unverified.
 
 | Ticket | Deliverable                           | Review evidence                                                                                                           |
 | ------ | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
@@ -31,3 +31,5 @@ The Android build exposed a Gradle project name error caused by the trailing pun
 The standalone APK installed and cold-launched `MainActivity` successfully. An Android System UI dialog covered the sign-in screen during the visual check. The follow-up probe dismisses that system dialog and still requires the app's own sign-in controls and foreground Activity. GitHub did not start the job and reported a payment or spending-limit issue. Rerun the job after Actions billing is restored. [APK and launch evidence](https://github.com/almostalok/almostflow/actions/runs/46159938175) [Blocked retry](https://github.com/almostalok/almostflow/actions/runs/46161052906)
 
 The Foundation run passed for the APK build revision. [Foundation CI](https://github.com/almostalok/almostflow/actions/runs/46158052577)
+
+The December 2 launch-only retry reused the previously built APK. Android cold-launched `MainActivity`, showed almostflow's sign-in controls in the foreground, and passed the visual smoke check on the hosted emulator. This verified the launch screen. Mobile offline replay evidence remains at the model-test level. [Passing Android launch run](https://github.com/almostalok/almostflow/actions/runs/46812080493)

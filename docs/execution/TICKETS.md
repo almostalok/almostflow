@@ -270,7 +270,7 @@
 
 ## AF-091 Native launch verification
 
-**Status** — Active. Sprint 08 passed review.
+**Status** — Accepted for the tested Windows, macOS, iOS Simulator, and Android emulator runtimes.
 
 **Scope** — Confirm packaged native clients launch on each available platform. Record the exact build and runtime evidence and identify unavailable device environments.
 

@@ -1,6 +1,6 @@
 # Sprint 10 — Release readiness
 
-**Status** — Active. Sprint 09 Android visual verification remains open.
+**Status** — Active. Sprint 09 passed the tested native launch gates.
 
 | Ticket | Deliverable                            | Review evidence                                                                                                                         |
 | ------ | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
@@ -19,7 +19,7 @@ Monitor readiness failures and HTTP error rate and latency at the deployment bou
 
 A staging environment needs a deployment target and isolated PostgreSQL and Redis instances. Configure the production origin and secret settings outside the repository. Deploy and verify migrations, check the worker connection and API probes, and use fixture accounts for signed-in smoke and latency checks. Record the deployed revision, environment, and results before approving release builds. Keep live Google capabilities disabled until provider testing is authorized.
 
-Android sign-in screen verification and hosted CI are deferred until the GitHub Actions allowance resets. See the [Sprint 09 handoff](SPRINT-09-HANDOFF.md). The staging API smoke command is in the [infrastructure runbook](../../infra/README.md).
+Android sign-in screen verification passed on the hosted emulator. See the [Sprint 09 handoff](SPRINT-09-HANDOFF.md). The staging API smoke command is in the [infrastructure runbook](../../infra/README.md).
 
 ## Dependency review
 
@@ -33,9 +33,9 @@ The Prisma CLI configuration path now resolves Effect 3.22.1 through a scoped ov
 - A loopback smoke seeded 25 tasks and sampled 30 sequential requests per route after five warmups. The reusable smoke command observed p95 of 1.2 ms for liveness, 0.9 ms for readiness, 1.3 ms for the account endpoint, 2.5 ms for the task list, and 2.4 ms for Today. This run used a small synthetic dataset on one machine. Staging load and latency targets remain open.
 - The workspace build passed for the API, worker, web, desktop frontend, contracts, and Android/iOS JavaScript exports. Signed native builds and staging rollout remain open.
 
-## Deferred hosted verification
+## Hosted verification
 
-The Android visual check and Foundation CI remain deferred. Foundation can be started manually when the account's Actions allowance is available. For Android, reuse the existing APK artifact when it is still available. If it has expired, the Android workflow can rebuild it before launching the emulator.
+The [Android emulator launch check](https://github.com/almostalok/almostflow/actions/runs/46812080493) passed using the existing APK. [Foundation CI](https://github.com/almostalok/almostflow/actions/runs/46812108426) passed on commit `888c4b4` across the workspace, Windows desktop, and macOS desktop jobs.
 
 ## Production-mode session rehearsal
 
