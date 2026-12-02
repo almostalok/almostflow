@@ -15,6 +15,15 @@ The API serves GET /health for process liveness and GET /ready for PostgreSQL co
 
 Monitor readiness failures and HTTP error rate and latency at the deployment boundary. Monitor PostgreSQL connectivity and backups through the managed database service, and worker connectivity through the worker process and Redis. Set alert destinations and service thresholds in the target environment. Keep database URLs, tokens, and user data out of probe responses and rollout evidence.
 
+## First release scope
+
+The budget is $0. Web and Android are the first release targets. Google sign-in remains deferred. The existing web session and Android email sign-in flows are the release smoke paths.
+
+- Web staging needs a confirmed host for the web app, API, worker, PostgreSQL, and Redis. A private pilot can use an existing machine with fixture data. An internet-accessible pilot needs a confirmed no-cost host and HTTPS origins before deployment.
+- The Android pilot needs an ARM64 APK built with the selected HTTPS API origin, signed with a pilot key kept outside the repository, and installed on a physical device. The CI smoke APK targets x86_64 and bundles a loopback API origin. Keep signing keys and passphrases outside the repository and CI artifacts.
+- On the phone, sign in with a fixture account, create or update a task offline, restart the app while offline, then reconnect. Verify that the pending change survives restart, appears once on the web, and clears from the Android queue.
+- Google Play distribution requires an existing eligible Play Console account to stay within the $0 budget. A direct install over ADB can validate the Android pilot on a test phone.
+
 ## Staging and release gates
 
 A staging environment needs a deployment target and isolated PostgreSQL and Redis instances. Configure the production origin and secret settings outside the repository. Deploy and verify migrations, check the worker connection and API probes, and use fixture accounts for signed-in smoke and latency checks. Record the deployed revision, environment, and results before approving release builds. Keep live Google capabilities disabled until provider testing is authorized.
