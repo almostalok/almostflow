@@ -30,6 +30,14 @@ A staging environment needs a deployment target and isolated PostgreSQL and Redi
 
 Android sign-in screen verification passed on the hosted emulator. See the [Sprint 09 handoff](SPRINT-09-HANDOFF.md). The staging API smoke command is in the [infrastructure runbook](../../infra/README.md).
 
+## Private web pilot
+
+The Windows pilot serves web and API traffic on IPv4 loopback. The production web bundle targets the local API. The pilot database has all 32 migrations and uses fixture data. The worker and physical Android installation are still open.
+
+The Calendar now has a responsive week selector, previous and next week controls, and shortcuts to today and a specific date. Dates and disambiguated time inputs use the account time zone. A signed-in Edge walkthrough verified onboarding, creating a task, linking it to a recurring block, editing the occurrence, reloading, and cancelling it while keeping the task. Layout checks passed at 320, 390, and 1440 pixels. The same run exercised habit check-in persistence and generated a local Copilot proposal. Eighteen additional routes passed navigation smoke checks.
+
+The first regression run exposed incomplete time zone data in the portable PostgreSQL distribution used by the pilot. Habit check-in and Copilot proposals failed on valid IANA zone IDs. After restoring the missing zone files and restarting the pilot database, both workflows passed and all 86 automated checks passed against a separate fresh database.
+
 ## Dependency review
 
 The Prisma CLI configuration path now resolves Effect 3.22.1 through a scoped override. The full workspace audit reports no high or critical advisories. Expo fingerprint tooling now resolves minimatch 11.0.9 through a scoped override. A frozen install, Expo fingerprint generation, Android and iOS bundle exports, and the workspace dependency audit passed. Native launch verification still uses the release gates below.
