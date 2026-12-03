@@ -21,7 +21,7 @@ import {
   type Profile,
 } from "./identity";
 import { Action } from "./Action";
-import { Workspace } from "./Workspace";
+import { Dashboard } from "./Dashboard";
 
 export default function App() {
   const [mode, setMode] = useState<LoginMode>("login");
@@ -105,6 +105,17 @@ export default function App() {
           ? "Sign in"
           : "Create your account";
 
+  if (profile?.onboardingCompletedAt && workspaceOpen) {
+    return (
+      <Dashboard
+        key={profile.id}
+        profile={profile}
+        onBack={() => setWorkspaceOpen(false)}
+        onExpired={expireWorkspaceSession}
+      />
+    );
+  }
+
   return (
     <KeyboardAvoidingView
       style={styles.screen}
@@ -118,207 +129,194 @@ export default function App() {
           <Text style={styles.wordmark}>almostflow.</Text>
         </View>
         <View style={styles.panel}>
-          {profile?.onboardingCompletedAt && workspaceOpen ? (
-            <Workspace
-              key={profile.id}
-              owner={profile.id}
-              onBack={() => setWorkspaceOpen(false)}
-              onExpired={expireWorkspaceSession}
-            />
-          ) : (
-            <>
-              {settingUp && !editing && (
-                <Text style={styles.muted}>Step {needsName ? 1 : 2} of 2</Text>
-              )}
-              <Text accessibilityRole="header" style={styles.title}>
-                {title}
-              </Text>
-              {restoring ? <ActivityIndicator color="#284638" /> : null}
-              {!restoring && !profile && (
-                <>
-                  <Text style={styles.label}>Email</Text>
-                  <TextInput
-                    accessibilityLabel="Email"
-                    style={styles.input}
-                    keyboardType="email-address"
-                    autoComplete="email"
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    maxLength={254}
-                    value={email}
-                    onChangeText={setEmail}
-                    editable={!busy}
-                  />
-                  <Text style={styles.label}>Password</Text>
-                  <TextInput
-                    accessibilityLabel="Password"
-                    style={styles.input}
-                    secureTextEntry
-                    autoComplete={
-                      mode === "register" ? "new-password" : "current-password"
-                    }
-                    maxLength={128}
-                    value={password}
-                    onChangeText={setPassword}
-                    editable={!busy}
-                  />
-                  {mode === "register" && (
-                    <Text style={styles.muted}>
-                      Use at least 12 characters.
-                    </Text>
-                  )}
+          <>
+            {settingUp && !editing && (
+              <Text style={styles.muted}>Step {needsName ? 1 : 2} of 2</Text>
+            )}
+            <Text accessibilityRole="header" style={styles.title}>
+              {title}
+            </Text>
+            {restoring ? <ActivityIndicator color="#284638" /> : null}
+            {!restoring && !profile && (
+              <>
+                <Text style={styles.label}>Email</Text>
+                <TextInput
+                  accessibilityLabel="Email"
+                  style={styles.input}
+                  keyboardType="email-address"
+                  autoComplete="email"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  maxLength={254}
+                  value={email}
+                  onChangeText={setEmail}
+                  editable={!busy}
+                />
+                <Text style={styles.label}>Password</Text>
+                <TextInput
+                  accessibilityLabel="Password"
+                  style={styles.input}
+                  secureTextEntry
+                  autoComplete={
+                    mode === "register" ? "new-password" : "current-password"
+                  }
+                  maxLength={128}
+                  value={password}
+                  onChangeText={setPassword}
+                  editable={!busy}
+                />
+                {mode === "register" && (
+                  <Text style={styles.muted}>Use at least 12 characters.</Text>
+                )}
+                <Action
+                  label={mode === "login" ? "Sign in" : "Create account"}
+                  disabled={
+                    busy ||
+                    !email.trim() ||
+                    password.length < (mode === "register" ? 12 : 1)
+                  }
+                  onPress={() =>
+                    void run(
+                      () => signIn(mode, email, password),
+                      "We couldn’t sign you in. Check your details and connection.",
+                    )
+                  }
+                />
+                {googleSignInEnabled && (
                   <Action
-                    label={mode === "login" ? "Sign in" : "Create account"}
-                    disabled={
-                      busy ||
-                      !email.trim() ||
-                      password.length < (mode === "register" ? 12 : 1)
-                    }
+                    secondary
+                    label="Continue with Google"
+                    disabled={busy}
                     onPress={() =>
                       void run(
-                        () => signIn(mode, email, password),
-                        "We couldn’t sign you in. Check your details and connection.",
+                        signInWithGoogle,
+                        "Google sign-in didn’t complete. Try again or use your password.",
                       )
                     }
                   />
-                  {googleSignInEnabled && (
+                )}
+                <Action
+                  secondary
+                  label={
+                    mode === "login" ? "Create an account" : "Back to sign in"
+                  }
+                  disabled={busy}
+                  onPress={() => {
+                    setMode(mode === "login" ? "register" : "login");
+                    setPassword("");
+                    setNotice("");
+                  }}
+                />
+              </>
+            )}
+            {settingUp && (
+              <>
+                <Text style={styles.label}>
+                  {needsName ? "Display name" : "Time zone"}
+                </Text>
+                <TextInput
+                  key={needsName ? "name" : "timezone"}
+                  accessibilityLabel={needsName ? "Display name" : "Time zone"}
+                  style={styles.input}
+                  autoCapitalize={needsName ? "words" : "none"}
+                  autoCorrect={false}
+                  maxLength={needsName ? 80 : 100}
+                  value={needsName ? name : timezone}
+                  onChangeText={needsName ? setName : setTimezone}
+                  editable={!busy}
+                />
+                {!needsName && (
+                  <Text style={styles.muted}>
+                    Use a time zone such as Asia/Kolkata or UTC.
+                  </Text>
+                )}
+                <Action
+                  label={
+                    editing
+                      ? "Save changes"
+                      : needsName
+                        ? "Continue"
+                        : "Finish setup"
+                  }
+                  disabled={busy || !(needsName ? name : timezone).trim()}
+                  onPress={() =>
+                    void run(
+                      async () => {
+                        const updated = await saveSetup(
+                          needsName
+                            ? { step: "name", displayName: name }
+                            : { step: "timezone", timezone },
+                        );
+                        setEditing(null);
+                        return updated;
+                      },
+                      "Check the entered value and try again.",
+                      true,
+                    )
+                  }
+                />
+              </>
+            )}
+            {profile && (
+              <>
+                {profile.onboardingCompletedAt && !editing && (
+                  <>
+                    <Text style={styles.muted}>{profile.email}</Text>
+                    <Action
+                      label="Open workspace"
+                      disabled={busy}
+                      onPress={() => {
+                        setNotice("");
+                        setWorkspaceOpen(true);
+                      }}
+                    />
                     <Action
                       secondary
-                      label="Continue with Google"
+                      label="Edit display name"
                       disabled={busy}
-                      onPress={() =>
-                        void run(
-                          signInWithGoogle,
-                          "Google sign-in didn’t complete. Try again or use your password.",
-                        )
-                      }
+                      onPress={() => {
+                        setName(profile.displayName ?? "");
+                        setNotice("");
+                        setEditing("name");
+                      }}
                     />
-                  )}
-                  <Action
-                    secondary
-                    label={
-                      mode === "login" ? "Create an account" : "Back to sign in"
-                    }
-                    disabled={busy}
-                    onPress={() => {
-                      setMode(mode === "login" ? "register" : "login");
-                      setPassword("");
-                      setNotice("");
-                    }}
-                  />
-                </>
-              )}
-              {settingUp && (
-                <>
-                  <Text style={styles.label}>
-                    {needsName ? "Display name" : "Time zone"}
-                  </Text>
-                  <TextInput
-                    key={needsName ? "name" : "timezone"}
-                    accessibilityLabel={
-                      needsName ? "Display name" : "Time zone"
-                    }
-                    style={styles.input}
-                    autoCapitalize={needsName ? "words" : "none"}
-                    autoCorrect={false}
-                    maxLength={needsName ? 80 : 100}
-                    value={needsName ? name : timezone}
-                    onChangeText={needsName ? setName : setTimezone}
-                    editable={!busy}
-                  />
-                  {!needsName && (
-                    <Text style={styles.muted}>
-                      Use a time zone such as Asia/Kolkata or UTC.
-                    </Text>
-                  )}
-                  <Action
-                    label={
-                      editing
-                        ? "Save changes"
-                        : needsName
-                          ? "Continue"
-                          : "Finish setup"
-                    }
-                    disabled={busy || !(needsName ? name : timezone).trim()}
-                    onPress={() =>
-                      void run(
-                        async () => {
-                          const updated = await saveSetup(
-                            needsName
-                              ? { step: "name", displayName: name }
-                              : { step: "timezone", timezone },
-                          );
-                          setEditing(null);
-                          return updated;
-                        },
-                        "Check the entered value and try again.",
-                        true,
-                      )
-                    }
-                  />
-                </>
-              )}
-              {profile && (
-                <>
-                  {profile.onboardingCompletedAt && !editing && (
-                    <>
-                      <Text style={styles.muted}>{profile.email}</Text>
-                      <Action
-                        label="Open workspace"
-                        disabled={busy}
-                        onPress={() => {
-                          setNotice("");
-                          setWorkspaceOpen(true);
-                        }}
-                      />
-                      <Action
-                        secondary
-                        label="Edit display name"
-                        disabled={busy}
-                        onPress={() => {
-                          setName(profile.displayName ?? "");
-                          setNotice("");
-                          setEditing("name");
-                        }}
-                      />
-                      <Action
-                        secondary
-                        label="Edit time zone"
-                        disabled={busy}
-                        onPress={() => {
-                          setTimezone(profile.timezone ?? "UTC");
-                          setNotice("");
-                          setEditing("timezone");
-                        }}
-                      />
-                    </>
-                  )}
-                  <Action
-                    secondary
-                    label={editing ? "Cancel" : "Sign out"}
-                    disabled={busy}
-                    onPress={() =>
-                      editing
-                        ? (setEditing(null), setNotice(""))
-                        : void run(async () => {
-                            await signOut();
-                            return null;
-                          }, "Couldn’t sign out. Check your connection and try again.")
-                    }
-                  />
-                </>
-              )}
-              {notice && (
-                <Text
-                  accessibilityRole="alert"
-                  accessibilityLiveRegion="polite"
-                  style={styles.notice}
-                >
-                  {notice}
-                </Text>
-              )}
-            </>
-          )}
+                    <Action
+                      secondary
+                      label="Edit time zone"
+                      disabled={busy}
+                      onPress={() => {
+                        setTimezone(profile.timezone ?? "UTC");
+                        setNotice("");
+                        setEditing("timezone");
+                      }}
+                    />
+                  </>
+                )}
+                <Action
+                  secondary
+                  label={editing ? "Cancel" : "Sign out"}
+                  disabled={busy}
+                  onPress={() =>
+                    editing
+                      ? (setEditing(null), setNotice(""))
+                      : void run(async () => {
+                          await signOut();
+                          return null;
+                        }, "Couldn’t sign out. Check your connection and try again.")
+                  }
+                />
+              </>
+            )}
+            {notice && (
+              <Text
+                accessibilityRole="alert"
+                accessibilityLiveRegion="polite"
+                style={styles.notice}
+              >
+                {notice}
+              </Text>
+            )}
+          </>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
