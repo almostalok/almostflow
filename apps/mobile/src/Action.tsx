@@ -1,3 +1,4 @@
+import { palette } from "@almostflow/design-tokens";
 import { Pressable, StyleSheet, Text } from "react-native";
 
 export function Action({
@@ -41,14 +42,14 @@ const styles = StyleSheet.create({
     marginTop: 6,
     padding: 10,
     borderRadius: 8,
-    backgroundColor: "#284638",
+    backgroundColor: palette.accent,
   },
   secondary: {
     backgroundColor: "transparent",
     borderWidth: 1,
-    borderColor: "#879388",
+    borderColor: palette.controlBorder,
   },
   faded: { opacity: 0.6 },
   actionLabel: { color: "#fff", fontSize: 16, fontWeight: "600" },
-  secondaryLabel: { color: "#284638" },
+  secondaryLabel: { color: palette.text },
 });

@@ -2,25 +2,22 @@
   min-height: 100dvh;
   display: grid;
   grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
-  background: #f9f7f2;
-  color: #1c2220;
-  font-family: system-ui, sans-serif;
+  background: var(--af-background);
+  color: var(--af-text);
 }
 .brand {
   position: relative;
   overflow: hidden;
   min-height: 34rem;
   padding: clamp(2rem, 7vw, 6.5rem);
-  background: #182d27;
-  color: #f3f0e6;
+  background: var(--af-panel);
+  color: var(--af-text);
 }
 .brand h1 {
   position: relative;
   z-index: 1;
   margin: 0;
-  font:
-    400 clamp(3.2rem, 7vw, 7rem)/0.95 Georgia,
-    serif;
+  font: 720 clamp(3.2rem, 7vw, 7rem)/0.95 var(--af-font);
   letter-spacing: -0.075em;
 }
 .brand p {
@@ -28,48 +25,28 @@
   z-index: 1;
   max-width: 19rem;
   margin-top: 1.45rem;
-  color: #d4dfd3;
+  color: var(--af-muted);
   line-height: 1.55;
 }
 .art {
   position: absolute;
   pointer-events: none;
-  width: clamp(22rem, 47vw, 44rem);
-  aspect-ratio: 1;
-  bottom: -39%;
-  right: -21%;
-  border-radius: 50%;
-  background: radial-gradient(
-    circle at center,
-    #b5ce88 0 8%,
-    #56745c 9% 22%,
-    #315144 40%,
-    transparent 70%
-  );
+  width: clamp(10rem, 29vw, 23rem);
+  aspect-ratio: 1.6;
+  right: clamp(0.75rem, 4vw, 3.5rem);
+  bottom: clamp(1rem, 6vw, 4rem);
+  background: radial-gradient(circle, #555354 2px, transparent 2.4px) 0 0 / 20px
+    20px;
 }
-.art i {
+.art::after {
+  content: "";
   position: absolute;
-  inset: 5%;
-  transform: rotate(-35deg) scaleX(0.56);
-  border: 1px solid #91ac90;
+  top: 27px;
+  right: 27px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
-}
-.art i:nth-child(2) {
-  inset: 14%;
-  transform: rotate(32deg) scaleX(0.58);
-}
-.art i:nth-child(3) {
-  inset: 22%;
-  transform: rotate(81deg) scaleX(0.6);
-}
-.art b {
-  position: absolute;
-  top: 28%;
-  left: 32%;
-  width: 0.65rem;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: #e7efc4;
+  background: var(--af-accent);
 }
 .panel {
   align-self: center;
@@ -80,13 +57,11 @@
 }
 .panel h2 {
   margin: 0;
-  font:
-    400 clamp(2.4rem, 5vw, 3.5rem)/1 Georgia,
-    serif;
+  font: 720 clamp(2.4rem, 5vw, 3.5rem)/1 var(--af-font);
   letter-spacing: -0.045em;
 }
 .description {
-  color: #535f55;
+  color: var(--af-muted);
   line-height: 1.5;
   margin: 1rem 0 2rem;
   overflow-wrap: anywhere;
@@ -103,15 +78,15 @@
   box-sizing: border-box;
   width: 100%;
   min-height: 3rem;
-  border: 1px solid #879388;
+  border: 1px solid var(--af-control-line);
   border-radius: 0.5rem;
-  background: #fffefa;
+  background: var(--af-field);
   padding: 0.65rem 0.85rem;
   color: inherit;
   font: inherit;
 }
 .hint {
-  color: #535f55;
+  color: var(--af-muted);
   font-size: 0.9rem;
 }
 .primary,
@@ -126,30 +101,30 @@
 }
 .primary {
   margin-top: 0.75rem;
-  background: #284638;
+  background: var(--af-accent);
   color: #fff;
-  border: 1px solid #284638;
+  border: 1px solid var(--af-accent);
   width: 100%;
 }
 .secondary {
   margin-top: 0.75rem;
   background: transparent;
-  color: #284638;
-  border: 1px solid #879388;
+  color: var(--af-text);
+  border: 1px solid var(--af-control-line);
   width: 100%;
 }
 .toggle {
   display: block;
   padding-left: 0;
   margin-top: 0.75rem;
-  color: #284638;
+  color: var(--af-accent);
   border: 0;
   background: transparent;
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
 .panel :is(input, button):focus-visible {
-  outline: 3px solid #356d52;
+  outline: 3px solid var(--af-focus);
   outline-offset: 3px;
 }
 .panel button:disabled {
@@ -157,8 +132,8 @@
   cursor: wait;
 }
 .notice {
-  background: #f9e8e2;
-  color: #702c22;
+  background: var(--af-alert);
+  color: var(--af-accent-text);
   padding: 0.8rem;
   border-radius: 0.45rem;
   line-height: 1.45;
@@ -177,8 +152,9 @@
     padding-right: 2rem;
   }
   .art {
-    bottom: -120%;
-    right: -20%;
+    width: 5rem;
+    bottom: 0.6rem;
+    right: 0.5rem;
   }
   .panel {
     align-self: start;
@@ -188,7 +164,7 @@
 
 .devices {
   margin-top: 1.5rem;
-  border-top: 1px solid #c9d1c5;
+  border-top: 1px solid var(--af-line);
 }
 .devices h3 {
   margin: 1rem 0 0.5rem;

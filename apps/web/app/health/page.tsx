@@ -360,7 +360,7 @@ export default function Health() {
         <Link className={styles.wordmark} href="/">
           almostflow.
         </Link>
-        <nav className={styles.controls} aria-label="Workspace">
+        <nav className={styles.controls} aria-label="Related pages">
           <Link href="/today">Today</Link>
           <Link href="/workouts">Workouts</Link>
           <Link href="/nutrition">Nutrition</Link>

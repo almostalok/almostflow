@@ -299,7 +299,7 @@ export default function FollowUps() {
         <Link className={styles.wordmark} href="/">
           almostflow.
         </Link>
-        <nav className={styles.controls} aria-label="Workspace">
+        <nav className={styles.controls} aria-label="Related pages">
           <Link href="/communications">Communications</Link>
           <Link href="/communications/drafts">Drafts</Link>
         </nav>

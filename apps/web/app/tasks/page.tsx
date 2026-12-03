@@ -8,6 +8,7 @@ import type {
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, session } from "../identity-api";
+import { captureSavedEvent, type CaptureRecord } from "../workspace-dock";
 import styles from "./workspace.module.css";
 import { TaskFeed } from "./task-feed";
 import {
@@ -183,16 +184,23 @@ export default function Workspace() {
 
   useEffect(() => {
     const reconnect = () => setRefreshAttempt((attempt) => attempt + 1);
+    const captureRefresh = (event: Event) => {
+      const capture = (event as CustomEvent<CaptureRecord>).detail;
+      if (capture.kind === "Task" && capture.owner === visibleOwner.current)
+        reconnect();
+    };
     const updateVisible = () => {
       if (navigator.onLine && document.visibilityState === "visible")
         reconnect();
     };
     const interval = window.setInterval(updateVisible, 15_000);
     window.addEventListener("online", reconnect);
+    window.addEventListener(captureSavedEvent, captureRefresh);
     document.addEventListener("visibilitychange", updateVisible);
     return () => {
       window.clearInterval(interval);
       window.removeEventListener("online", reconnect);
+      window.removeEventListener(captureSavedEvent, captureRefresh);
       document.removeEventListener("visibilitychange", updateVisible);
     };
   }, []);
@@ -363,7 +371,7 @@ export default function Workspace() {
         <Link href="/" className={styles.wordmark}>
           almostflow.
         </Link>
-        <nav className={styles.controls} aria-label="Workspace">
+        <nav className={styles.controls} aria-label="Related pages">
           <Link href="/today">Today</Link>
           <Link href="/calendar">Calendar</Link>
           <Link href="/habits">Habits</Link>

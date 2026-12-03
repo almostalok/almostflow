@@ -1,15 +1,23 @@
+import {
+  clockGlyphs,
+  iconPaths,
+  palette,
+  type IconName,
+} from "@almostflow/design-tokens";
 import { randomUUID } from "expo-crypto";
 import * as SecureStore from "expo-secure-store";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   Pressable,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
 import { authenticated, IdentityError, type Profile } from "./identity";
+import Svg, { Path } from "react-native-svg";
 import { Workspace } from "./Workspace";
 
 type Task = { id: string; title: string; status: string; priority: string };
@@ -44,18 +52,46 @@ const sections = [
   "Goals",
   "Quote",
 ];
-const dotDigits = [
-  [14, 17, 17, 17, 17, 17, 14],
-  [4, 12, 4, 4, 4, 4, 14],
-  [14, 17, 1, 6, 8, 16, 31],
-  [30, 1, 1, 14, 1, 1, 30],
-  [2, 6, 10, 18, 31, 2, 2],
-  [31, 16, 16, 30, 1, 1, 30],
-  [14, 16, 16, 30, 17, 17, 14],
-  [31, 1, 2, 4, 8, 8, 8],
-  [14, 17, 17, 14, 17, 17, 14],
-  [14, 17, 17, 15, 1, 1, 14],
-];
+const dock = [
+  ["Today", "today"],
+  ["Calendar", "calendar"],
+  ["Quick capture", "add"],
+  ["Tasks", "tasks"],
+  ["More", "more"],
+] as const;
+
+function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
+  return (
+    <Svg
+      importantForAccessibility="no"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+    >
+      <Path
+        d={iconPaths[name]}
+        fill={name === "play" ? palette.text : "none"}
+        stroke={palette.text}
+        strokeWidth={name === "more" ? 3.2 : 1.75}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+function MatrixAccent() {
+  return (
+    <View aria-hidden style={s.pattern}>
+      {Array.from({ length: 24 }, (_, index) => (
+        <View
+          key={index}
+          style={[s.patternDot, index === 7 && s.patternAccent]}
+        />
+      ))}
+    </View>
+  );
+}
 
 function Clock({ value }: { value: string }) {
   return (
@@ -65,7 +101,7 @@ function Clock({ value }: { value: string }) {
       accessibilityLabel={"Current time " + value}
     >
       {Array.from(value, (digit, index) => {
-        const rows = dotDigits[Number(digit)] ?? [0, 0, 1, 0, 1, 0, 0];
+        const rows = clockGlyphs[digit] ?? clockGlyphs["–"];
         return (
           <View key={index} style={s.dotColumn}>
             {rows.map((row, y) => (
@@ -91,12 +127,23 @@ function shift(day: string, offset: number) {
 function Label({ children }: { children: ReactNode }) {
   return <Text style={s.text}>{children}</Text>;
 }
-function Card({ title, children }: { title: string; children: ReactNode }) {
+function Card({
+  title,
+  children,
+  aside,
+}: {
+  title: string;
+  children: ReactNode;
+  aside?: string;
+}) {
   return (
     <View style={s.card}>
-      <Text accessibilityRole="header" style={s.heading}>
-        {title}
-      </Text>
+      <View style={s.line}>
+        <Text accessibilityRole="header" style={s.heading}>
+          {title}
+        </Text>
+        {aside && <Text style={s.dateLabel}>{aside}</Text>}
+      </View>
       {children}
     </View>
   );
@@ -107,12 +154,16 @@ function Button({
   accent,
   disabled,
   selected,
+  icon,
+  quiet,
 }: {
   title: string;
   onPress: () => void;
   accent?: boolean;
   disabled?: boolean;
   selected?: boolean;
+  icon?: IconName;
+  quiet?: boolean;
 }) {
   return (
     <Pressable
@@ -125,9 +176,12 @@ function Button({
         accent && s.accent,
         selected && s.selected,
         disabled && s.disabled,
+        quiet && s.quiet,
+        icon && s.iconButton,
       ]}
     >
-      <Label>{title}</Label>
+      {icon && <Icon name={icon} size={17} />}
+      <Text style={[s.text, accent && s.accentText]}>{title}</Text>
     </Pressable>
   );
 }
@@ -287,10 +341,21 @@ export function Dashboard({
     .flatMap((id) => open.filter((task) => task.id === id))
     .slice(0, 3);
   const next = blocks.find(({ endsAt }) => Date.parse(endsAt) > clock);
+  const checkInDays = new Set(habits.flatMap(({ history }) => history));
+  const date = today?.day;
+  const streakStart = date && (checkInDays.has(date) ? date : shift(date, -1));
+  let streak = 0;
+  while (streakStart && checkInDays.has(shift(streakStart, -streak))) streak++;
   const time = new Intl.DateTimeFormat(undefined, {
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",
+    timeZone: today?.timezone ?? "UTC",
+  });
+  const clockTime = new Intl.DateTimeFormat("en-GB", {
+    hourCycle: "h23",
+    hour: "2-digit",
+    minute: "2-digit",
     timeZone: today?.timezone ?? "UTC",
   });
   const visible = (name: string) => !hidden.includes(name);
@@ -321,11 +386,25 @@ export function Dashboard({
     return (
       <Card title={monthName}>
         <View style={s.line}>
-          <Button title="‹ Month" onPress={() => move(-1)} />
-          <Button title="Month ›" onPress={() => move(1)} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Previous month"
+            style={s.arrow}
+            onPress={() => move(-1)}
+          >
+            <Icon name="previous" size={16} />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Next month"
+            style={s.arrow}
+            onPress={() => move(1)}
+          >
+            <Icon name="next" size={16} />
+          </Pressable>
         </View>
         <View style={s.month}>
-          {["M", "T", "W", "T", "F", "S", "S"].map((name, i) => (
+          {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((name, i) => (
             <Text key={i} style={s.cell}>
               {name}
             </Text>
@@ -341,7 +420,7 @@ export function Dashboard({
                   accessibilityRole="button"
                   accessibilityLabel={date}
                   accessibilityState={{ selected: date === (day || today.day) }}
-                  style={[s.cell, date === (day || today.day) && s.selected]}
+                  style={[s.cell, date === (day || today.day) && s.accent]}
                   onPress={() => {
                     if (tab === "Calendar" && date === (day || today.day))
                       return;
@@ -350,7 +429,14 @@ export function Dashboard({
                     setTab("Calendar");
                   }}
                 >
-                  <Label>{Number(date.slice(-2))}</Label>
+                  <Text
+                    style={[
+                      s.text,
+                      date === (day || today.day) && s.accentText,
+                    ]}
+                  >
+                    {Number(date.slice(-2))}
+                  </Text>
                 </Pressable>
               ),
             )}
@@ -361,12 +447,24 @@ export function Dashboard({
   function taskRows(items: Task[]) {
     return items.length ? (
       items.map((task) => (
-        <Button
+        <Pressable
           key={task.id}
-          title={(task.status === "COMPLETED" ? "☑  " : "☐  ") + task.title}
+          accessibilityRole="checkbox"
+          accessibilityState={{
+            checked: task.status === "COMPLETED",
+            disabled: busy || task.status === "COMPLETED",
+          }}
+          style={s.taskRow}
           disabled={busy || task.status === "COMPLETED"}
           onPress={() => void change("/tasks/" + task.id + "/complete")}
-        />
+        >
+          {task.status === "COMPLETED" ? (
+            <Icon name="tasks" size={18} />
+          ) : (
+            <View style={s.emptyCheck} />
+          )}
+          <Text style={s.taskText}>{task.title}</Text>
+        </Pressable>
       ))
     ) : (
       <Label>No tasks here yet.</Label>
@@ -374,11 +472,14 @@ export function Dashboard({
   }
   return (
     <View style={s.screen}>
+      <StatusBar barStyle="light-content" />
       <View style={s.header}>
         <Text style={s.heading}>almostflow.</Text>
         {tab === "Today" && (
           <Button
             title={customize ? "Done" : "Customize"}
+            icon="customize"
+            quiet
             onPress={() => setCustomize((value) => !value)}
           />
         )}
@@ -401,8 +502,24 @@ export function Dashboard({
         )}
         {tab === "Today" && (
           <>
-            <Clock value={time.format(clock)} />
-            <Label>{today?.day ?? "Loading Today…"}</Label>
+            <View style={s.line}>
+              <Clock value={clockTime.format(clock)} />
+              <MatrixAccent />
+            </View>
+            <Text style={s.todayLabel}>
+              Today{" "}
+              <Text style={s.dateLabel}>
+                {today
+                  ? new Intl.DateTimeFormat(undefined, {
+                      weekday: "short",
+                      month: "short",
+                      day: "numeric",
+                      year: "numeric",
+                      timeZone: "UTC",
+                    }).format(new Date(today.day + "T00:00:00Z"))
+                  : "Loading…"}
+              </Text>
+            </Text>
             {customize && (
               <Card title="Customize dashboard">
                 {sections.map((name) => (
@@ -450,7 +567,8 @@ export function Dashboard({
               </Label>
               <Button
                 accent
-                title={timer ? "Stop focus" : "▶ Start focus"}
+                title={timer ? "Stop focus" : "Start focus"}
+                icon={timer ? undefined : "play"}
                 disabled={busy}
                 onPress={() =>
                   void (timer
@@ -478,15 +596,30 @@ export function Dashboard({
                     ({ id }) => !priority.some((task) => task.id === id),
                   ),
                 )}
+                <Button
+                  title="Plan tomorrow"
+                  icon="calendar"
+                  onPress={() => navigate("Plan tomorrow")}
+                />
               </Card>
             )}
-            <Button
-              title="Plan tomorrow"
-              onPress={() => navigate("Plan tomorrow")}
-            />
+            {!visible("Today’s tasks") && (
+              <Button
+                title="Plan tomorrow"
+                icon="calendar"
+                onPress={() => navigate("Plan tomorrow")}
+              />
+            )}
             {visible("Calendar") && monthView()}
             {visible("Habit tracker") && (
-              <Card title="Habit tracker">
+              <Card
+                title="Habit tracker"
+                aside={
+                  habits.length
+                    ? `Streak: ${streak} ${streak === 1 ? "day" : "days"}`
+                    : undefined
+                }
+              >
                 {habits.length ? (
                   habits.map((habit) => (
                     <View key={habit.id} style={s.line}>
@@ -569,6 +702,7 @@ export function Dashboard({
           <View style={s.workspace}>
             <Workspace
               owner={owner}
+              refreshVersion={refresh}
               onBack={() => navigate("Today")}
               onExpired={onExpired}
             />
@@ -661,9 +795,10 @@ export function Dashboard({
             ))}
           </View>
           <TextInput
+            autoFocus
             style={s.input}
             placeholder="What’s on your mind?"
-            placeholderTextColor="#b8b4ae"
+            placeholderTextColor={palette.muted}
             accessibilityLabel="Quick capture title"
             maxLength={capture === "Note" ? 160 : 200}
             editable={!busy}
@@ -695,20 +830,33 @@ export function Dashboard({
           />
         </View>
       )}
-      <View style={s.dock}>
-        {["Today", "Calendar", "+", "Tasks", "More"].map((name) => (
-          <Button
-            key={name}
-            title={name}
-            selected={tab === name}
-            accent={name === "+"}
-            onPress={() =>
-              name === "+"
-                ? setCapture((current) => (current ? null : "Task"))
-                : navigate(name)
-            }
-          />
-        ))}
+      <View style={s.dock} accessibilityLabel="Workspace navigation">
+        {dock.map(([name, icon]) =>
+          name === "Quick capture" ? (
+            <Pressable
+              key={name}
+              style={s.add}
+              accessibilityRole="button"
+              accessibilityLabel={name}
+              accessibilityState={{ expanded: !!capture }}
+              onPress={() => setCapture((value) => (value ? null : "Task"))}
+            >
+              <Icon name={icon} size={24} />
+            </Pressable>
+          ) : (
+            <Pressable
+              key={name}
+              style={s.tab}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: tab === name }}
+              onPress={() => navigate(name)}
+            >
+              <Icon name={icon} />
+              <Text style={s.tabLabel}>{name}</Text>
+              {tab === name && <View style={s.activeTab} />}
+            </Pressable>
+          ),
+        )}
       </View>
     </View>
   );
@@ -716,7 +864,7 @@ export function Dashboard({
 const s = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: "#111112",
+    backgroundColor: palette.background,
     paddingTop: 36,
     paddingBottom: 20,
   },
@@ -729,20 +877,85 @@ const s = StyleSheet.create({
   },
   content: { padding: 12, gap: 10 },
   card: {
-    backgroundColor: "#19191a",
-    borderColor: "#3a393a",
+    backgroundColor: palette.panel,
+    borderColor: palette.border,
     borderWidth: 1,
     borderRadius: 12,
     padding: 12,
     gap: 7,
   },
-  text: { color: "#f5efe3", fontSize: 14 },
-  heading: { color: "#f5efe3", fontSize: 20, fontWeight: "800" },
+  text: { color: palette.text, fontSize: 14 },
+  heading: { color: palette.text, fontSize: 20, fontWeight: "800" },
   clock: { flexDirection: "row", gap: 9, paddingVertical: 6 },
   dotColumn: { gap: 3 },
   dotRow: { flexDirection: "row", gap: 3 },
   dot: { width: 5, height: 5, borderRadius: 3 },
-  lit: { backgroundColor: "#f5efe3" },
+  lit: { backgroundColor: palette.text },
+  todayLabel: {
+    color: palette.text,
+    fontSize: 14,
+    fontWeight: "700",
+    paddingHorizontal: 2,
+  },
+  dateLabel: { fontWeight: "400", color: palette.muted },
+  pattern: { width: 67, gap: 6, flexDirection: "row", flexWrap: "wrap" },
+  patternDot: {
+    width: 3,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: palette.controlBorder,
+  },
+  patternAccent: { backgroundColor: palette.accent },
+  quiet: { borderColor: "transparent" },
+  iconButton: { flexDirection: "row", gap: 6 },
+  arrow: {
+    minHeight: 40,
+    minWidth: 44,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  taskRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 5,
+    minHeight: 37,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: palette.border,
+  },
+  taskText: { color: palette.text, fontSize: 14, flexShrink: 1 },
+  emptyCheck: {
+    width: 18,
+    height: 18,
+    borderRadius: 3,
+    borderWidth: 1.5,
+    borderColor: palette.text,
+  },
+  add: {
+    width: 46,
+    height: 46,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 23,
+    backgroundColor: palette.accent,
+  },
+  tab: {
+    alignItems: "center",
+    justifyContent: "center",
+    minWidth: 48,
+    minHeight: 51,
+    gap: 3,
+  },
+  tabLabel: { color: palette.text, fontSize: 11 },
+  activeTab: {
+    position: "absolute",
+    height: 2,
+    borderRadius: 2,
+    backgroundColor: palette.accent,
+    left: 7,
+    right: 7,
+    bottom: 0,
+  },
   button: {
     minHeight: 44,
     justifyContent: "center",
@@ -751,19 +964,21 @@ const s = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: "#3a393a",
+    borderColor: palette.border,
   },
-  accent: { backgroundColor: "#c8321b", borderColor: "#c8321b" },
-  selected: { backgroundColor: "#47211b", borderColor: "#e75641" },
+  accent: { backgroundColor: palette.accent, borderColor: palette.accent },
+  accentText: { color: "#fff" },
+  selected: { backgroundColor: palette.alert, borderColor: palette.accentText },
   disabled: { opacity: 0.65 },
   dock: {
     flexDirection: "row",
     justifyContent: "space-around",
+    alignItems: "center",
     marginHorizontal: 10,
     paddingVertical: 5,
     borderWidth: 1,
-    borderColor: "#3a393a",
-    backgroundColor: "#19191a",
+    borderColor: palette.border,
+    backgroundColor: palette.panel,
     borderRadius: 14,
   },
   line: {
@@ -775,42 +990,42 @@ const s = StyleSheet.create({
   month: { flexDirection: "row", flexWrap: "wrap" },
   cell: {
     width: "14.28%",
-    color: "#bdb8b1",
+    color: palette.muted,
     textAlign: "center",
     alignItems: "center",
     justifyContent: "center",
-    minHeight: 44,
+    minHeight: 38,
   },
   heat: { flexDirection: "row", gap: 2 },
   square: {
     width: 10,
     height: 10,
     borderRadius: 2,
-    backgroundColor: "#414042",
+    backgroundColor: palette.track,
   },
-  checked: { backgroundColor: "#ce5e4c" },
+  checked: { backgroundColor: palette.heat },
   track: {
     height: 6,
     borderRadius: 3,
-    backgroundColor: "#424042",
+    backgroundColor: palette.track,
     marginBottom: 8,
   },
-  bar: { height: 6, borderRadius: 3, backgroundColor: "#f5efe3" },
-  quote: { fontSize: 30, fontWeight: "800", color: "#f5efe3" },
+  bar: { height: 6, borderRadius: 3, backgroundColor: palette.text },
+  quote: { fontSize: 30, fontWeight: "800", color: palette.text },
   capture: {
     margin: 10,
     padding: 10,
     gap: 6,
     borderRadius: 12,
-    backgroundColor: "#242425",
+    backgroundColor: palette.field,
   },
   input: {
     minHeight: 44,
-    color: "#f5efe3",
+    color: palette.text,
     borderWidth: 1,
-    borderColor: "#555",
+    borderColor: palette.controlBorder,
     borderRadius: 8,
     padding: 8,
   },
-  workspace: { backgroundColor: "#f9f7f2", borderRadius: 12, padding: 12 },
+  workspace: { backgroundColor: palette.panel, borderRadius: 12, padding: 12 },
 });

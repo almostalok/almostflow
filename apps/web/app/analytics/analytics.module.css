@@ -21,14 +21,12 @@
 .metrics > div {
   min-width: 0;
   padding: 0.8rem;
-  background: #f4f5ee;
+  background: var(--af-raised);
   border-radius: 0.45rem;
 }
 .metrics dd {
   margin: 0.3rem 0 0;
-  font:
-    400 1.75rem Georgia,
-    serif;
+  font: 720 1.75rem var(--af-font);
   overflow-wrap: anywhere;
 }
 .tableRegion {
@@ -36,23 +34,21 @@
   overflow: auto;
 }
 .tableRegion:focus-visible {
-  outline: 3px solid #356d52;
+  outline: 3px solid var(--af-focus);
 }
 .table {
   width: 100%;
-  background: #fffefa;
+  background: var(--af-panel);
   border-collapse: collapse;
 }
 .table caption {
-  font:
-    400 1.5rem Georgia,
-    serif;
+  font: 720 1.5rem var(--af-font);
   text-align: left;
   padding: 0.7rem 0;
 }
 .table :is(th, td) {
   padding: 0.65rem;
-  border: 1px solid #d8ded6;
+  border: 1px solid var(--af-line);
   text-align: right;
 }
 .table th:first-child {

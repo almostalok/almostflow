@@ -1,0 +1,154 @@
+.area {
+  position: fixed;
+  z-index: 3;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(38.5rem, calc(100% - 1.25rem));
+}
+.dock {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: center;
+  padding: 0.5rem 1.6rem 0.45rem;
+  border: 1px solid var(--af-line);
+  border-radius: 1.6rem;
+  background: var(--af-panel);
+}
+.dock :is(a, button) {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0.28rem;
+  min-height: 3.8rem;
+  padding: 0.15rem 0.1rem 0.4rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-decoration: none;
+  font: 500 0.88rem/1.15 var(--af-font);
+}
+.dock button,
+.capture button {
+  cursor: pointer;
+}
+.dock :is([aria-current], [data-active="true"])::after {
+  content: "";
+  position: absolute;
+  width: 3.5rem;
+  max-width: 80%;
+  height: 0.23rem;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 4px;
+  background: var(--af-accent);
+}
+.dock .add {
+  justify-self: center;
+  width: 3.5rem;
+  min-height: 3.5rem;
+  border-radius: 50%;
+  background: var(--af-accent);
+  color: white;
+  padding: 0;
+}
+.capture,
+.more,
+.notice {
+  position: absolute;
+  bottom: calc(100% + 0.65rem);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(17.5rem, 100%);
+  box-sizing: border-box;
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.8rem;
+  border: 1px solid var(--af-control-line);
+  border-radius: 1rem;
+  background: var(--af-panel);
+  box-shadow: 0 0.6rem 1.7rem #0008;
+}
+.capture::after {
+  position: absolute;
+  bottom: -0.4rem;
+  left: calc(50% - 0.38rem);
+  content: "";
+  width: 0.72rem;
+  height: 0.72rem;
+  background: var(--af-panel);
+  border: solid var(--af-control-line);
+  border-width: 0 1px 1px 0;
+  transform: rotate(45deg);
+}
+.segments {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.25rem;
+}
+.capture :is(button, input) {
+  border: 1px solid var(--af-line);
+  border-radius: 0.55rem;
+  padding: 0.55rem 0.7rem;
+  background: var(--af-field);
+  font: inherit;
+  color: inherit;
+  min-width: 0;
+}
+.capture button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+}
+.capture button[aria-pressed="true"] {
+  background: var(--af-alert);
+  border-color: var(--af-accent-text);
+}
+.capture .save {
+  justify-self: end;
+  background: var(--af-accent);
+  color: white;
+  border-color: transparent;
+}
+.capture button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.more {
+  left: auto;
+  right: 0;
+  transform: none;
+  grid-template-columns: 1fr 1fr;
+  width: min(22rem, 100%);
+  max-height: 60dvh;
+  overflow: auto;
+}
+.more a {
+  padding: 0.5rem;
+  text-underline-offset: 0.25em;
+}
+.more [aria-current] {
+  color: var(--af-accent-text);
+}
+.feedback {
+  margin: 0;
+  color: var(--af-accent-text);
+  font-size: 0.85rem;
+}
+@media (max-width: 520px) {
+  .dock {
+    padding: 0.35rem 0.15rem;
+    border-radius: 1.2rem;
+  }
+  .dock :is(a, button) {
+    font-size: 0.72rem;
+    min-height: 3.45rem;
+  }
+  .dock .add {
+    width: 2.95rem;
+    min-height: 2.95rem;
+  }
+}

@@ -252,7 +252,7 @@ export default function Communications() {
         <Link className={styles.wordmark} href="/">
           almostflow.
         </Link>
-        <nav className={styles.controls} aria-label="Workspace">
+        <nav className={styles.controls} aria-label="Related pages">
           <Link href="/today">Today</Link>
           <Link href="/copilot">Copilot</Link>
           <Link href="/communications/drafts">Drafts</Link>

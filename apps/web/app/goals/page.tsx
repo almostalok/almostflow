@@ -435,7 +435,7 @@ export default function Goals() {
         <Link className={styles.wordmark} href="/">
           almostflow.
         </Link>
-        <nav className={styles.controls} aria-label="Workspace">
+        <nav className={styles.controls} aria-label="Related pages">
           <Link href="/today">Today</Link>
           <Link href="/calendar">Calendar</Link>
           <Link href="/tasks">Tasks</Link>

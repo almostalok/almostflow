@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import "@almostflow/design-tokens/theme.css";
+import { WorkspaceDock } from "./workspace-dock";
 
 export const metadata: Metadata = {
   title: "almostflow.",
@@ -8,7 +10,10 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
-      <body style={{ margin: 0 }}>{children}</body>
+      <body>
+        {children}
+        <WorkspaceDock />
+      </body>
     </html>
   );
 }

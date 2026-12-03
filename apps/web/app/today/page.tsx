@@ -7,10 +7,13 @@ import type {
 } from "@almostflow/contracts/execution";
 import type { GoalRecord } from "@almostflow/contracts/goals";
 import Link from "next/link";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
 import { calendarWeek, shiftCalendarDay } from "../calendar/local-time";
 import { readAll } from "../execution-pages";
 import { api, session } from "../identity-api";
+import { Icon } from "../ui-icon";
+import { captureSavedEvent, type CaptureRecord } from "../workspace-dock";
+import { MatrixClock } from "./matrix-clock";
 import styles from "./dashboard.module.css";
 
 const widgets = [
@@ -23,6 +26,7 @@ const widgets = [
 type Widget = (typeof widgets)[number];
 type Preference = { order: Widget[]; hidden: Widget[]; priorities: string[] };
 type Habit = { id: string; name: string; today: string; history: string[] };
+type FocusSession = { id: string; endedAt: string | null };
 type Dashboard = {
   owner: string;
   today: TodayRecord;
@@ -30,6 +34,7 @@ type Dashboard = {
   goals: GoalRecord[] | null;
   habits: Habit[] | null;
   calendar: CalendarDayRecord | null;
+  focus: FocusSession[] | null;
 };
 
 const defaults: Preference = {
@@ -106,10 +111,10 @@ function Month({ today }: { today: string }) {
             aria-label="Previous month"
             onClick={() => move(-1)}
           >
-            ‹
+            <Icon name="previous" size={17} />
           </button>
           <button type="button" aria-label="Next month" onClick={() => move(1)}>
-            ›
+            <Icon name="next" size={17} />
           </button>
         </div>
       </div>
@@ -147,12 +152,7 @@ export default function Today() {
   >("loading");
   const [attempt, setAttempt] = useState(0);
   const [config, setConfig] = useState(defaults);
-  const [panel, setPanel] = useState<"customize" | "capture" | "more" | null>(
-    null,
-  );
-  const [kind, setKind] = useState<"Task" | "Note">("Task");
-  const [text, setText] = useState("");
-  const [captureId, setCaptureId] = useState("");
+  const [customize, setCustomize] = useState(false);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState<number | null>(null);
@@ -160,7 +160,7 @@ export default function Today() {
   useEffect(() => {
     const update = () => setNow(Date.now());
     update();
-    const timer = window.setInterval(update, 1000);
+    const timer = window.setInterval(update, 5000);
     return () => window.clearInterval(timer);
   }, []);
 
@@ -179,7 +179,7 @@ export default function Today() {
         const owner = account.id;
         const get = <T,>(path: string) => request<T>(owner, path, { signal });
         const today = await get<TodayRecord>("/home/today");
-        const [tasks, goals, habits, calendar] = await Promise.all([
+        const [tasks, goals, habits, calendar, focus] = await Promise.all([
           readAll<TaskRecord>("/tasks", owner, signal).catch(() => null),
           readAll<GoalRecord>("/goals", owner, signal).catch(() => null),
           get<Omit<Habit, "history">[]>("/habits")
@@ -197,10 +197,11 @@ export default function Today() {
             )
             .catch(() => null),
           get<CalendarDayRecord>("/events?day=" + today.day).catch(() => null),
+          get<FocusSession[]>("/focus-sessions").catch(() => null),
         ]);
         if (signal.aborted) return;
         setConfig(preferences(owner));
-        setData({ owner, today, tasks, goals, habits, calendar });
+        setData({ owner, today, tasks, goals, habits, calendar, focus });
         setStatus("ready");
       } catch {
         if (!signal.aborted) setStatus("error");
@@ -209,6 +210,17 @@ export default function Today() {
     void load();
     return () => controller.abort();
   }, [attempt]);
+
+  const owner = data?.owner;
+  useEffect(() => {
+    const refresh = (event: Event) => {
+      const captured = (event as CustomEvent<CaptureRecord>).detail;
+      if (captured.owner === owner && captured.kind === "Task")
+        setAttempt((value) => value + 1);
+    };
+    window.addEventListener(captureSavedEvent, refresh);
+    return () => window.removeEventListener(captureSavedEvent, refresh);
+  }, [owner]);
 
   function saveConfig(next: Preference) {
     if (!data) return;
@@ -221,10 +233,6 @@ export default function Today() {
     } catch {
       setNotice("Couldn’t save dashboard preferences on this device.");
     }
-  }
-
-  function togglePanel(next: typeof panel) {
-    setPanel((current) => (current === next ? null : next));
   }
 
   async function action(path: string, message: string, body?: object) {
@@ -249,25 +257,6 @@ export default function Today() {
     }
   }
 
-  async function capture(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const title = text.trim();
-    if (!title) return;
-    const id = captureId || crypto.randomUUID();
-    setCaptureId(id);
-    if (
-      await action(kind === "Task" ? "/tasks" : "/notes", kind + " saved.", {
-        id,
-        title,
-        ...(kind === "Note" ? { body: "" } : {}),
-      })
-    ) {
-      setPanel(null);
-      setText("");
-      setCaptureId("");
-    }
-  }
-
   const today = data?.today;
   const open = data?.tasks?.filter(({ status }) => status === "OPEN") ?? [];
   const selected = config.priorities.length
@@ -289,9 +278,10 @@ export default function Today() {
       ? undefined
       : data?.calendar?.items.find(({ endsAt }) => Date.parse(endsAt) > now);
   const nextTask = next ? next.taskId : (selected[0]?.id ?? null);
+  const activeFocus = data?.focus?.some(({ endedAt }) => !endedAt);
   const clock =
     today && now !== null
-      ? new Intl.DateTimeFormat(undefined, {
+      ? new Intl.DateTimeFormat("en-GB", {
           hourCycle: "h23",
           hour: "2-digit",
           minute: "2-digit",
@@ -313,7 +303,7 @@ export default function Today() {
                   void action(`/tasks/${task.id}/complete`, "Task completed.")
                 }
               />
-              {task.title}
+              <span>{task.title}</span>
             </label>
           </li>
         ))}
@@ -326,12 +316,25 @@ export default function Today() {
     switch (name) {
       case "Calendar":
         return <Month today={data.today.day} />;
-      case "Habit tracker":
+      case "Habit tracker": {
+        const dates = new Set(data.habits?.flatMap(({ history }) => history));
+        const day = data.today.day;
+        const streakStart = dates.has(day) ? day : shiftCalendarDay(day, -1);
+        let streak = 0;
+        while (dates.has(shiftCalendarDay(streakStart, -streak))) streak++;
+        const week = calendarWeek(day).filter((date) => dates.has(date)).length;
         return (
           <>
-            <h2>
-              <Link href="/habits">Habit tracker</Link>
-            </h2>
+            <div className={styles.row}>
+              <h2>
+                <Link href="/habits">Habit tracker</Link>
+              </h2>
+              {!!data.habits?.length && (
+                <span className={styles.streak}>
+                  Streak: {streak} {streak === 1 ? "day" : "days"}
+                </span>
+              )}
+            </div>
             {data.habits === null ? (
               <p>Habit history is unavailable.</p>
             ) : !data.habits.length ? (
@@ -369,10 +372,29 @@ export default function Today() {
                 </div>
               ))
             )}
+            {!!data.habits?.length && (
+              <>
+                <div className={styles.weekly}>
+                  <span>This week</span>
+                  <span>{week} / 7 days</span>
+                </div>
+                <progress
+                  aria-label="Days with a habit check-in this week"
+                  value={week}
+                  max={7}
+                />
+              </>
+            )}
           </>
         );
+      }
       case "Quote":
-        return <blockquote>Small steps count.</blockquote>;
+        return (
+          <>
+            <div className={styles.quoteDots} aria-hidden="true" />
+            <blockquote>Small steps count.</blockquote>
+          </>
+        );
       case "Today’s other tasks": {
         const tasks = data.today.dueTasks.filter(
           ({ id }) => !selected.some((task) => task.id === id),
@@ -383,6 +405,12 @@ export default function Today() {
               <Link href="/tasks">{name}</Link>
             </h2>
             {tasks.length ? taskList(tasks) : <p>Nothing else due today.</p>}
+            <Link
+              className={`${styles.plan} ${styles.planInTasks}`}
+              href={"/plan?day=" + shiftCalendarDay(data.today.day, 1)}
+            >
+              <Icon name="calendar" size={19} /> Plan tomorrow
+            </Link>
           </>
         );
       }
@@ -437,10 +465,10 @@ export default function Today() {
         {status === "ready" && (
           <button
             type="button"
-            aria-expanded={panel === "customize"}
-            onClick={() => togglePanel("customize")}
+            aria-expanded={customize}
+            onClick={() => setCustomize((value) => !value)}
           >
-            Customize
+            <Icon name="customize" /> Customize
           </button>
         )}
       </header>
@@ -451,16 +479,17 @@ export default function Today() {
             {today && (
               <time dateTime={today.day}>
                 {new Intl.DateTimeFormat(undefined, {
-                  dateStyle: "full",
+                  weekday: "short",
+                  month: "short",
+                  day: "numeric",
+                  year: "numeric",
                   timeZone: "UTC",
                 }).format(new Date(today.day + "T00:00:00Z"))}
               </time>
             )}
           </div>
           <div className={styles.dots} aria-hidden="true" />
-          <div className={styles.clock} aria-label={"Local time " + clock}>
-            {clock}
-          </div>
+          <MatrixClock value={clock} className={styles.clock} />
         </div>
         {status === "loading" && <p role="status">Loading your dashboard…</p>}
         {status === "signedOut" && (
@@ -486,7 +515,7 @@ export default function Today() {
         )}
         {data && status === "ready" && (
           <>
-            {panel === "customize" && (
+            {customize && (
               <section className={styles.card} aria-label="Customize dashboard">
                 <h2>Customize dashboard</h2>
                 {data.tasks === null ? (
@@ -563,7 +592,7 @@ export default function Today() {
                     </li>
                   ))}
                 </ul>
-                <button type="button" onClick={() => setPanel(null)}>
+                <button type="button" onClick={() => setCustomize(false)}>
                   Done
                 </button>
               </section>
@@ -588,30 +617,42 @@ export default function Today() {
               </section>
               <section className={styles.card}>
                 <h2>Next up</h2>
-                <p>
+                <p className={styles.upcoming}>
+                  <Icon name="calendar" />
                   {next
                     ? `${new Intl.DateTimeFormat(undefined, { timeStyle: "short", timeZone: data.today.timezone }).format(new Date(next.startsAt))} · ${next.title}`
                     : (selected[0]?.title ?? "No upcoming block.")}
                 </p>
-                <button
-                  className={styles.accent}
-                  type="button"
-                  disabled={busy}
-                  onClick={() => {
-                    void action("/focus-sessions", "Focus session started.", {
-                      id: crypto.randomUUID(),
-                      taskId: nextTask,
-                    }).then((ok) => {
-                      if (ok) window.location.assign("/focus");
-                    });
-                  }}
-                >
-                  ▶ Start focus
-                </button>
-                <Link href="/focus">Open focus timer</Link>
+                {activeFocus || data.focus === null ? (
+                  <Link className={styles.accent} href="/focus">
+                    Open focus timer
+                  </Link>
+                ) : (
+                  <button
+                    className={styles.accent}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      void action("/focus-sessions", "Focus session started.", {
+                        id: crypto.randomUUID(),
+                        taskId: nextTask,
+                      }).then((ok) => {
+                        if (ok) window.location.assign("/focus");
+                      });
+                    }}
+                  >
+                    <Icon name="play" size={22} /> Start focus
+                  </button>
+                )}
               </section>
             </div>
-            <div className={styles.widgets}>
+            <div
+              className={styles.widgets}
+              data-default-layout={
+                config.hidden.length === 0 &&
+                config.order.every((name, index) => name === widgets[index])
+              }
+            >
               {config.order
                 .filter((name) => !config.hidden.includes(name))
                 .map((name) => (
@@ -624,108 +665,24 @@ export default function Today() {
                     {widget(name)}
                   </section>
                 ))}
-              <section className={styles.card} data-widget="plan">
+              <section
+                className={styles.card}
+                data-widget="plan"
+                data-mobile-alternate={
+                  !config.hidden.includes("Today’s other tasks")
+                }
+              >
                 <Link
                   className={styles.plan}
                   href={"/plan?day=" + shiftCalendarDay(data.today.day, 1)}
                 >
-                  Plan tomorrow
+                  <Icon name="calendar" size={19} /> Plan tomorrow
                 </Link>
               </section>
             </div>
           </>
         )}
       </main>
-      <div className={styles.dockArea}>
-        {panel === "capture" && data && (
-          <form
-            className={styles.popup}
-            aria-label="Quick capture"
-            onSubmit={(event) => void capture(event)}
-          >
-            <div className={styles.row}>
-              {(["Task", "Note"] as const).map((item) => (
-                <button
-                  key={item}
-                  type="button"
-                  aria-pressed={kind === item}
-                  disabled={busy}
-                  onClick={() => {
-                    setKind(item);
-                    setCaptureId("");
-                  }}
-                >
-                  {item}
-                </button>
-              ))}
-            </div>
-            <label htmlFor="capture-text">What’s on your mind?</label>
-            <input
-              id="capture-text"
-              required
-              maxLength={kind === "Note" ? 160 : 200}
-              value={text}
-              disabled={busy}
-              onChange={(event) => {
-                setText(event.target.value);
-                setCaptureId("");
-              }}
-            />
-            <button className={styles.accent} disabled={busy || !text.trim()}>
-              Save
-            </button>
-            {notice && <p role="status">{notice}</p>}
-          </form>
-        )}
-        {panel === "more" && (
-          <nav className={styles.popup} aria-label="More workspace pages">
-            {Object.entries({
-              Account: "/",
-              Habits: "/habits",
-              Goals: "/goals",
-              Analytics: "/analytics",
-              Notes: "/notes",
-              Copilot: "/copilot",
-              Communications: "/communications",
-              Workouts: "/workouts",
-              Nutrition: "/nutrition",
-              "Health logs": "/health",
-            }).map(([label, href]) => (
-              <Link key={href} href={href}>
-                {label}
-              </Link>
-            ))}
-          </nav>
-        )}
-        <nav className={styles.dock} aria-label="Workspace">
-          <Link aria-current="page" href="/today">
-            <span aria-hidden="true">⌂</span>Today
-          </Link>
-          <Link href="/calendar">
-            <span aria-hidden="true">▦</span>Calendar
-          </Link>
-          <button
-            className={styles.add}
-            type="button"
-            aria-label="Quick capture"
-            aria-expanded={panel === "capture"}
-            disabled={!data}
-            onClick={() => togglePanel("capture")}
-          >
-            +
-          </button>
-          <Link href="/tasks">
-            <span aria-hidden="true">☑</span>Tasks
-          </Link>
-          <button
-            type="button"
-            aria-expanded={panel === "more"}
-            onClick={() => togglePanel("more")}
-          >
-            <span aria-hidden="true">···</span>More
-          </button>
-        </nav>
-      </div>
     </div>
   );
 }

@@ -328,7 +328,7 @@ export default function Collections() {
         <Link className={styles.wordmark} href="/">
           almostflow.
         </Link>
-        <nav className={styles.controls} aria-label="Workspace">
+        <nav className={styles.controls} aria-label="Related pages">
           <Link href="/today">Today</Link>
           <Link href="/notes">Notes</Link>
           <Link href="/">Account</Link>

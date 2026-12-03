@@ -7,14 +7,12 @@
   align-items: center;
   justify-content: space-between;
   padding: 1rem clamp(1rem, 5vw, 3.5rem);
-  background: #182d27;
-  color: #f3f0e6;
+  background: var(--af-panel);
+  color: var(--af-text);
 }
 
 .workspace-header span {
-  font:
-    400 2rem/1 Georgia,
-    serif;
+  font: 720 2rem/1 var(--af-font);
   letter-spacing: -0.06em;
 }
 
@@ -35,9 +33,7 @@
 .workspace h1,
 .workspace h2 {
   margin: 0 0 1rem;
-  font:
-    400 2.5rem/1.15 Georgia,
-    serif;
+  font: 720 2.5rem/1.15 var(--af-font);
   letter-spacing: -0.04em;
 }
 
@@ -59,9 +55,9 @@
 .workspace-columns section {
   min-width: 0;
   padding: 1.25rem;
-  border: 1px solid #d8ddd3;
+  border: 1px solid var(--af-line);
   border-radius: 0.8rem;
-  background: #fffefb;
+  background: var(--af-panel);
   overflow-wrap: anywhere;
 }
 
@@ -87,10 +83,10 @@
 .workspace input,
 .workspace select,
 .workspace button {
-  border: 1px solid #687a6e;
+  border: 1px solid var(--af-control-line);
   border-radius: 0.45rem;
-  background: #fffefb;
-  color: #254638;
+  background: var(--af-panel);
+  color: var(--af-text);
   font: inherit;
   min-height: 2.75rem;
   padding: 0.5rem 0.75rem;
@@ -113,22 +109,22 @@
 
 .workspace .workspace-primary {
   margin-top: 0.85rem;
-  border-color: #254638;
-  color: #fffefb;
-  background: #254638;
+  border-color: var(--af-accent);
+  color: white;
+  background: var(--af-accent);
 }
 
 .workspace :is(input, select, button):focus-visible {
-  outline: 2px solid #3b684f;
+  outline: 2px solid var(--af-focus);
   outline-offset: 2px;
 }
 
 .workspace-header button:focus-visible {
-  outline-color: #e0e9dc;
+  outline-color: var(--af-focus);
 }
 
 .workspace-error {
-  color: #862c27;
+  color: var(--af-accent-text);
 }
 
 .workspace-tasks,
@@ -140,7 +136,7 @@
 
 .workspace-tasks li,
 .workspace-projects li {
-  border-top: 1px solid #e5e8e0;
+  border-top: 1px solid var(--af-line);
   padding: 0.75rem 0;
 }
 
@@ -150,7 +146,7 @@
 }
 
 .workspace-tasks span {
-  color: #46584b;
+  color: var(--af-muted);
   font-size: 0.9rem;
 }
 

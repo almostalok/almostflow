@@ -71,7 +71,7 @@ export default function SearchNotes() {
         <Link className={styles.wordmark} href="/">
           almostflow.
         </Link>
-        <nav className={styles.controls} aria-label="Workspace">
+        <nav className={styles.controls} aria-label="Related pages">
           <Link href="/notes">Notes</Link>
           <Link href="/collections">Collections</Link>
         </nav>

@@ -404,7 +404,7 @@ export default function Workouts() {
         <Link className={styles.wordmark} href="/">
           almostflow.
         </Link>
-        <nav className={styles.controls} aria-label="Workspace">
+        <nav className={styles.controls} aria-label="Related pages">
           <Link href="/today">Today</Link>
           <Link href="/analytics">Analytics</Link>
           <Link href="/nutrition">Nutrition</Link>

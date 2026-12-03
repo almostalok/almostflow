@@ -9,6 +9,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { readAll } from "../execution-pages";
 import { api, session } from "../identity-api";
+import { captureSavedEvent, type CaptureRecord } from "../workspace-dock";
 import styles from "../tasks/workspace.module.css";
 import { Attachments } from "./attachments";
 import editor from "./notes.module.css";
@@ -386,6 +387,34 @@ export default function Notes() {
     return () => controller.abort();
   }, [attempt, wanted]);
 
+  const owner = view.status === "ready" ? view.owner : null;
+  useEffect(() => {
+    if (!owner) return;
+    const controller = new AbortController();
+    const refresh = (event: Event) => {
+      const capture = (event as CustomEvent<CaptureRecord>).detail;
+      if (capture.kind !== "Note" || capture.owner !== owner) return;
+      void readAll<NoteSummary>(resource, owner, controller.signal)
+        .then((notes) => {
+          if (!controller.signal.aborted)
+            setView((current) =>
+              current.status === "ready" && current.owner === owner
+                ? { ...current, notes }
+                : current,
+            );
+        })
+        .catch(() => {
+          if (!controller.signal.aborted)
+            setNotice("Note saved. Refresh to update the list.");
+        });
+    };
+    window.addEventListener(captureSavedEvent, refresh);
+    return () => {
+      controller.abort();
+      window.removeEventListener(captureSavedEvent, refresh);
+    };
+  }, [owner]);
+
   function open(selection?: string, message = "") {
     setNotice(message);
     setWanted(selection);
@@ -404,7 +433,7 @@ export default function Notes() {
         <Link className={styles.wordmark} href="/">
           almostflow.
         </Link>
-        <nav className={styles.controls} aria-label="Workspace">
+        <nav className={styles.controls} aria-label="Related pages">
           <Link href="/today">Today</Link>
           <Link href="/tasks">Tasks</Link>
           <Link href="/collections">Collections</Link>

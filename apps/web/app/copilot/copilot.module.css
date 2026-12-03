@@ -15,7 +15,7 @@
 
 .message {
   padding: 0.8rem 1rem;
-  background: #edf2e9;
+  background: var(--af-raised);
   border-radius: 0.65rem;
 }
 
@@ -26,7 +26,7 @@
 }
 
 .thread [data-role="user"] {
-  background: #f5efe3;
+  background: var(--af-field);
 }
 
 .composer textarea {
@@ -35,15 +35,15 @@
   width: 100%;
   padding: 0.7rem;
   color: inherit;
-  border: 1px solid #879388;
+  border: 1px solid var(--af-control-line);
   border-radius: 0.4rem;
-  background: #fffefa;
+  background: var(--af-panel);
   font: inherit;
   resize: vertical;
 }
 
 .composer textarea:focus-visible {
-  outline: 3px solid #356d52;
+  outline: 3px solid var(--af-focus);
   outline-offset: 3px;
 }
 
@@ -53,7 +53,7 @@
   }
 }
 .approval {
-  border-top: 1px solid #d8ded6;
+  border-top: 1px solid var(--af-line);
   margin-top: 1rem;
   padding-top: 1rem;
 }

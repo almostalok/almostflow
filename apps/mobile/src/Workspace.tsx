@@ -1,3 +1,4 @@
+import { palette } from "@almostflow/design-tokens";
 import { randomUUID } from "expo-crypto";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -72,10 +73,12 @@ async function submit(owner: string, entry: TaskChange, signal: AbortSignal) {
 
 export function Workspace({
   owner,
+  refreshVersion,
   onBack,
   onExpired,
 }: {
   owner: string;
+  refreshVersion: number;
   onBack: () => void;
   onExpired: () => void;
 }) {
@@ -211,7 +214,7 @@ export function Workspace({
       operation.current?.abort();
       operation.current = null;
     };
-  }, [loadWorkspace]);
+  }, [loadWorkspace, refreshVersion]);
 
   const queuedCount = workspace?.queue.length ?? 0;
   const blocked = workspace?.queue[0]?.blocked ?? false;
@@ -352,7 +355,7 @@ export function Workspace({
       {busy && (
         <ActivityIndicator
           accessibilityLabel="Loading workspace"
-          color="#284638"
+          color={palette.accent}
         />
       )}
       {notice && (
@@ -487,35 +490,35 @@ const styles = StyleSheet.create({
     fontSize: 36,
     lineHeight: 42,
     fontWeight: "600",
-    color: "#1c2220",
+    color: palette.text,
     marginBottom: 8,
   },
   section: { gap: 10, marginTop: 16 },
-  sectionTitle: { fontSize: 23, fontWeight: "600", color: "#1c2220" },
-  label: { fontSize: 16, fontWeight: "600", color: "#1c2220" },
-  muted: { fontSize: 15, color: "#535f55" },
+  sectionTitle: { fontSize: 23, fontWeight: "600", color: palette.text },
+  label: { fontSize: 16, fontWeight: "600", color: palette.text },
+  muted: { fontSize: 15, color: palette.muted },
   record: {
     padding: 12,
     gap: 4,
     borderRadius: 8,
-    backgroundColor: "#fffefa",
+    backgroundColor: palette.field,
     borderWidth: 1,
-    borderColor: "#879388",
+    borderColor: palette.controlBorder,
   },
   input: {
     fontSize: 16,
     minHeight: 48,
     padding: 12,
-    color: "#1c2220",
-    backgroundColor: "#fffefa",
+    color: palette.text,
+    backgroundColor: palette.field,
     borderWidth: 1,
-    borderColor: "#879388",
+    borderColor: palette.controlBorder,
     borderRadius: 8,
   },
   error: {
     padding: 12,
     borderRadius: 8,
-    backgroundColor: "#f9e8e2",
-    color: "#702c22",
+    backgroundColor: palette.alert,
+    color: palette.accentText,
   },
 });

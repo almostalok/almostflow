@@ -19,6 +19,7 @@ import {
   type Account,
   type AuthMode,
 } from "./identity";
+import "@almostflow/design-tokens/theme.css";
 import "./identity.css";
 import { Workspace } from "./workspace";
 

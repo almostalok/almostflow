@@ -13,15 +13,15 @@
   width: 100%;
   min-height: 12rem;
   box-sizing: border-box;
-  border: 1px solid #879388;
+  border: 1px solid var(--af-control-line);
   border-radius: 0.4rem;
-  background: #fffefa;
+  background: var(--af-panel);
   padding: 0.65rem;
   color: inherit;
   font: inherit;
 }
 .body:focus-visible {
-  outline: 3px solid #356d52;
+  outline: 3px solid var(--af-focus);
   outline-offset: 3px;
 }
 .preview {

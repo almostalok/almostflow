@@ -227,7 +227,7 @@ export default function Analytics() {
         <Link href="/" className={workspace.wordmark}>
           almostflow.
         </Link>
-        <nav className={workspace.controls} aria-label="Workspace">
+        <nav className={workspace.controls} aria-label="Related pages">
           <Link href="/today">Today</Link>
           <Link href="/goals">Goals</Link>
           <Link href="/">Account</Link>

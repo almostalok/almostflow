@@ -247,12 +247,7 @@ export default function Identity() {
       <aside className={styles.brand}>
         <h1>almostflow.</h1>
         <p>Plans, projects, and routines in one place.</p>
-        <div className={styles.art} aria-hidden="true">
-          <i />
-          <i />
-          <i />
-          <b />
-        </div>
+        <div className={styles.art} aria-hidden="true" />
       </aside>
       <section
         className={styles.panel}

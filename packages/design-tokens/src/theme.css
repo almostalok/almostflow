@@ -1,0 +1,48 @@
+@font-face {
+  font-family: Inter;
+  src: url("../assets/InterVariable.woff2") format("woff2");
+  font-display: swap;
+  font-weight: 100 900;
+}
+
+:root {
+  color-scheme: dark;
+  --af-font: Inter, system-ui, sans-serif;
+  --af-background: #101011;
+  --af-panel: #171718;
+  --af-raised: #1c1c1d;
+  --af-field: #242425;
+  --af-line: #3d3c3d;
+  --af-control-line: #686668;
+  --af-text: #f6f0e3;
+  --af-muted: #bbb7af;
+  --af-accent: #d93620;
+  --af-accent-text: #ff8b77;
+  --af-focus: #ff8b77;
+  --af-alert: #351c19;
+  --af-track: #373638;
+  --af-heat: #cd5a48;
+  --af-frame: 75rem;
+  --af-radius: 0.8rem;
+  --af-panel-pad: clamp(0.85rem, 1.6vw, 1.4rem);
+  --af-gutter: clamp(0.75rem, 2vw, 1.6rem);
+  background: var(--af-background);
+  color: var(--af-text);
+  font-family: var(--af-font);
+  font-optical-sizing: auto;
+}
+
+body {
+  margin: 0;
+}
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+:where(input, textarea, select, button) {
+  accent-color: var(--af-text);
+}
+:where(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid var(--af-focus);
+  outline-offset: 3px;
+}

@@ -508,7 +508,7 @@ export default function Calendar() {
         <Link href="/" className={styles.wordmark}>
           almostflow.
         </Link>
-        <nav className={styles.controls} aria-label="Workspace">
+        <nav className={styles.controls} aria-label="Related pages">
           <Link href="/today">Today</Link>
           <Link href="/tasks">Tasks</Link>
           <Link href="/plan">Plan</Link>

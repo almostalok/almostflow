@@ -4,9 +4,9 @@
 
 body {
   margin: 0;
-  color: #1c2220;
-  background: #f9f7f2;
-  font-family: system-ui, sans-serif;
+  color: var(--af-text);
+  background: var(--af-background);
+  font-family: var(--af-font);
 }
 
 .identity {
@@ -17,8 +17,8 @@ body {
 
 .brand {
   padding: clamp(2rem, 6vw, 5rem);
-  color: #f3f0e6;
-  background: #182d27;
+  color: var(--af-text);
+  background: var(--af-panel);
 }
 
 .brand p {
@@ -27,13 +27,11 @@ body {
 
 .brand p + p {
   margin-top: 1rem;
-  color: #d4dfd3;
+  color: var(--af-muted);
 }
 
 .wordmark {
-  font:
-    400 clamp(3rem, 7vw, 6rem) / 0.95 Georgia,
-    serif;
+  font: 720 clamp(3rem, 7vw, 6rem) / 0.95 var(--af-font);
   letter-spacing: -0.07em;
 }
 
@@ -47,9 +45,7 @@ body {
 
 .panel h1 {
   margin: 0 0 1.5rem;
-  font:
-    400 clamp(2.2rem, 5vw, 3.4rem) / 1.05 Georgia,
-    serif;
+  font: 720 clamp(2.2rem, 5vw, 3.4rem) / 1.05 var(--af-font);
   letter-spacing: -0.045em;
 }
 
@@ -77,13 +73,13 @@ body {
 .form input {
   width: 100%;
   padding: 0.6rem 0.75rem;
-  border: 1px solid #7a857c;
+  border: 1px solid var(--af-control-line);
   color: inherit;
-  background: #fffefb;
+  background: var(--af-panel);
 }
 
 .form span {
-  color: #535f55;
+  color: var(--af-muted);
 }
 
 .panel button {
@@ -99,15 +95,15 @@ body {
 
 .primary {
   margin-top: 0.8rem;
-  border: 1px solid #254638;
-  color: #fffefb;
-  background: #254638;
+  border: 1px solid var(--af-accent);
+  color: white;
+  background: var(--af-accent);
 }
 
 .secondary {
   margin-top: 0.65rem;
   border: 0;
-  color: #254638;
+  color: var(--af-text);
   background: transparent;
   text-decoration: underline;
   text-underline-offset: 0.18em;
@@ -115,12 +111,12 @@ body {
 
 .form input:focus-visible,
 .panel button:focus-visible {
-  outline: 2px solid #3b684f;
+  outline: 2px solid var(--af-focus);
   outline-offset: 2px;
 }
 
 .notice {
-  color: #862c27;
+  color: var(--af-accent-text);
   line-height: 1.5;
 }
 

@@ -1,3 +1,4 @@
+import { palette } from "@almostflow/design-tokens";
 import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -136,7 +137,7 @@ export default function App() {
             <Text accessibilityRole="header" style={styles.title}>
               {title}
             </Text>
-            {restoring ? <ActivityIndicator color="#284638" /> : null}
+            {restoring ? <ActivityIndicator color={palette.accent} /> : null}
             {!restoring && !profile && (
               <>
                 <Text style={styles.label}>Email</Text>
@@ -324,19 +325,19 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: "#f9f7f2" },
+  screen: { flex: 1, backgroundColor: palette.background },
   content: { flexGrow: 1 },
   brand: {
-    backgroundColor: "#182d27",
+    backgroundColor: palette.panel,
     paddingHorizontal: 28,
     paddingTop: 62,
     paddingBottom: 30,
   },
   wordmark: {
-    fontFamily: Platform.OS === "ios" ? "Georgia" : "serif",
+    fontWeight: "700",
     fontSize: 54,
     letterSpacing: -3,
-    color: "#f3f0e6",
+    color: palette.text,
   },
   panel: {
     alignSelf: "center",
@@ -346,28 +347,28 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   title: {
-    fontFamily: Platform.OS === "ios" ? "Georgia" : "serif",
+    fontWeight: "700",
     fontSize: 36,
     lineHeight: 42,
-    color: "#1c2220",
+    color: palette.text,
     marginBottom: 8,
   },
-  label: { fontSize: 16, fontWeight: "600", color: "#1c2220" },
-  muted: { fontSize: 15, color: "#535f55" },
+  label: { fontSize: 16, fontWeight: "600", color: palette.text },
+  muted: { fontSize: 15, color: palette.muted },
   input: {
     fontSize: 16,
     minHeight: 48,
     padding: 12,
-    color: "#1c2220",
-    backgroundColor: "#fffefa",
+    color: palette.text,
+    backgroundColor: palette.field,
     borderWidth: 1,
-    borderColor: "#879388",
+    borderColor: palette.controlBorder,
     borderRadius: 8,
   },
   notice: {
     padding: 12,
     borderRadius: 8,
-    backgroundColor: "#f9e8e2",
-    color: "#702c22",
+    backgroundColor: palette.alert,
+    color: palette.accentText,
   },
 });
