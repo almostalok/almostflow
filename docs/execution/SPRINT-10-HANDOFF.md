@@ -38,6 +38,15 @@ The Calendar now has a responsive week selector, previous and next week controls
 
 The first regression run exposed incomplete time zone data in the portable PostgreSQL distribution used by the pilot. Habit check-in and Copilot proposals failed on valid IANA zone IDs. After restoring the missing zone files and restarting the pilot database, both workflows passed and all 86 automated checks passed against a separate fresh database.
 
+## Shared UI kit release review
+
+The [UI kit](../design/UI_KIT.md) includes the original approved reference, bundled font and license, editable icon paths, and shared clock glyphs. The web workspace uses the same dark surfaces and bottom dock on every module. Android adopts the shared icon and clock assets, while the Tauri frontend consumes the same stylesheet and font.
+
+- The Edge review covered 22 web routes, narrow-screen overflow at 320 pixels, dock navigation, keyboard focus recovery, task and note capture on their destination routes, and the signed-in Today workflow.
+- The production web build, Android bundle export, Android SVG module autolinking, Tauri frontend build, and 86 automated checks passed. The PostgreSQL restore drill restored all 32 migrations and verified fixture data and integrity rules.
+- The follow-up audit passed after updating affected `cross-spawn` installs to 7.1.0 and Expo CLI's `node-forge` to 1.4.4.
+- Android installation and offline sync still need a physical device. The Windows native executable rebuild reached the Rust compile but the host lacks the MSVC linker. The staging worker, managed recovery and signed release gates remain open.
+
 ## Dependency review
 
 The Prisma CLI configuration path now resolves Effect 3.22.1 through a scoped override. The full workspace audit reports no high or critical advisories. Expo fingerprint tooling now resolves minimatch 11.0.9 through a scoped override. A frozen install, Expo fingerprint generation, Android and iOS bundle exports, and the workspace dependency audit passed. Native launch verification still uses the release gates below.
