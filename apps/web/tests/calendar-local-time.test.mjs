@@ -4,7 +4,29 @@ import {
   calendarDateTime,
   calendarDay,
   calendarInstant,
+  calendarWeek,
 } from "../app/calendar/local-time.ts";
+
+test("week navigation keeps adjacent civil dates across year and DST boundaries", () => {
+  assert.deepEqual(calendarWeek("2027-01-01"), [
+    "2026-12-28",
+    "2026-12-29",
+    "2026-12-30",
+    "2026-12-31",
+    "2027-01-01",
+    "2027-01-02",
+    "2027-01-03",
+  ]);
+  assert.deepEqual(calendarWeek("2026-03-08"), [
+    "2026-03-02",
+    "2026-03-03",
+    "2026-03-04",
+    "2026-03-05",
+    "2026-03-06",
+    "2026-03-07",
+    "2026-03-08",
+  ]);
+});
 
 test("calendar inputs use the account time zone across UTC midnight", () => {
   const timeZone = "Asia/Kolkata";

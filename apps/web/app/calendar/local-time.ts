@@ -24,6 +24,20 @@ export function calendarDay(value: Date, timeZone: string) {
   return calendarDateTime(value, timeZone).slice(0, 10);
 }
 
+export function shiftCalendarDay(day: string, offset: number) {
+  const date = new Date(day + "T00:00:00Z");
+  date.setUTCDate(date.getUTCDate() + offset);
+  return date.toISOString().split("T")[0];
+}
+
+export function calendarWeek(day: string) {
+  const weekday = new Date(day + "T00:00:00Z").getUTCDay();
+  const mondayOffset = (weekday + 6) % 7;
+  return Array.from({ length: 7 }, (_, index) =>
+    shiftCalendarDay(day, index - mondayOffset),
+  );
+}
+
 export function calendarInstant(localTime: string, timeZone: string) {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(localTime)) return null;
   const wall = Date.parse(localTime + "Z");

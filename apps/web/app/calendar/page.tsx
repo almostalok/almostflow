@@ -11,7 +11,14 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, session } from "../identity-api";
 import styles from "../tasks/workspace.module.css";
 import { GoogleCalendarPanel } from "./google-calendar-panel";
-import { calendarDateTime, calendarDay, calendarInstant } from "./local-time";
+import calendar from "./calendar.module.css";
+import {
+  calendarDateTime,
+  calendarDay,
+  calendarInstant,
+  calendarWeek,
+  shiftCalendarDay,
+} from "./local-time";
 
 type TaskOption = Pick<TaskRecord, "id" | "title">;
 
@@ -461,8 +468,30 @@ export default function Calendar() {
     setAttempt((current) => current + 1);
   }
 
+  const schedule = view.status === "ready" ? view.schedule : null;
+  const selected = day || schedule?.day || "";
+  const today = schedule ? calendarDay(new Date(), schedule.timezone) : "";
+  const loadingDay = schedule !== null && selected !== schedule.day;
+  const formatter = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(undefined, { ...options, timeZone: "UTC" });
+  const dateAt = (value: string) => new Date(value + "T00:00:00Z");
+
+  function selectDay(value: string) {
+    if (
+      /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+      value >= "0001-01-01" &&
+      value !== selected
+    ) {
+      setNotice("");
+      setDay(value);
+    }
+  }
+
   return (
     <main className={styles.shell}>
+      <a href="#calendar-content" className={styles.skipLink}>
+        Skip to calendar
+      </a>
       <header className={styles.header}>
         <Link href="/" className={styles.wordmark}>
           almostflow.
@@ -470,10 +499,11 @@ export default function Calendar() {
         <nav className={styles.controls} aria-label="Workspace">
           <Link href="/today">Today</Link>
           <Link href="/tasks">Tasks</Link>
+          <Link href="/plan">Plan</Link>
           <Link href="/">Account</Link>
         </nav>
       </header>
-      <div className={styles.content}>
+      <div className={styles.content} id="calendar-content" tabIndex={-1}>
         <h1>Calendar</h1>
         {notice && <p role="status">{notice}</p>}
         {view.status === "loading" && (
@@ -494,33 +524,98 @@ export default function Calendar() {
         )}
         {view.status === "ready" && (
           <>
-            <div className={styles.controls}>
-              <label htmlFor="calendar-date">Calendar date</label>
-              <input
-                id="calendar-date"
-                type="date"
-                value={view.schedule.day}
-                onChange={(event) => {
-                  if (
-                    !event.target.value ||
-                    event.target.value === view.schedule.day
-                  )
-                    return;
-                  setDay(event.target.value);
-                  setNotice("");
-                  setView({ status: "loading" });
-                }}
+            <section
+              className={calendar.navigation}
+              aria-label="Calendar dates"
+            >
+              <div className={calendar.toolbar}>
+                <div>
+                  <h2>
+                    {formatter({ dateStyle: "full" }).format(dateAt(selected))}
+                  </h2>
+                  <p id="calendar-timezone" className={styles.muted}>
+                    {view.schedule.timezone}
+                  </p>
+                </div>
+                <div className={styles.controls}>
+                  <button type="button" onClick={() => selectDay(today)}>
+                    Today
+                  </button>
+                  <label htmlFor="calendar-date">Jump to date</label>
+                  <input
+                    id="calendar-date"
+                    type="date"
+                    min="0001-01-01"
+                    max="9999-12-31"
+                    value={selected}
+                    onChange={(event) => selectDay(event.target.value)}
+                  />
+                </div>
+              </div>
+              <div className={calendar.week}>
+                <button
+                  type="button"
+                  aria-label="Previous week"
+                  disabled={shiftCalendarDay(selected, -7) < "0001-01-01"}
+                  onClick={() => selectDay(shiftCalendarDay(selected, -7))}
+                >
+                  <span aria-hidden="true">‹</span>
+                </button>
+                <div
+                  className={calendar.days}
+                  role="group"
+                  aria-label="Days of the week"
+                >
+                  {calendarWeek(selected).map((value) => {
+                    const date = dateAt(value);
+                    return (
+                      <button
+                        key={value}
+                        type="button"
+                        disabled={
+                          !/^\d{4}-\d{2}-\d{2}$/.test(value) ||
+                          value < "0001-01-01"
+                        }
+                        aria-label={formatter({ dateStyle: "full" }).format(
+                          date,
+                        )}
+                        aria-current={value === today ? "date" : undefined}
+                        aria-pressed={value === selected}
+                        onClick={() => selectDay(value)}
+                      >
+                        <span>
+                          {formatter({ weekday: "short" }).format(date)}
+                        </span>
+                        <strong>
+                          {formatter({ day: "numeric" }).format(date)}
+                        </strong>
+                      </button>
+                    );
+                  })}
+                </div>
+                <button
+                  type="button"
+                  aria-label="Next week"
+                  disabled={
+                    !/^\d{4}-\d{2}-\d{2}$/.test(shiftCalendarDay(selected, 7))
+                  }
+                  onClick={() => selectDay(shiftCalendarDay(selected, 7))}
+                >
+                  <span aria-hidden="true">›</span>
+                </button>
+              </div>
+            </section>
+            {loadingDay ? (
+              <p role="status">Loading time blocks…</p>
+            ) : (
+              <CalendarEditor
+                key={view.schedule.day}
+                owner={view.owner}
+                schedule={view.schedule}
+                tasks={view.tasks}
+                onSaved={reload}
               />
-              <p id="calendar-timezone" className={styles.muted}>
-                Times use {view.schedule.timezone}.
-              </p>
-            </div>
-            <CalendarEditor
-              owner={view.owner}
-              schedule={view.schedule}
-              tasks={view.tasks}
-              onSaved={reload}
-            />
+            )}
             <GoogleCalendarPanel
               key={view.owner}
               owner={view.owner}
