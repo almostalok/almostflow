@@ -415,6 +415,15 @@ function CalendarEditor({
   );
 }
 
+function requestedDay() {
+  const value = new URLSearchParams(window.location.search).get("day") ?? "";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value < "0001-01-01") return "";
+  const date = new Date(value + "T00:00:00Z");
+  return Number.isFinite(date.valueOf()) && date.toISOString().startsWith(value)
+    ? value
+    : "";
+}
+
 export default function Calendar() {
   const [day, setDay] = useState("");
   const [view, setView] = useState<View>({ status: "loading" });
@@ -432,7 +441,10 @@ export default function Calendar() {
           setView({ status: "signedOut" });
           return;
         }
-        const date = day || calendarDay(new Date(), account.timezone ?? "UTC");
+        const date =
+          day ||
+          requestedDay() ||
+          calendarDay(new Date(), account.timezone ?? "UTC");
         const response = await api(
           "/events?" + new URLSearchParams({ day: date }),
           {
