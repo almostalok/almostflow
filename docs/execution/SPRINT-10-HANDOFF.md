@@ -49,6 +49,14 @@ The [UI kit](../design/UI_KIT.md) includes the original approved reference, bund
 
 The visual regression follow-up aligned all 12 desktop regions and four narrow-web card heights within 2 CSS pixels of the approved reference measurements. The live pilot also passed capture validation, task capture, workspace navigation, and focus start and stop. The Android export and the generated Inter font-family configuration passed local checks. A native install and screenshot are still required for Android visual parity.
 
+## Workspace usability review
+
+The web workspace shares its module headers, focus and color tokens, dock, and original Almostflow mark. The searchable menu supports keyboard navigation and restores focus when dismissed. Tasks gained project and title filters and editable deadlines in the account time zone. The workout logger preserves exercise inputs between sets and saves completed sessions in history. Notes support keyboard saving, and the focus timer shows elapsed time and linked task context.
+
+Run `node tests/workspace-browser.mjs` from the root against a loopback pilot built with `NEXT_PUBLIC_ALMOSTFLOW_API_ORIGIN=http://127.0.0.1:3001`. The test creates a fixture account and checks capture recovery, task deadline persistence and offline replay, focus, note saving, and workout logging. It checks all 22 web routes at 320 CSS pixels and runs automated WCAG 2.0 and 2.1 A/AA rules. The Today reference check and all 86 integration and fixture checks passed. Lint, formatting, and the workspace dependency audit passed.
+
+Android type checking and bundle export passed with the new launcher icon, motion preference handling, and schedule loading, empty and retry states. A phone was unavailable for USB installation, visual checks, and offline replay. Production rollout still requires the deployment and signing checks above.
+
 ## Dependency review
 
 The Prisma CLI configuration path now resolves Effect 3.22.1 through a scoped override. The full workspace audit reports no high or critical advisories. Expo fingerprint tooling now resolves minimatch 11.0.9 through a scoped override. A frozen install, Expo fingerprint generation, Android and iOS bundle exports, and the workspace dependency audit passed. Native launch verification still uses the release gates below.
