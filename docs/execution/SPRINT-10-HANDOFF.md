@@ -47,6 +47,8 @@ The [UI kit](../design/UI_KIT.md) includes the original approved reference, bund
 - The follow-up audit passed after updating affected `cross-spawn` installs to 7.1.0 and Expo CLI's `node-forge` to 1.4.4.
 - Android installation and offline sync still need a physical device. The Windows native executable rebuild reached the Rust compile but the host lacks the MSVC linker. The staging worker, managed recovery and signed release gates remain open.
 
+The visual regression follow-up aligned all 12 desktop regions and four narrow-web card heights within 2 CSS pixels of the approved reference measurements. The live pilot also passed capture validation, task capture, workspace navigation, and focus start and stop. The Android export and the generated Inter font-family configuration passed local checks. A native install and screenshot are still required for Android visual parity.
+
 ## Dependency review
 
 The Prisma CLI configuration path now resolves Effect 3.22.1 through a scoped override. The full workspace audit reports no high or critical advisories. Expo fingerprint tooling now resolves minimatch 11.0.9 through a scoped override. A frozen install, Expo fingerprint generation, Android and iOS bundle exports, and the workspace dependency audit passed. Native launch verification still uses the release gates below.

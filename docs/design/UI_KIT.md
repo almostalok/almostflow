@@ -10,7 +10,7 @@ The approved Today [reference image](reference/approved-today.png) is the visual
 | Web Today layout                               | [Dashboard stylesheet](../../apps/web/app/today/dashboard.module.css) |
 | Android widgets and dock                       | [Native dashboard](../../apps/mobile/src/Dashboard.tsx)               |
 
-Inter 4.1 is bundled for web and Tauri under the [SIL Open Font License](../../packages/design-tokens/assets/Inter-OFL.txt). Android uses its system typeface for text controls. The icon paths and dot-matrix digits ship from the same source across the web and Android. The web loads the font from its own bundle.
+Inter 4.1 is bundled for web, Tauri, and Android under the [SIL Open Font License](../../packages/design-tokens/assets/Inter-OFL.txt). Web and Tauri use the WOFF2 asset. The Android app embeds the corresponding TrueType file in its native build. Web and Android render the same vector icon paths and clock glyphs. The visible `09:41` glyph proportions were measured from the approved preview.
 
 ## Layout and interaction
 
@@ -21,3 +21,9 @@ Inter 4.1 is bundled for web and Tauri under the [SIL Open Font License](../../p
 - A browser sign-in screen and an Android account screen use the same palette and control hierarchy as the dashboard. Keep native task outbox and session behavior intact.
 
 Verify the live dashboard at desktop and phone widths. Exercise the dock, capture, focus, and widget controls with a fixture account. Record the exact build and target device when running the Android install and offline replay checks.
+
+## Reference comparison
+
+Run `node tests/visual-today.mjs` from the repository root against the running web pilot. The check uses Edge by default and intercepts the visual fixture's API calls. It renders the sample time and data at 1120 × 1024, compares 12 desktop regions and four compact card heights against the source within 2 CSS pixels, and checks page overflow from 320 to 1440 pixels. Set `ALMOSTFLOW_VISUAL_OUTPUT` to save the desktop and narrow-web captures. Set `ALMOSTFLOW_VISUAL_BROWSER` to use another installed Chromium channel.
+
+The reference is a raster image. The comparison measures layout bounds. Live text is rasterized by the browser or device using the bundled font. The native Android display requires its own device capture.
