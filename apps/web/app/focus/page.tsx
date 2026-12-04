@@ -1,9 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { WorkspaceHeader } from "../workspace-header";
+import { Icon } from "../ui-icon";
 import { useEffect, useState, type FormEvent } from "react";
 import { api, session } from "../identity-api";
 import styles from "../tasks/workspace.module.css";
+import focusStyles from "./focus.module.css";
 
 type FocusSession = {
   id: string;
@@ -15,12 +18,16 @@ type FocusSession = {
 type Task = { id: string; title: string; status: string };
 
 function duration(seconds: number) {
-  const minutes = Math.floor(seconds / 60);
-  return `${minutes}:${String(seconds % 60).padStart(2, "0")}`;
+  const hours = Math.floor(seconds / 3600);
+  const minutes = String(Math.floor(seconds / 60) % 60).padStart(2, "0");
+  const remainder = String(seconds % 60).padStart(2, "0");
+  return hours ? `${hours}:${minutes}:${remainder}` : `${minutes}:${remainder}`;
 }
 
-async function readFocus(): Promise<FocusSession[]> {
-  const result = await api("/focus-sessions");
+async function readFocus(owner: string): Promise<FocusSession[]> {
+  const result = await api("/focus-sessions", {
+    headers: { "X-Almostflow-Account": owner },
+  });
   if (!result.ok) throw new Error("Focus history unavailable");
   return (await result.json()).data;
 }
@@ -29,6 +36,8 @@ export default function Focus() {
   const [sessions, setSessions] = useState<FocusSession[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [signedIn, setSignedIn] = useState(false);
+  const [owner, setOwner] = useState<string>();
+  const [timezone, setTimezone] = useState("UTC");
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -44,9 +53,13 @@ export default function Focus() {
         if (!current) return;
         setSignedIn(!!account);
         if (!account) return;
+        setOwner(account.id);
+        setTimezone(account.timezone ?? "UTC");
         const [focus, taskResponse] = await Promise.all([
-          readFocus(),
-          api("/tasks?limit=100"),
+          readFocus(account.id),
+          api("/tasks?limit=100", {
+            headers: { "X-Almostflow-Account": account.id },
+          }),
         ]);
         const taskList = taskResponse.ok
           ? (await taskResponse.json()).data.items
@@ -75,21 +88,25 @@ export default function Focus() {
   }, [active]);
 
   async function mutate(path: string, body?: object) {
+    if (!owner || busy) return;
     setNotice("");
     setBusy(true);
     try {
-      if (!(await session())) {
+      if ((await session())?.id !== owner) {
         setSignedIn(false);
         return;
       }
       const response = await api(path, {
         method: "POST",
-        headers: body ? { "Content-Type": "application/json" } : undefined,
+        headers: {
+          "X-Almostflow-Account": owner,
+          ...(body && { "Content-Type": "application/json" }),
+        },
         body: body && JSON.stringify(body),
       });
       if (!response.ok) {
         if (response.status === 409) {
-          setSessions(await readFocus());
+          setSessions(await readFocus(owner));
           setNotice(
             "There’s already a focus session. Stop it before starting another.",
           );
@@ -123,16 +140,19 @@ export default function Focus() {
   const elapsed = active
     ? Math.max(0, Math.floor((clock - Date.parse(active.startedAt)) / 1000))
     : 0;
+  const activeTask = tasks.find(({ id }) => active?.taskId === id);
+  const timestamp = new Intl.DateTimeFormat(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: timezone,
+  });
 
   return (
     <main className={styles.shell}>
-      <header className={styles.header}>
-        <Link href="/" className={styles.wordmark}>
-          almostflow.
-        </Link>
+      <WorkspaceHeader>
         <Link href="/tasks">Tasks and projects</Link>
-      </header>
-      <div className={styles.content}>
+      </WorkspaceHeader>
+      <div className={styles.content} id="workspace-content" tabIndex={-1}>
         <h1>Focus</h1>
         {notice && (
           <p role="alert" className={styles.notice}>
@@ -162,12 +182,24 @@ export default function Focus() {
               aria-label="Focus timer"
               aria-busy={busy}
             >
-              <h2>Timer</h2>
+              <div className={focusStyles.timerHead}>
+                <h2>Timer</h2>
+                <span className={focusStyles.badge} data-running={!!active}>
+                  {active ? "In progress" : "Ready"}
+                </span>
+              </div>
+              <div className={focusStyles.readout}>
+                <p
+                  className={focusStyles.elapsed}
+                  role="timer"
+                  aria-label="Elapsed focus time"
+                >
+                  {duration(elapsed)}
+                </p>
+                {activeTask && <p>{activeTask.title}</p>}
+              </div>
               {active ? (
-                <>
-                  <p role="timer" aria-label="Elapsed focus time">
-                    {duration(elapsed)}
-                  </p>
+                <div className={focusStyles.action}>
                   <button
                     className={styles.primary}
                     type="button"
@@ -178,10 +210,12 @@ export default function Focus() {
                   >
                     Stop session
                   </button>
-                </>
+                </div>
               ) : (
                 <form className={styles.form} onSubmit={start}>
-                  <label htmlFor="focus-task">Link a task</label>
+                  <label htmlFor="focus-task">
+                    Link a task <span className={styles.muted}>· optional</span>
+                  </label>
                   <select
                     id="focus-task"
                     name="task"
@@ -211,18 +245,21 @@ export default function Focus() {
             <section className={styles.card} aria-label="Recent focus sessions">
               <h2>Recent sessions</h2>
               {recent.length ? (
-                <ul className={styles.list}>
+                <ul className={`${styles.list} ${focusStyles.history}`}>
                   {recent.map((entry) => (
                     <li key={entry.id}>
                       <time dateTime={entry.startedAt}>
-                        {new Date(entry.startedAt).toLocaleString()}
+                        {timestamp.format(new Date(entry.startedAt))}
                       </time>
-                      <span>{duration(entry.durationSeconds ?? 0)}</span>
+                      <strong>{duration(entry.durationSeconds ?? 0)}</strong>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className={styles.muted}>No finished sessions yet.</p>
+                <div className={focusStyles.noHistory}>
+                  <Icon name="timer" size={24} />
+                  <p>Finished sessions appear here.</p>
+                </div>
               )}
             </section>
           </div>

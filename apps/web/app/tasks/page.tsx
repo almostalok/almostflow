@@ -6,10 +6,14 @@ import type {
   TaskRecord as Task,
 } from "@almostflow/contracts/execution";
 import Link from "next/link";
+import { WorkspaceHeader } from "../workspace-header";
+import { Icon } from "../ui-icon";
+import { calendarDateTime, calendarInstant } from "../calendar/local-time";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, session } from "../identity-api";
 import { captureSavedEvent, type CaptureRecord } from "../workspace-dock";
 import styles from "./workspace.module.css";
+import taskStyles from "./tasks.module.css";
 import { TaskFeed } from "./task-feed";
 import {
   enqueueTask,
@@ -92,6 +96,7 @@ export default function Workspace() {
   const [ready, setReady] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
   const [owner, setOwner] = useState<string>();
+  const [timezone, setTimezone] = useState("UTC");
   const [queued, setQueued] = useState(0);
   const [blockedSequence, setBlockedSequence] = useState<number>();
   const visibleOwner = useRef<string | undefined>(undefined);
@@ -99,11 +104,17 @@ export default function Workspace() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [filter, setFilter] = useState<Filter>("open");
+  const [query, setQuery] = useState("");
+  const [projectFilter, setProjectFilter] = useState("");
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [editingProject, setEditingProject] = useState<Project | null>(null);
   const [refreshAttempt, setRefreshAttempt] = useState(0);
   const [taskDraftId, setTaskDraftId] = useState<string>();
   const [projectDraftId, setProjectDraftId] = useState<string>();
+  const taskTitle = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (editingTask) taskTitle.current?.focus();
+  }, [editingTask]);
 
   async function refresh() {
     const feed = taskFeed.current;
@@ -127,6 +138,8 @@ export default function Workspace() {
           setEditingProject(null);
           setTaskDraftId(undefined);
           setProjectDraftId(undefined);
+          setQuery("");
+          setProjectFilter("");
         }
         if (!account) {
           visibleOwner.current = undefined;
@@ -148,6 +161,7 @@ export default function Workspace() {
         }
         setSignedIn(true);
         setOwner(account.id);
+        setTimezone(account.timezone ?? "UTC");
         if (taskFeed.current?.owner !== account.id)
           taskFeed.current = new TaskFeed(account.id);
         const feed = taskFeed.current;
@@ -274,10 +288,23 @@ export default function Workspace() {
     event.preventDefault();
     const form = event.currentTarget;
     const fields = new FormData(form);
+    const due = String(fields.get("dueAt") ?? "");
+    const previous = editingTask?.dueAt ?? null;
+    const dueAt =
+      due && previous && calendarDateTime(new Date(previous), timezone) === due
+        ? previous
+        : due
+          ? calendarInstant(due, timezone)
+          : null;
+    if (due && !dueAt) {
+      setNotice("Choose a valid date and time in " + timezone + ".");
+      return;
+    }
     const values = {
       title: String(fields.get("title") ?? "").trim(),
       projectId: fields.get("project") || null,
       priority: fields.get("priority"),
+      dueAt,
     };
     const draftId = taskDraftId ?? crypto.randomUUID();
     if (!editingTask) {
@@ -294,12 +321,15 @@ export default function Workspace() {
           title: values.title,
           projectId: String(values.projectId || "") || null,
           priority: String(values.priority ?? "NORMAL"),
+          dueAt,
         },
       }).then((saved) => {
         if (!saved) return;
         setTaskDraftId(undefined);
         form.reset();
         if (filter === "completed") setFilter("open");
+        setQuery("");
+        setProjectFilter("");
       });
       return;
     }
@@ -357,20 +387,24 @@ export default function Workspace() {
     );
   }
 
+  const search = query.trim().toLowerCase();
+  const projectNames = new Map(projects.map(({ id, title }) => [id, title]));
+  const dateLabel = new Intl.DateTimeFormat(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: timezone,
+  });
   const filtered = tasks.filter(
     (task) =>
-      filter === "all" ||
-      (filter === "open"
-        ? task.status === "OPEN"
-        : task.status === "COMPLETED"),
+      (filter === "all" ||
+        task.status === (filter === "open" ? "OPEN" : "COMPLETED")) &&
+      (!projectFilter || task.projectId === projectFilter) &&
+      (!search || task.title.toLowerCase().includes(search)),
   );
 
   return (
     <main className={styles.shell}>
-      <header className={styles.header}>
-        <Link href="/" className={styles.wordmark}>
-          almostflow.
-        </Link>
+      <WorkspaceHeader>
         <nav className={styles.controls} aria-label="Related pages">
           <Link href="/today">Today</Link>
           <Link href="/calendar">Calendar</Link>
@@ -379,9 +413,9 @@ export default function Workspace() {
           <Link href="/plan">Plan</Link>
           <Link href="/">Account</Link>
         </nav>
-      </header>
-      <div className={styles.content}>
-        <h1>Your workspace</h1>
+      </WorkspaceHeader>
+      <div className={styles.content} id="workspace-content" tabIndex={-1}>
+        <h1>Tasks &amp; projects</h1>
         {!ready ? (
           <p role="status">Loading your workspace…</p>
         ) : !signedIn ? (
@@ -454,6 +488,7 @@ export default function Workspace() {
                   </label>
                   <input
                     id="task-name"
+                    ref={taskTitle}
                     name="title"
                     maxLength={200}
                     defaultValue={editingTask?.title ?? ""}
@@ -491,6 +526,28 @@ export default function Workspace() {
                       </select>
                     </label>
                   </div>
+                  <label htmlFor="task-due">
+                    Due date and time{" "}
+                    <span className={styles.muted}>· optional</span>
+                  </label>
+                  <input
+                    id="task-due"
+                    type="datetime-local"
+                    name="dueAt"
+                    aria-describedby="task-timezone"
+                    defaultValue={
+                      editingTask?.dueAt
+                        ? calendarDateTime(
+                            new Date(editingTask.dueAt),
+                            timezone,
+                          )
+                        : ""
+                    }
+                    onChange={() => setTaskDraftId(undefined)}
+                  />
+                  <span id="task-timezone" className={taskStyles.timezone}>
+                    {timezone}
+                  </span>
                   <div className={styles.controls}>
                     <button
                       className={styles.primary}
@@ -510,23 +567,91 @@ export default function Workspace() {
                     )}
                   </div>
                 </form>
+                {tasks.length > 0 && (
+                  <div className={taskStyles.filters}>
+                    <label className={taskStyles.search}>
+                      <Icon name="search" size={17} />
+                      <input
+                        type="search"
+                        aria-label="Search tasks"
+                        placeholder="Find a task"
+                        maxLength={120}
+                        value={query}
+                        onChange={(event) => setQuery(event.target.value)}
+                      />
+                    </label>
+                    {projects.length > 0 && (
+                      <select
+                        aria-label="Filter by project"
+                        value={projectFilter}
+                        onChange={(event) =>
+                          setProjectFilter(event.target.value)
+                        }
+                      >
+                        <option value="">All projects</option>
+                        {projects.map(({ id, title }) => (
+                          <option key={id} value={id}>
+                            {title}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+                )}
                 {filtered.length === 0 ? (
-                  <p className={styles.muted}>
-                    No {filter === "all" ? "" : filter + " "}tasks.
-                  </p>
+                  <div className={taskStyles.empty}>
+                    <Icon name="tasks" size={22} />
+                    <p>
+                      {search || projectFilter
+                        ? "No matching tasks"
+                        : filter === "completed"
+                          ? "No completed tasks yet"
+                          : "No open tasks"}
+                    </p>
+                    {(search || projectFilter) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setQuery("");
+                          setProjectFilter("");
+                        }}
+                      >
+                        Clear filters
+                      </button>
+                    )}
+                  </div>
                 ) : (
                   <ul className={styles.list}>
                     {filtered.map((task) => (
                       <li key={task.id}>
-                        <div>
-                          <strong>{task.title}</strong>{" "}
-                          <span className={styles.muted}>
-                            {task.status === "COMPLETED"
-                              ? "Completed"
-                              : task.priority === "HIGH"
-                                ? "High priority"
-                                : ""}
-                          </span>
+                        <div className={taskStyles.record}>
+                          <strong>{task.title}</strong>
+                          <div className={taskStyles.metadata}>
+                            {task.projectId &&
+                              projectNames.has(task.projectId) && (
+                                <span>
+                                  <Icon name="folder" size={14} />
+                                  {projectNames.get(task.projectId)}
+                                </span>
+                              )}
+                            {task.status === "COMPLETED" && (
+                              <span>Completed</span>
+                            )}
+                            {task.status === "OPEN" &&
+                              task.priority === "HIGH" && (
+                                <span className={taskStyles.priority}>
+                                  High priority
+                                </span>
+                              )}
+                            {task.dueAt && (
+                              <span>
+                                <Icon name="calendar" size={14} />
+                                <time dateTime={task.dueAt}>
+                                  {dateLabel.format(new Date(task.dueAt))}
+                                </time>
+                              </span>
+                            )}
+                          </div>
                         </div>
                         <div className={styles.controls}>
                           {task.status === "OPEN" && (

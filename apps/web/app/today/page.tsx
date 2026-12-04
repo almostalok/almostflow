@@ -137,7 +137,7 @@ function Month({ today }: { today: string }) {
                 key={date}
                 href={"/calendar?day=" + date}
                 data-mobile-week={compactWeek.has(date)}
-                aria-label={date}
+                aria-label={`${Number(date.slice(-2))} ${label.format(month)}`}
                 aria-current={date === today ? "date" : undefined}
               >
                 {Number(date.slice(-2))}

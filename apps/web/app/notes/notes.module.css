@@ -6,6 +6,7 @@
 }
 .stack {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
 }
 .body {
@@ -39,5 +40,59 @@
 @media (max-width: 740px) {
   .layout {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+.newNote,
+.noteRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.filter {
+  width: 100%;
+  margin-top: 0.75rem;
+}
+.noteList {
+  list-style: none;
+  padding: 0;
+  margin: 0.55rem 0 0;
+  display: grid;
+  gap: 0.2rem;
+  overflow: auto;
+  max-height: 24rem;
+  overscroll-behavior: contain;
+}
+.noteList .noteRow {
+  width: 100%;
+  border-color: transparent;
+  background: transparent;
+  text-align: start;
+}
+.noteList .noteRow:hover,
+.noteList .noteRow:focus-visible {
+  background: var(--af-raised);
+}
+.noteList .noteRow[aria-current="true"] {
+  background: var(--af-alert);
+  border-color: var(--af-line);
+}
+.noteRow svg {
+  flex: none;
+  color: var(--af-muted);
+}
+.noteRow span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.saveStatus {
+  color: var(--af-muted);
+  font-size: 0.79rem;
+}
+.saveStatus[data-dirty="true"] {
+  color: var(--af-accent-text);
+}
+@media (max-width: 740px) {
+  .noteList {
+    max-height: 11.5rem;
   }
 }

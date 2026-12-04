@@ -7,6 +7,7 @@ import type {
   TaskRecord,
 } from "@almostflow/contracts/execution";
 import Link from "next/link";
+import { WorkspaceHeader } from "../workspace-header";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, session } from "../identity-api";
 import styles from "../tasks/workspace.module.css";
@@ -501,20 +502,14 @@ export default function Calendar() {
 
   return (
     <main className={styles.shell}>
-      <a href="#calendar-content" className={styles.skipLink}>
-        Skip to calendar
-      </a>
-      <header className={styles.header}>
-        <Link href="/" className={styles.wordmark}>
-          almostflow.
-        </Link>
+      <WorkspaceHeader contentId="calendar-content">
         <nav className={styles.controls} aria-label="Related pages">
           <Link href="/today">Today</Link>
           <Link href="/tasks">Tasks</Link>
           <Link href="/plan">Plan</Link>
           <Link href="/">Account</Link>
         </nav>
-      </header>
+      </WorkspaceHeader>
       <div className={styles.content} id="calendar-content" tabIndex={-1}>
         <h1>Calendar</h1>
         {notice && <p role="status">{notice}</p>}
@@ -580,6 +575,14 @@ export default function Calendar() {
                 >
                   {calendarWeek(selected).map((value) => {
                     const date = dateAt(value);
+                    const weekday = formatter({ weekday: "short" }).format(
+                      date,
+                    );
+                    const day = formatter({ day: "numeric" }).format(date);
+                    const monthAndYear = formatter({
+                      month: "long",
+                      year: "numeric",
+                    }).format(date);
                     return (
                       <button
                         key={value}
@@ -588,19 +591,12 @@ export default function Calendar() {
                           !/^\d{4}-\d{2}-\d{2}$/.test(value) ||
                           value < "0001-01-01"
                         }
-                        aria-label={formatter({ dateStyle: "full" }).format(
-                          date,
-                        )}
+                        aria-label={`${weekday} ${day} ${monthAndYear}`}
                         aria-current={value === today ? "date" : undefined}
                         aria-pressed={value === selected}
                         onClick={() => selectDay(value)}
                       >
-                        <span>
-                          {formatter({ weekday: "short" }).format(date)}
-                        </span>
-                        <strong>
-                          {formatter({ day: "numeric" }).format(date)}
-                        </strong>
+                        <span>{weekday}</span> <strong>{day}</strong>
                       </button>
                     );
                   })}

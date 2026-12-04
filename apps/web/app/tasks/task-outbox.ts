@@ -7,6 +7,7 @@ type QueuedTask = {
     title: string;
     projectId: string | null;
     priority: string;
+    dueAt?: string | null;
   };
 };
 type Entry = QueuedTask & { sequence: number; blocked?: true };

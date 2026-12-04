@@ -75,6 +75,22 @@ export function clockDots(value: string) {
 }
 
 export const iconPaths = {
+  brand: "M6 18v-4m6 4V10m6 8V6M6 9h.01",
+  search: "M16 16l4.5 4.5M18 11a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z",
+  close: "m6 6 12 12M18 6 6 18",
+  folder: "M3 7h7l2 2h9v10H3Z",
+  timer: "M9 3h6m-3 9V8m7-2 2 2m-1 4a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z",
+  habit:
+    "M7 4v3m10-3v3M4 10h16M5 6h14a1 1 0 0 1 1 1v13H4V7a1 1 0 0 1 1-1Zm3 9 2 2 5-5",
+  target:
+    "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-5 0a4 4 0 1 1-8 0 4 4 0 0 1 8 0Zm-4 0h.01",
+  chart: "M4 4v16h16M8 16v-4m4 4V8m4 8V5",
+  activity: "M2 10v4m4-7v10m12-10v10m4-7v4M6 12h12",
+  food: "M5 3v6a3 3 0 0 0 6 0V3M8 3v18m10-18c-2 1-3 3-3 5v5h4m0-10v18",
+  pulse: "M2 12h5l2-5 4 10 2-5h7",
+  mail: "M3 5h18v14H3Zm0 1 9 7 9-7",
+  account:
+    "M20 21H4v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6Zm-4-14a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z",
   today: "M3 11.5 12 4l9 7.5V21h-6v-6H9v6H3Z",
   calendar:
     "M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM3 10h18M8 3v4m8-4v4",

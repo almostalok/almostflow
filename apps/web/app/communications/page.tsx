@@ -6,6 +6,7 @@ import {
   type GmailMetadataMailbox as Mailbox,
 } from "@almostflow/contracts/communications";
 import Link from "next/link";
+import { WorkspaceHeader } from "../workspace-header";
 import { useEffect, useState } from "react";
 import { api, session } from "../identity-api";
 import styles from "../tasks/workspace.module.css";
@@ -248,10 +249,7 @@ export default function Communications() {
 
   return (
     <main className={styles.shell}>
-      <header className={styles.header}>
-        <Link className={styles.wordmark} href="/">
-          almostflow.
-        </Link>
+      <WorkspaceHeader>
         <nav className={styles.controls} aria-label="Related pages">
           <Link href="/today">Today</Link>
           <Link href="/copilot">Copilot</Link>
@@ -259,8 +257,8 @@ export default function Communications() {
           <Link href="/communications/follow-ups">Follow-ups</Link>
           <Link href="/">Account</Link>
         </nav>
-      </header>
-      <div className={styles.content}>
+      </WorkspaceHeader>
+      <div className={styles.content} id="workspace-content" tabIndex={-1}>
         <h1>Communications</h1>
         {notice && <p role="status">{notice}</p>}
         {view.status === "loading" && (

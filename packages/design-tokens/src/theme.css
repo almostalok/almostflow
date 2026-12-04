@@ -27,6 +27,9 @@
   --af-radius: 0.8rem;
   --af-panel-pad: clamp(0.85rem, 1.6vw, 1.4rem);
   --af-gutter: clamp(0.75rem, 2vw, 1.6rem);
+  --af-motion-fast: 140ms;
+  --af-motion-open: 220ms;
+  --af-ease: cubic-bezier(0.2, 0.75, 0.25, 1);
   background: var(--af-background);
   color: var(--af-text);
   font-family: var(--af-font);
@@ -46,4 +49,10 @@ a {
 :where(button, a, input, select, textarea):focus-visible {
   outline: 2px solid var(--af-focus);
   outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --af-motion-fast: 0ms;
+    --af-motion-open: 0ms;
+  }
 }

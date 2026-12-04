@@ -6,6 +6,7 @@ import type {
   AnalyticsReport,
 } from "@almostflow/contracts/analytics";
 import Link from "next/link";
+import { WorkspaceHeader } from "../workspace-header";
 import { useEffect, useState } from "react";
 import { api, session } from "../identity-api";
 import workspace from "../tasks/workspace.module.css";
@@ -223,17 +224,14 @@ export default function Analytics() {
 
   return (
     <main className={workspace.shell}>
-      <header className={workspace.header}>
-        <Link href="/" className={workspace.wordmark}>
-          almostflow.
-        </Link>
+      <WorkspaceHeader>
         <nav className={workspace.controls} aria-label="Related pages">
           <Link href="/today">Today</Link>
           <Link href="/goals">Goals</Link>
           <Link href="/">Account</Link>
         </nav>
-      </header>
-      <div className={workspace.content}>
+      </WorkspaceHeader>
+      <div className={workspace.content} id="workspace-content" tabIndex={-1}>
         <h1>Analytics</h1>
         {view.status === "loading" && <p role="status">Loading analytics…</p>}
         {view.status === "signedOut" && (

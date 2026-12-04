@@ -8,6 +8,7 @@ import {
   type DailyPlanProposal as Proposal,
 } from "@almostflow/contracts/copilot";
 import Link from "next/link";
+import { WorkspaceHeader } from "../../workspace-header";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { calendarDay } from "../../calendar/local-time";
 import { readAll } from "../../execution-pages";
@@ -127,17 +128,14 @@ export default function PlanProposals() {
 
   return (
     <main className={styles.shell}>
-      <header className={styles.header}>
-        <Link className={styles.wordmark} href="/">
-          almostflow.
-        </Link>
+      <WorkspaceHeader>
         <nav className={styles.controls} aria-label="Related pages">
           <Link href="/today">Today</Link>
           <Link href="/copilot">Copilot</Link>
           <Link href="/plan">Daily plan</Link>
         </nav>
-      </header>
-      <div className={styles.content}>
+      </WorkspaceHeader>
+      <div className={styles.content} id="workspace-content" tabIndex={-1}>
         <h1>Plan proposals</h1>
         {view.status === "loading" && (
           <p role="status">Loading saved proposals…</p>

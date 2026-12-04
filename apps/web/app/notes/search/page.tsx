@@ -6,6 +6,7 @@ import {
   type NoteSearchResult,
 } from "@almostflow/contracts/knowledge";
 import Link from "next/link";
+import { WorkspaceHeader } from "../../workspace-header";
 import { useEffect, useState, type FormEvent } from "react";
 import { api, session } from "../../identity-api";
 import styles from "../../tasks/workspace.module.css";
@@ -67,16 +68,13 @@ export default function SearchNotes() {
 
   return (
     <main className={styles.shell}>
-      <header className={styles.header}>
-        <Link className={styles.wordmark} href="/">
-          almostflow.
-        </Link>
+      <WorkspaceHeader>
         <nav className={styles.controls} aria-label="Related pages">
           <Link href="/notes">Notes</Link>
           <Link href="/collections">Collections</Link>
         </nav>
-      </header>
-      <div className={styles.content}>
+      </WorkspaceHeader>
+      <div className={styles.content} id="workspace-content" tabIndex={-1}>
         <h1>Search notes</h1>
         <section className={styles.card} aria-label="Note search">
           <form className={styles.form} role="search" onSubmit={submit}>

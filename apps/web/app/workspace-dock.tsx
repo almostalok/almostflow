@@ -4,27 +4,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Icon } from "./ui-icon";
+import { WorkspaceMenu } from "./workspace-menu";
+import { workspaceGroups } from "./workspace-pages";
 import { api, session } from "./identity-api";
 import styles from "./workspace-dock.module.css";
 
 export const captureSavedEvent = "almostflow:capture-saved";
 export type CaptureRecord = { owner: string; kind: "Task" | "Note" };
-const more = [
-  ["Account", "/"],
-  ["Plan", "/plan"],
-  ["Habits", "/habits"],
-  ["Focus", "/focus"],
-  ["Goals", "/goals"],
-  ["Analytics", "/analytics"],
-  ["Notes", "/notes"],
-  ["Collections", "/collections"],
-  ["Health logs", "/health"],
-  ["Workouts", "/workouts"],
-  ["Nutrition", "/nutrition"],
-  ["Copilot", "/copilot"],
-  ["Communications", "/communications"],
-];
-
 function Dock({ path }: { path: string }) {
   const [panel, setPanel] = useState<"capture" | "more" | null>(null);
   const [kind, setKind] = useState<CaptureRecord["kind"]>("Task");
@@ -33,33 +19,69 @@ function Dock({ path }: { path: string }) {
   const [notice, setNotice] = useState("");
   const [signedOut, setSignedOut] = useState(false);
   const attempt = useRef<{ id: string; owner: string } | null>(null);
-  const captureOwner = useRef<Promise<string | null> | null>(null);
+  const captureOwner = useRef<string | null>(null);
+  const ownerLookup = useRef<Promise<void> | null>(null);
   const captureButton = useRef<HTMLButtonElement>(null);
   const moreButton = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  const moreLinks = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    if (panel === "capture") input.current?.focus();
-    if (panel === "more") moreLinks.current?.querySelector("a")?.focus();
-    if (!panel) return;
+    setPanel(null);
+    setNotice("");
+    const page = workspaceGroups
+      .flatMap(({ pages }) => pages)
+      .find(({ href }) => href === path);
+    document.title = page ? page.label + " · Almostflow" : "Almostflow";
+  }, [path]);
+
+  useEffect(() => {
+    function shortcut(event: KeyboardEvent) {
+      if (
+        (event.metaKey || event.ctrlKey) &&
+        !event.altKey &&
+        !event.shiftKey &&
+        event.key.toLowerCase() === "k" &&
+        !event.repeat &&
+        !event.isComposing
+      ) {
+        event.preventDefault();
+        moreButton.current?.click();
+      }
+    }
+    document.addEventListener("keydown", shortcut);
+    return () => document.removeEventListener("keydown", shortcut);
+  }, []);
+
+  useEffect(() => {
+    if (panel !== "capture") return;
+    input.current?.focus();
     function escape(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
       setPanel(null);
-      (panel === "capture" ? captureButton : moreButton).current?.focus();
+      captureButton.current?.focus();
     }
     document.addEventListener("keydown", escape);
     return () => document.removeEventListener("keydown", escape);
   }, [panel]);
 
-  function toggle(next: typeof panel) {
+  function toggle(next: "capture" | "more") {
     setNotice("");
     setSignedOut(false);
-    if (next === "capture" && !captureOwner.current)
-      captureOwner.current = session()
-        .then((account) => account?.id ?? null)
-        .catch(() => null);
+    if (next === "capture" && !captureOwner.current && !ownerLookup.current)
+      ownerLookup.current = session()
+        .then((account) => {
+          if (account) captureOwner.current = account.id;
+        })
+        .catch(() => {})
+        .finally(() => {
+          ownerLookup.current = null;
+        });
     setPanel((value) => (value === next ? null : next));
+  }
+
+  function dismissMenu() {
+    setPanel(null);
+    moreButton.current?.focus();
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -70,16 +92,18 @@ function Dock({ path }: { path: string }) {
     setNotice("");
     setSignedOut(false);
     try {
+      await ownerLookup.current;
       const account = await session();
       if (
         !account ||
-        (await captureOwner.current) !== account.id ||
+        (captureOwner.current && captureOwner.current !== account.id) ||
         (attempt.current && attempt.current.owner !== account.id)
       ) {
         setSignedOut(true);
         setNotice("Sign in again to save this capture.");
         return;
       }
+      captureOwner.current = account.id;
       const id = attempt.current?.id ?? crypto.randomUUID();
       attempt.current = { id, owner: account.id };
       const response = await api(kind === "Task" ? "/tasks" : "/notes", {
@@ -179,23 +203,11 @@ function Dock({ path }: { path: string }) {
         </form>
       )}
       {panel === "more" && (
-        <nav
-          ref={moreLinks}
-          id="workspace-more"
-          className={styles.more}
-          aria-label="More workspace pages"
-        >
-          {more.map(([label, href]) => (
-            <Link
-              key={href}
-              href={href}
-              aria-current={path === href ? "page" : undefined}
-              onClick={() => setPanel(null)}
-            >
-              {label}
-            </Link>
-          ))}
-        </nav>
+        <WorkspaceMenu
+          path={path}
+          onDismiss={dismissMenu}
+          onNavigate={() => setPanel(null)}
+        />
       )}
       <nav className={styles.dock} aria-label="Workspace">
         <Link
@@ -233,6 +245,8 @@ function Dock({ path }: { path: string }) {
         <button
           ref={moreButton}
           type="button"
+          aria-keyshortcuts="Control+K Meta+K"
+          aria-haspopup="dialog"
           data-active={active === "More"}
           aria-expanded={panel === "more"}
           aria-controls={panel === "more" ? "workspace-more" : undefined}
@@ -249,5 +263,5 @@ function Dock({ path }: { path: string }) {
 export function WorkspaceDock() {
   const path = usePathname();
   if (path === "/" || path === "/signin") return null;
-  return <Dock key={path} path={path} />;
+  return <Dock path={path} />;
 }

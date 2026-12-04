@@ -1,0 +1,69 @@
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0.35rem 0 0.75rem;
+}
+.search {
+  display: flex;
+  align-items: center;
+  flex: 1 1 11rem;
+  gap: 0.45rem;
+}
+.search svg {
+  flex: none;
+  color: var(--af-muted);
+}
+.search input {
+  min-width: 0;
+  width: 100%;
+}
+.filters select {
+  width: min(100%, 12rem);
+}
+.timezone {
+  color: var(--af-muted);
+  font-size: 0.75rem;
+  margin-top: -0.25rem;
+}
+.record {
+  min-width: 0;
+}
+.record strong {
+  font-weight: 620;
+  overflow-wrap: anywhere;
+}
+.metadata {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.6rem;
+  color: var(--af-muted);
+  font-size: 0.77rem;
+  margin-top: 0.25rem;
+}
+.metadata span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.metadata svg {
+  flex: none;
+}
+.priority {
+  color: var(--af-accent-text);
+}
+.empty {
+  border: 1px dashed var(--af-line);
+  border-radius: 0.7rem;
+  padding: 1.4rem 0.8rem;
+  text-align: center;
+  color: var(--af-muted);
+}
+.empty p {
+  margin: 0.35rem 0;
+}
+.empty button {
+  margin-top: 0.4rem;
+}

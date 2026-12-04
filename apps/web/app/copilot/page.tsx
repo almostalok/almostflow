@@ -8,6 +8,7 @@ import {
   type CopilotTurn as Turn,
 } from "@almostflow/contracts/copilot";
 import Link from "next/link";
+import { WorkspaceHeader } from "../workspace-header";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { readAll } from "../execution-pages";
 import { api, session } from "../identity-api";
@@ -276,18 +277,15 @@ export default function Copilot() {
 
   return (
     <main className={styles.shell}>
-      <header className={styles.header}>
-        <Link className={styles.wordmark} href="/">
-          almostflow.
-        </Link>
+      <WorkspaceHeader>
         <nav className={styles.controls} aria-label="Related pages">
           <Link href="/today">Today</Link>
           <Link href="/notes">Notes</Link>
           <Link href="/copilot/proposals">Plan proposals</Link>
           <Link href="/">Account</Link>
         </nav>
-      </header>
-      <div className={styles.content}>
+      </WorkspaceHeader>
+      <div className={styles.content} id="workspace-content" tabIndex={-1}>
         <h1>Copilot</h1>
         {view.status === "loading" && (
           <p role="status">Loading conversations…</p>

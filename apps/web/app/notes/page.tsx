@@ -6,6 +6,8 @@ import type {
   NoteSummary,
 } from "@almostflow/contracts/knowledge";
 import Link from "next/link";
+import { WorkspaceHeader } from "../workspace-header";
+import { Icon } from "../ui-icon";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { readAll } from "../execution-pages";
 import { api, session } from "../identity-api";
@@ -66,6 +68,7 @@ function Editor({
 }) {
   const { note, owner, notes } = view;
   const [title, setTitle] = useState(note?.title ?? "");
+  const [filter, setFilter] = useState("");
   const [body, setBody] = useState(note?.body ?? "");
   const [history, setHistory] = useState(view.history);
   const [busy, setBusy] = useState(false);
@@ -74,6 +77,18 @@ function Editor({
   const [conflict, setConflict] = useState(false);
   const draft = useRef<{ signature: string; id: string }>(undefined);
   const dirty = title !== (note?.title ?? "") || body !== (note?.body ?? "");
+  const visibleNotes = notes.filter(({ title }) =>
+    title.toLowerCase().includes(filter.trim().toLowerCase()),
+  );
+  useEffect(() => {
+    if (!dirty) return;
+    function guard(event: BeforeUnloadEvent) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    window.addEventListener("beforeunload", guard);
+    return () => window.removeEventListener("beforeunload", guard);
+  }, [dirty]);
   const datetime = new Intl.DateTimeFormat(undefined, {
     timeZone: view.timezone,
     dateStyle: "medium",
@@ -119,6 +134,7 @@ function Editor({
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy || conflict || (note && !dirty)) return;
     const input = { title: title.trim(), body };
     if (!input.title) {
       setError("Enter a title for your note.");
@@ -171,40 +187,63 @@ function Editor({
             onClick={() => {
               if (allowDiscard()) open("new");
             }}
+            className={editor.newNote}
           >
-            New note
+            <Icon name="add" size={18} /> New note
           </button>
         </div>
-        {notes.length ? (
-          <ul className={styles.list}>
-            {notes.map((item) => (
+        {!!notes.length && (
+          <input
+            className={editor.filter}
+            type="search"
+            aria-label="Filter notes"
+            value={filter}
+            placeholder="Filter by title"
+            maxLength={160}
+            onChange={(event) => setFilter(event.target.value)}
+          />
+        )}
+        {visibleNotes.length ? (
+          <ul className={editor.noteList}>
+            {visibleNotes.map((item) => (
               <li key={item.id}>
                 <button
                   type="button"
-                  className={styles.textButton}
-                  aria-pressed={item.id === note?.id}
+                  className={editor.noteRow}
+                  aria-current={item.id === note?.id ? "true" : undefined}
                   disabled={busy}
                   onClick={() => {
                     if (item.id !== note?.id && allowDiscard()) open(item.id);
                   }}
                 >
-                  {item.title}
+                  <Icon name="note" size={16} />
+                  <span>{item.title}</span>
                 </button>
               </li>
             ))}
           </ul>
         ) : (
-          <p>No saved notes yet.</p>
+          <p className={styles.muted}>
+            {filter.trim()
+              ? "No matching notes."
+              : "Your notes will appear here."}
+          </p>
         )}
       </aside>
 
       <div className={editor.stack}>
         <section className={styles.card} aria-labelledby="note-editor">
           <div className={styles.heading}>
-            <h2 id="note-editor">{note ? "Edit note" : "New note"}</h2>
-            {note && (
-              <span className={styles.muted}>Revision {note.version}</span>
-            )}
+            <h2 id="note-editor">{note ? "Editor" : "New note"}</h2>
+            {dirty || note ? (
+              <span
+                className={editor.saveStatus}
+                data-dirty={dirty}
+                role="status"
+              >
+                {busy ? "Saving…" : dirty ? "Unsaved changes" : "Saved"}
+              </span>
+            ) : null}
           </div>
           {error && (
             <p role="alert" className={styles.notice}>
@@ -226,7 +265,21 @@ function Editor({
               </button>
             </div>
           )}
-          <form className={styles.form} onSubmit={save}>
+          <form
+            className={styles.form}
+            onSubmit={save}
+            onKeyDown={(event) => {
+              if (
+                !event.nativeEvent.isComposing &&
+                (event.ctrlKey || event.metaKey) &&
+                event.key.toLowerCase() === "s"
+              ) {
+                event.preventDefault();
+                if (!busy && !conflict && (!note || dirty))
+                  event.currentTarget.requestSubmit();
+              }
+            }}
+          >
             <label htmlFor="note-title">Title</label>
             <input
               id="note-title"
@@ -249,6 +302,7 @@ function Editor({
             <div className={styles.controls}>
               <button
                 type="submit"
+                aria-keyshortcuts="Control+S Meta+S"
                 className={styles.primary}
                 disabled={busy || conflict || (Boolean(note) && !dirty)}
               >
@@ -429,10 +483,7 @@ export default function Notes() {
 
   return (
     <main className={styles.shell}>
-      <header className={styles.header}>
-        <Link className={styles.wordmark} href="/">
-          almostflow.
-        </Link>
+      <WorkspaceHeader>
         <nav className={styles.controls} aria-label="Related pages">
           <Link href="/today">Today</Link>
           <Link href="/tasks">Tasks</Link>
@@ -440,8 +491,8 @@ export default function Notes() {
           <Link href="/notes/search">Search notes</Link>
           <Link href="/">Account</Link>
         </nav>
-      </header>
-      <div className={styles.content}>
+      </WorkspaceHeader>
+      <div className={styles.content} id="workspace-content" tabIndex={-1}>
         <h1>Notes</h1>
         {notice && <p role="status">{notice}</p>}
         {view.status === "loading" && <p role="status">Loading notes…</p>}

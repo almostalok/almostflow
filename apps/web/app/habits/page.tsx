@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { WorkspaceHeader } from "../workspace-header";
 import { useEffect, useState, type FormEvent } from "react";
 import { api, session } from "../identity-api";
 import styles from "../tasks/workspace.module.css";
@@ -134,13 +135,10 @@ export default function Habits() {
 
   return (
     <main className={styles.shell}>
-      <header className={styles.header}>
-        <Link href="/" className={styles.wordmark}>
-          almostflow.
-        </Link>
+      <WorkspaceHeader>
         <Link href="/tasks">Tasks and projects</Link>
-      </header>
-      <div className={styles.content}>
+      </WorkspaceHeader>
+      <div className={styles.content} id="workspace-content" tabIndex={-1}>
         <h1>Habits</h1>
         {notice && (
           <p role="alert" className={styles.notice}>

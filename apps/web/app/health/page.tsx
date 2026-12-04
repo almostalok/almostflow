@@ -5,6 +5,7 @@ import type {
   WaterDayRecord,
 } from "@almostflow/contracts/health";
 import Link from "next/link";
+import { WorkspaceHeader } from "../workspace-header";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   calendarDateTime,
@@ -356,10 +357,7 @@ export default function Health() {
 
   return (
     <main className={styles.shell}>
-      <header className={styles.header}>
-        <Link className={styles.wordmark} href="/">
-          almostflow.
-        </Link>
+      <WorkspaceHeader>
         <nav className={styles.controls} aria-label="Related pages">
           <Link href="/today">Today</Link>
           <Link href="/workouts">Workouts</Link>
@@ -367,8 +365,8 @@ export default function Health() {
           <Link href="/health/body">Body measurements</Link>
           <Link href="/">Account</Link>
         </nav>
-      </header>
-      <div className={styles.content}>
+      </WorkspaceHeader>
+      <div className={styles.content} id="workspace-content" tabIndex={-1}>
         <h1>Health logs</h1>
         {notice && <p role="status">{notice}</p>}
         {view.status === "loading" && <p role="status">Loading health logs…</p>}

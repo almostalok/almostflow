@@ -5,6 +5,7 @@ import type {
   FollowUpReminder as Reminder,
 } from "@almostflow/contracts/communications";
 import Link from "next/link";
+import { WorkspaceHeader } from "../../workspace-header";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { calendarDateTime, calendarInstant } from "../../calendar/local-time";
 import { readAll } from "../../execution-pages";
@@ -295,16 +296,13 @@ export default function FollowUps() {
 
   return (
     <main className={styles.shell}>
-      <header className={styles.header}>
-        <Link className={styles.wordmark} href="/">
-          almostflow.
-        </Link>
+      <WorkspaceHeader>
         <nav className={styles.controls} aria-label="Related pages">
           <Link href="/communications">Communications</Link>
           <Link href="/communications/drafts">Drafts</Link>
         </nav>
-      </header>
-      <div className={styles.content}>
+      </WorkspaceHeader>
+      <div className={styles.content} id="workspace-content" tabIndex={-1}>
         <h1>Follow-up reminders</h1>
         {notice && <p role="status">{notice}</p>}
         {view.status === "loading" && <p role="status">Loading reminders…</p>}

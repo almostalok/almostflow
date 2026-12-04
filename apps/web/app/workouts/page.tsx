@@ -3,6 +3,8 @@
 import type { ExecutionPage } from "@almostflow/contracts/execution";
 import type { WorkoutSession, WorkoutSet } from "@almostflow/contracts/health";
 import Link from "next/link";
+import { WorkspaceHeader } from "../workspace-header";
+import { Icon } from "../ui-icon";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, session } from "../identity-api";
 import styles from "../tasks/workspace.module.css";
@@ -17,6 +19,7 @@ type Ready = {
   nextCursor: string | null;
 };
 type View = Ready | { status: "loading" | "signedOut" | "error" };
+type Change = WorkoutSession | { workoutId: string; set: WorkoutSet };
 
 async function readWorkouts(
   owner: string,
@@ -34,7 +37,11 @@ async function readWorkouts(
   return data;
 }
 
-async function writeWorkout(owner: string, path: string, input: object) {
+async function writeWorkout<T>(
+  owner: string,
+  path: string,
+  input: object,
+): Promise<T> {
   const response = await api(path, {
     method: "POST",
     headers: {
@@ -44,6 +51,21 @@ async function writeWorkout(owner: string, path: string, input: object) {
     body: JSON.stringify(input),
   });
   if (!response.ok) throw new Error("Workout change unavailable");
+  return (await response.json()).data;
+}
+
+function WorkoutClock({ startedAt }: { startedAt: string }) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const interval = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(interval);
+  }, []);
+  const seconds = Math.max(0, Math.floor((now - Date.parse(startedAt)) / 1000));
+  return (
+    <span role="timer" aria-label="Elapsed workout time">
+      {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
+    </span>
+  );
 }
 
 function SetList({ sets }: { sets: WorkoutSet[] }) {
@@ -82,7 +104,7 @@ function ActiveWorkout({
   workout: WorkoutSession;
   owner: string;
   display: Intl.DateTimeFormat;
-  onSaved: (message: string) => void;
+  onSaved: (change: Change, message: string) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -90,12 +112,12 @@ function ActiveWorkout({
   const finishDraft = useRef<string>(undefined);
   const path = resource + "/" + workout.id;
 
-  async function save(endpoint: string, input: object, message: string) {
+  async function save(operation: () => Promise<void>) {
+    if (busy) return;
     setError("");
     setBusy(true);
     try {
-      await writeWorkout(owner, path + endpoint, input);
-      onSaved(message);
+      await operation();
     } catch {
       setError("Couldn’t save this workout change. Try again.");
     } finally {
@@ -130,18 +152,29 @@ function ActiveWorkout({
     const signature = JSON.stringify(input);
     if (setDraft.current?.signature !== signature)
       setDraft.current = { signature, id: crypto.randomUUID() };
-    void save(
-      "/sets",
-      { id: setDraft.current.id, ...input },
-      "Exercise set saved.",
-    );
+    const id = setDraft.current.id;
+    void save(async () => {
+      const set = await writeWorkout<WorkoutSet>(owner, path + "/sets", {
+        id,
+        ...input,
+      });
+      setDraft.current = undefined;
+      onSaved({ workoutId: workout.id, set }, "Exercise set saved.");
+    });
   }
 
   function finish() {
     finishDraft.current ??= new Date(
       Math.max(Date.now(), Date.parse(workout.startedAt) + 1),
     ).toISOString();
-    void save("/finish", { endedAt: finishDraft.current }, "Workout finished.");
+    void save(async () => {
+      const finished = await writeWorkout<WorkoutSession>(
+        owner,
+        path + "/finish",
+        { endedAt: finishDraft.current },
+      );
+      onSaved(finished, "Workout finished.");
+    });
   }
 
   const prefix = workout.id + "-";
@@ -153,11 +186,25 @@ function ActiveWorkout({
           Finish workout
         </button>
       </div>
-      <p className={styles.muted}>
+      <div className={workoutStyles.sessionSummary}>
+        <div>
+          <Icon name="timer" size={17} />
+          <div>
+            <small>Elapsed</small>
+            <WorkoutClock startedAt={workout.startedAt} />
+          </div>
+        </div>
+        <div>
+          <Icon name="activity" size={17} />
+          <div>
+            <small>Sets logged</small>
+            <strong>{workout.sets.length}</strong>
+          </div>
+        </div>
         <time dateTime={workout.startedAt}>
           {display.format(new Date(workout.startedAt))}
         </time>
-      </p>
+      </div>
       <SetList sets={workout.sets} />
       {error && (
         <p className={styles.notice} role="alert">
@@ -177,35 +224,41 @@ function ActiveWorkout({
           maxLength={120}
           disabled={busy}
         />
-        <div className={styles.controls}>
-          <label htmlFor={prefix + "reps"}>Reps</label>
-          <input
-            id={prefix + "reps"}
-            name="reps"
-            type="number"
-            min="1"
-            max="1000"
-            disabled={busy}
-          />
-          <label htmlFor={prefix + "load"}>Load (kg)</label>
-          <input
-            id={prefix + "load"}
-            name="loadKg"
-            type="number"
-            min="0"
-            max="10000"
-            step="0.001"
-            disabled={busy}
-          />
-          <label htmlFor={prefix + "duration"}>Duration (s)</label>
-          <input
-            id={prefix + "duration"}
-            name="durationSeconds"
-            type="number"
-            min="1"
-            max="86400"
-            disabled={busy}
-          />
+        <div className={workoutStyles.setFields}>
+          <label>
+            Reps
+            <input
+              name="reps"
+              type="number"
+              inputMode="numeric"
+              min="1"
+              max="1000"
+              disabled={busy}
+            />
+          </label>
+          <label>
+            Load (kg)
+            <input
+              name="loadKg"
+              type="number"
+              inputMode="decimal"
+              min="0"
+              max="10000"
+              step="0.001"
+              disabled={busy}
+            />
+          </label>
+          <label>
+            Duration (s)
+            <input
+              name="durationSeconds"
+              type="number"
+              inputMode="numeric"
+              min="1"
+              max="86400"
+              disabled={busy}
+            />
+          </label>
         </div>
         <button type="submit" className={styles.primary} disabled={busy}>
           Add set
@@ -221,7 +274,7 @@ function WorkoutWorkspace({
   onLoadMore,
 }: {
   view: Ready;
-  onSaved: (message: string) => void;
+  onSaved: (change: Change, message: string) => void;
   onLoadMore: () => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -237,9 +290,9 @@ function WorkoutWorkspace({
 
   async function start(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const title = String(
-      new FormData(event.currentTarget).get("title") ?? "",
-    ).trim();
+    if (busy) return;
+    const form = event.currentTarget;
+    const title = String(new FormData(form).get("title") ?? "").trim();
     if (!title) {
       setError("Enter a workout title.");
       return;
@@ -253,8 +306,14 @@ function WorkoutWorkspace({
     setBusy(true);
     setError("");
     try {
-      await writeWorkout(view.owner, resource, draft.current);
-      onSaved("Workout started.");
+      const created = await writeWorkout<WorkoutSession>(
+        view.owner,
+        resource,
+        draft.current,
+      );
+      draft.current = undefined;
+      form.reset();
+      onSaved(created, "Workout started.");
     } catch {
       setError("Couldn’t start the workout. Try again.");
     } finally {
@@ -267,6 +326,15 @@ function WorkoutWorkspace({
   return (
     <div className={styles.grid}>
       <div className={workoutStyles.stack}>
+        {active.map((workout) => (
+          <ActiveWorkout
+            key={workout.id}
+            workout={workout}
+            owner={view.owner}
+            display={display}
+            onSaved={onSaved}
+          />
+        ))}
         <section className={styles.card} aria-labelledby="start-workout">
           <h2 id="start-workout">Start a workout</h2>
           {error && (
@@ -288,15 +356,6 @@ function WorkoutWorkspace({
             </button>
           </form>
         </section>
-        {active.map((workout) => (
-          <ActiveWorkout
-            key={workout.id}
-            workout={workout}
-            owner={view.owner}
-            display={display}
-            onSaved={onSaved}
-          />
-        ))}
       </div>
       <section className={styles.card} aria-labelledby="workout-history">
         <h2 id="workout-history">Workout history</h2>
@@ -368,6 +427,37 @@ export default function Workouts() {
     setAttempt((current) => current + 1);
   }
 
+  function applyChange(owner: string, change: Change, message: string) {
+    setView((current) => {
+      if (current.status !== "ready" || current.owner !== owner) return current;
+      if ("set" in change) {
+        return {
+          ...current,
+          sessions: current.sessions.map((record) =>
+            record.id !== change.workoutId ||
+            record.sets.some(({ id }) => id === change.set.id)
+              ? record
+              : {
+                  ...record,
+                  sets: [...record.sets, change.set].sort(
+                    (a, b) => a.position - b.position,
+                  ),
+                },
+          ),
+        };
+      }
+      return {
+        ...current,
+        sessions: current.sessions.some(({ id }) => id === change.id)
+          ? current.sessions.map((record) =>
+              record.id === change.id ? change : record,
+            )
+          : [change, ...current.sessions],
+      };
+    });
+    setNotice(message);
+  }
+
   async function loadMore() {
     if (view.status !== "ready" || !view.nextCursor || loadingMore.current)
       return;
@@ -400,10 +490,7 @@ export default function Workouts() {
 
   return (
     <main className={styles.shell}>
-      <header className={styles.header}>
-        <Link className={styles.wordmark} href="/">
-          almostflow.
-        </Link>
+      <WorkspaceHeader>
         <nav className={styles.controls} aria-label="Related pages">
           <Link href="/today">Today</Link>
           <Link href="/analytics">Analytics</Link>
@@ -411,8 +498,8 @@ export default function Workouts() {
           <Link href="/health">Health logs</Link>
           <Link href="/">Account</Link>
         </nav>
-      </header>
-      <div className={styles.content}>
+      </WorkspaceHeader>
+      <div className={styles.content} id="workspace-content" tabIndex={-1}>
         <h1>Workouts</h1>
         {notice && <p role="status">{notice}</p>}
         {loadError && (
@@ -437,7 +524,9 @@ export default function Workouts() {
         {view.status === "ready" && (
           <WorkoutWorkspace
             view={view}
-            onSaved={refresh}
+            onSaved={(change, message) =>
+              applyChange(view.owner, change, message)
+            }
             onLoadMore={() => void loadMore()}
           />
         )}
