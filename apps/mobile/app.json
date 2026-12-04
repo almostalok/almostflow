@@ -3,6 +3,7 @@
     "name": "almostflow.",
     "slug": "almostflow",
     "version": "0.0.1",
+    "icon": "./assets/almostflow-icon.png",
     "platforms": ["android", "ios"],
     "orientation": "default",
     "ios": {

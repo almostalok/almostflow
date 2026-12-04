@@ -8,8 +8,11 @@ import {
 } from "@almostflow/design-tokens";
 import { randomUUID } from "expo-crypto";
 import * as SecureStore from "expo-secure-store";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
+  AccessibilityInfo,
+  Animated,
+  Easing,
   Pressable,
   ScrollView,
   StatusBar,
@@ -209,6 +212,8 @@ export function Dashboard({
   const [today, setToday] = useState<Today | null>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [blocks, setBlocks] = useState<Block[]>([]);
+  const [agenda, setAgenda] = useState<{ day: string; blocks: Block[] }>();
+  const [agendaError, setAgendaError] = useState(false);
   const [habits, setHabits] = useState<Habit[]>([]);
   const [goals, setGoals] = useState<Goal[]>([]);
   const [timer, setTimer] = useState<Timer | undefined>();
@@ -221,11 +226,46 @@ export function Dashboard({
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [capture, setCapture] = useState<"Task" | "Note" | null>(null);
+  const [reduceMotion, setReduceMotion] = useState(true);
+  const captureOffset = useRef(new Animated.Value(0)).current;
   const [text, setText] = useState("");
   const [captureId, setCaptureId] = useState("");
   const [customize, setCustomize] = useState(false);
   const [hidden, setHidden] = useState<string[]>([]);
   const [pinned, setPinned] = useState<string[]>([]);
+  const captureOpen = capture !== null;
+
+  useEffect(() => {
+    let active = true;
+    void AccessibilityInfo.isReduceMotionEnabled()
+      .then((enabled) => {
+        if (active) setReduceMotion(enabled);
+      })
+      .catch(() => {});
+    const subscription = AccessibilityInfo.addEventListener(
+      "reduceMotionChanged",
+      setReduceMotion,
+    );
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, []);
+  useEffect(() => {
+    if (!captureOpen || reduceMotion) {
+      captureOffset.setValue(0);
+      return;
+    }
+    captureOffset.setValue(8);
+    const entrance = Animated.timing(captureOffset, {
+      toValue: 0,
+      duration: 180,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    });
+    entrance.start();
+    return () => entrance.stop();
+  }, [captureOpen, captureOffset, reduceMotion]);
 
   useEffect(() => {
     const tick = setInterval(() => setClock(Date.now()), 1000);
@@ -255,6 +295,7 @@ export function Dashboard({
 
   useEffect(() => {
     if (tab === "Tasks" || tab === "More") return;
+    if (tab === "Calendar") setAgendaError(false);
     const controller = new AbortController();
     const { signal } = controller;
     const get = <T,>(path: string) =>
@@ -265,10 +306,12 @@ export function Dashboard({
         if (signal.aborted) return;
         setToday(home);
         if (tab === "Calendar") {
+          const selected = day || home.day;
           const calendar = await get<{ items: Block[] }>(
-            "/events?day=" + (day || home.day),
+            "/events?day=" + selected,
           );
-          if (!signal.aborted) setBlocks(calendar.items);
+          if (!signal.aborted)
+            setAgenda({ day: selected, blocks: calendar.items });
           return;
         }
         const taskPage = await get<{ items: Task[] }>("/tasks?limit=100");
@@ -306,6 +349,7 @@ export function Dashboard({
       } catch (error) {
         if (signal.aborted) return;
         if (error instanceof IdentityError && error.status === 401) onExpired();
+        else if (tab === "Calendar") setAgendaError(true);
         else
           setNotice(
             "Couldn’t refresh the dashboard. Check your connection and retry.",
@@ -349,6 +393,9 @@ export function Dashboard({
     .flatMap((id) => open.filter((task) => task.id === id))
     .slice(0, 3);
   const next = blocks.find(({ endsAt }) => Date.parse(endsAt) > clock);
+  const selectedDay = day || today?.day;
+  const selectedBlocks =
+    agenda?.day === selectedDay ? agenda?.blocks : undefined;
   const checkInDays = new Set(habits.flatMap(({ history }) => history));
   const date = today?.day;
   const streakStart = date && (checkInDays.has(date) ? date : shift(date, -1));
@@ -372,7 +419,8 @@ export function Dashboard({
     if (nextTab === tab) return;
     setNotice("");
     setDay("");
-    setBlocks([]);
+    setAgenda(undefined);
+    setAgendaError(false);
     setPlan(null);
     setTab(nextTab);
   }
@@ -443,7 +491,7 @@ export function Dashboard({
                   onPress={() => {
                     if (tab === "Calendar" && date === (day || today.day))
                       return;
-                    setBlocks([]);
+                    setAgendaError(false);
                     setDay(date);
                     setTab("Calendar");
                   }}
@@ -701,15 +749,26 @@ export function Dashboard({
         {tab === "Calendar" && (
           <>
             {monthView()}
-            <Card title={day || today?.day || "Calendar"}>
-              {blocks.length ? (
-                blocks.map((block) => (
-                  <Label key={block.id + block.startsAt}>
-                    {time.format(new Date(block.startsAt))} · {block.title}
-                  </Label>
-                ))
-              ) : (
-                <Label>No time blocks loaded for this date.</Label>
+            <Card title={selectedDay || "Calendar"}>
+              {agendaError && (
+                <View accessibilityLiveRegion="polite">
+                  <Label>Couldn’t load this day’s schedule.</Label>
+                  <Button
+                    title="Retry"
+                    onPress={() => setRefresh((value) => value + 1)}
+                  />
+                </View>
+              )}
+              {selectedBlocks?.map((block) => (
+                <Label key={block.id + block.startsAt}>
+                  {time.format(new Date(block.startsAt))} · {block.title}
+                </Label>
+              ))}
+              {selectedBlocks?.length === 0 && (
+                <Label>No time blocks on this date.</Label>
+              )}
+              {!selectedBlocks && !agendaError && (
+                <Label>Loading schedule…</Label>
               )}
             </Card>
           </>
@@ -795,7 +854,9 @@ export function Dashboard({
         )}
       </ScrollView>
       {capture && (
-        <View style={s.capture}>
+        <Animated.View
+          style={[s.capture, { transform: [{ translateY: captureOffset }] }]}
+        >
           <View style={s.line}>
             {(["Task", "Note"] as const).map((kind) => (
               <Button
@@ -844,7 +905,7 @@ export function Dashboard({
               });
             }}
           />
-        </View>
+        </Animated.View>
       )}
       <View style={s.dock} accessibilityLabel="Workspace navigation">
         {dock.map(([name, icon]) =>
