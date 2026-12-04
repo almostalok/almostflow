@@ -1,3 +1,4 @@
+import { androidFontFamily } from "./typography";
 import { palette } from "@almostflow/design-tokens";
 import { randomUUID } from "expo-crypto";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -487,6 +488,7 @@ export function Workspace({
 
 const styles = StyleSheet.create({
   title: {
+    fontFamily: androidFontFamily,
     fontSize: 36,
     lineHeight: 42,
     fontWeight: "600",
@@ -494,9 +496,19 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   section: { gap: 10, marginTop: 16 },
-  sectionTitle: { fontSize: 23, fontWeight: "600", color: palette.text },
-  label: { fontSize: 16, fontWeight: "600", color: palette.text },
-  muted: { fontSize: 15, color: palette.muted },
+  sectionTitle: {
+    fontFamily: androidFontFamily,
+    fontSize: 23,
+    fontWeight: "600",
+    color: palette.text,
+  },
+  label: {
+    fontFamily: androidFontFamily,
+    fontSize: 16,
+    fontWeight: "600",
+    color: palette.text,
+  },
+  muted: { fontFamily: androidFontFamily, fontSize: 15, color: palette.muted },
   record: {
     padding: 12,
     gap: 4,
@@ -506,6 +518,7 @@ const styles = StyleSheet.create({
     borderColor: palette.controlBorder,
   },
   input: {
+    fontFamily: androidFontFamily,
     fontSize: 16,
     minHeight: 48,
     padding: 12,
@@ -516,6 +529,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   error: {
+    fontFamily: androidFontFamily,
     padding: 12,
     borderRadius: 8,
     backgroundColor: palette.alert,

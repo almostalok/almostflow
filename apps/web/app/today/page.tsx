@@ -91,6 +91,9 @@ function Month({ today }: { today: string }) {
   );
   const first = month.toISOString().slice(0, 10);
   const start = calendarWeek(first)[0];
+  const compactWeek = new Set(
+    calendarWeek(today.slice(0, 7) === first.slice(0, 7) ? today : first),
+  );
   const label = new Intl.DateTimeFormat(undefined, {
     month: "long",
     year: "numeric",
@@ -128,11 +131,12 @@ function Month({ today }: { today: string }) {
           .filter((date) => date.slice(0, 7) <= first.slice(0, 7))
           .map((date) =>
             date < first ? (
-              <span key={date} />
+              <span key={date} data-mobile-week={compactWeek.has(date)} />
             ) : (
               <Link
                 key={date}
                 href={"/calendar?day=" + date}
+                data-mobile-week={compactWeek.has(date)}
                 aria-label={date}
                 aria-current={date === today ? "date" : undefined}
               >
@@ -287,7 +291,7 @@ export default function Today() {
           minute: "2-digit",
           timeZone: today.timezone,
         }).format(now)
-      : "–:–";
+      : "––:––";
 
   function taskList(tasks: TaskRecord[]) {
     return (
@@ -330,9 +334,16 @@ export default function Today() {
                 <Link href="/habits">Habit tracker</Link>
               </h2>
               {!!data.habits?.length && (
-                <span className={styles.streak}>
-                  Streak: {streak} {streak === 1 ? "day" : "days"}
-                </span>
+                <div className={styles.streak}>
+                  <span>
+                    Streak: {streak} {streak === 1 ? "day" : "days"}
+                  </span>
+                  <span className={styles.streakDots} aria-hidden="true">
+                    {calendarWeek(day).map((date) => (
+                      <i key={date} data-checked={dates.has(date)} />
+                    ))}
+                  </span>
+                </div>
               )}
             </div>
             {data.habits === null ? (
@@ -478,7 +489,7 @@ export default function Today() {
             <h1>Today</h1>
             {today && (
               <time dateTime={today.day}>
-                {new Intl.DateTimeFormat(undefined, {
+                {new Intl.DateTimeFormat("en-US", {
                   weekday: "short",
                   month: "short",
                   day: "numeric",
@@ -620,7 +631,7 @@ export default function Today() {
                 <p className={styles.upcoming}>
                   <Icon name="calendar" />
                   {next
-                    ? `${new Intl.DateTimeFormat(undefined, { timeStyle: "short", timeZone: data.today.timezone }).format(new Date(next.startsAt))} · ${next.title}`
+                    ? `${new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: data.today.timezone }).format(new Date(next.startsAt))} · ${next.title}`
                     : (selected[0]?.title ?? "No upcoming block.")}
                 </p>
                 {activeFocus || data.focus === null ? (

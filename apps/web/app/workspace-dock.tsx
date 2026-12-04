@@ -122,7 +122,7 @@ function Dock({ path }: { path: string }) {
           ? "Tasks"
           : "More";
   return (
-    <div className={styles.area}>
+    <div className={styles.area} data-today={path === "/today"}>
       {notice && panel !== "capture" && (
         <div className={styles.notice} role="status">
           {notice} {signedOut && <Link href="/signin">Sign in</Link>}
@@ -160,6 +160,7 @@ function Dock({ path }: { path: string }) {
             placeholder="What’s on your mind?"
             value={title}
             required
+            pattern={".*\\S.*"}
             maxLength={kind === "Note" ? 160 : 200}
             disabled={busy}
             onChange={(event) => {
@@ -167,11 +168,7 @@ function Dock({ path }: { path: string }) {
               attempt.current = null;
             }}
           />
-          <button
-            className={styles.save}
-            type="submit"
-            disabled={busy || !title.trim()}
-          >
+          <button className={styles.save} type="submit" disabled={busy}>
             {busy ? "Saving…" : "Save"}
           </button>
           {notice && (

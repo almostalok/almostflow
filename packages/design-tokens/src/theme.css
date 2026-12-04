@@ -8,13 +8,14 @@
 :root {
   color-scheme: dark;
   --af-font: Inter, system-ui, sans-serif;
-  --af-background: #101011;
-  --af-panel: #171718;
+  --af-background: #0f1010;
+  --af-panel: #171819;
   --af-raised: #1c1c1d;
   --af-field: #242425;
   --af-line: #3d3c3d;
   --af-control-line: #686668;
   --af-text: #f6f0e3;
+  --af-clock: #f7f3eb;
   --af-muted: #bbb7af;
   --af-accent: #d93620;
   --af-accent-text: #ff8b77;

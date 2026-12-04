@@ -14,6 +14,33 @@
     "plugins": [
       "expo-secure-store",
       "expo-web-browser",
+      [
+        "expo-font",
+        {
+          "android": {
+            "fonts": [
+              {
+                "fontFamily": "Inter",
+                "path": "../../packages/design-tokens/assets/InterVariable.ttf",
+                "fontDefinitions": [
+                  {
+                    "weight": 400
+                  },
+                  {
+                    "weight": 600
+                  },
+                  {
+                    "weight": 700
+                  },
+                  {
+                    "weight": 800
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
       "./plugins/withAndroidProjectName"
     ],
     "scheme": "dev.almostflow.mobile"

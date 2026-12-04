@@ -1,3 +1,4 @@
+import { androidFontFamily } from "./typography";
 import { palette } from "@almostflow/design-tokens";
 import { Pressable, StyleSheet, Text } from "react-native";
 
@@ -50,6 +51,11 @@ const styles = StyleSheet.create({
     borderColor: palette.controlBorder,
   },
   faded: { opacity: 0.6 },
-  actionLabel: { color: "#fff", fontSize: 16, fontWeight: "600" },
-  secondaryLabel: { color: palette.text },
+  actionLabel: {
+    fontFamily: androidFontFamily,
+    color: "#fff",
+    fontSize: 16,
+    fontWeight: "600",
+  },
+  secondaryLabel: { fontFamily: androidFontFamily, color: palette.text },
 });

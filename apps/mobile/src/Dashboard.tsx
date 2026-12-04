@@ -1,5 +1,7 @@
+import { androidFontFamily } from "./typography";
 import {
-  clockGlyphs,
+  clockDots,
+  clockViewBox,
   iconPaths,
   palette,
   type IconName,
@@ -17,7 +19,7 @@ import {
   View,
 } from "react-native";
 import { authenticated, IdentityError, type Profile } from "./identity";
-import Svg, { Path } from "react-native-svg";
+import Svg, { Circle, Path } from "react-native-svg";
 import { Workspace } from "./Workspace";
 
 type Task = { id: string; title: string; status: string; priority: string };
@@ -96,24 +98,21 @@ function MatrixAccent() {
 function Clock({ value }: { value: string }) {
   return (
     <View
-      style={s.clock}
       accessible
       accessibilityLabel={"Current time " + value}
+      style={s.clock}
     >
-      {Array.from(value, (digit, index) => {
-        const rows = clockGlyphs[digit] ?? clockGlyphs["–"];
-        return (
-          <View key={index} style={s.dotColumn}>
-            {rows.map((row, y) => (
-              <View key={y} style={s.dotRow}>
-                {(digit === ":" ? [1] : [16, 8, 4, 2, 1]).map((bit) => (
-                  <View key={bit} style={[s.dot, !!(row & bit) && s.lit]} />
-                ))}
-              </View>
-            ))}
-          </View>
-        );
-      })}
+      <Svg width="100%" height="100%" viewBox={clockViewBox}>
+        {clockDots(value).map(({ x, y, radius }) => (
+          <Circle
+            key={x + ":" + y}
+            cx={x}
+            cy={y}
+            r={radius}
+            fill={palette.clock}
+          />
+        ))}
+      </Svg>
     </View>
   );
 }
@@ -131,10 +130,12 @@ function Card({
   title,
   children,
   aside,
+  actions,
 }: {
   title: string;
   children: ReactNode;
   aside?: string;
+  actions?: ReactNode;
 }) {
   return (
     <View style={s.card}>
@@ -143,6 +144,7 @@ function Card({
           {title}
         </Text>
         {aside && <Text style={s.dateLabel}>{aside}</Text>}
+        {actions}
       </View>
       {children}
     </View>
@@ -156,6 +158,8 @@ function Button({
   selected,
   icon,
   quiet,
+  compact,
+  outline,
 }: {
   title: string;
   onPress: () => void;
@@ -164,6 +168,8 @@ function Button({
   selected?: boolean;
   icon?: IconName;
   quiet?: boolean;
+  compact?: boolean;
+  outline?: boolean;
 }) {
   return (
     <Pressable
@@ -178,6 +184,8 @@ function Button({
         disabled && s.disabled,
         quiet && s.quiet,
         icon && s.iconButton,
+        compact && s.compactButton,
+        outline && s.outlineButton,
       ]}
     >
       {icon && <Icon name={icon} size={17} />}
@@ -372,7 +380,12 @@ export function Dashboard({
     if (!today) return null;
     const first = month || today.day.slice(0, 7) + "-01";
     const value = new Date(first + "T00:00:00Z");
-    const offset = (value.getUTCDay() + 6) % 7;
+    const weekAnchor =
+      tab === "Today" && today.day.slice(0, 7) === first.slice(0, 7)
+        ? today.day
+        : first;
+    const weekday = new Date(weekAnchor + "T00:00:00Z").getUTCDay();
+    const start = shift(weekAnchor, -((weekday + 6) % 7));
     const monthName = new Intl.DateTimeFormat(undefined, {
       month: "long",
       year: "numeric",
@@ -384,32 +397,38 @@ export function Dashboard({
       setMonth(date.toISOString().slice(0, 10));
     }
     return (
-      <Card title={monthName}>
-        <View style={s.line}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Previous month"
-            style={s.arrow}
-            onPress={() => move(-1)}
-          >
-            <Icon name="previous" size={16} />
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Next month"
-            style={s.arrow}
-            onPress={() => move(1)}
-          >
-            <Icon name="next" size={16} />
-          </Pressable>
-        </View>
+      <Card
+        title={monthName}
+        actions={
+          <View style={s.monthActions}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Previous month"
+              style={s.arrow}
+              onPress={() => move(-1)}
+            >
+              <Icon name="previous" size={16} />
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Next month"
+              style={s.arrow}
+              onPress={() => move(1)}
+            >
+              <Icon name="next" size={16} />
+            </Pressable>
+          </View>
+        }
+      >
         <View style={s.month}>
           {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((name, i) => (
             <Text key={i} style={s.cell}>
               {name}
             </Text>
           ))}
-          {Array.from({ length: 42 }, (_, i) => shift(first, i - offset))
+          {Array.from({ length: tab === "Today" ? 7 : 42 }, (_, i) =>
+            shift(start, i),
+          )
             .filter((date) => date.slice(0, 7) <= first.slice(0, 7))
             .map((date) =>
               date < first ? (
@@ -474,7 +493,7 @@ export function Dashboard({
     <View style={s.screen}>
       <StatusBar barStyle="light-content" />
       <View style={s.header}>
-        <Text style={s.heading}>almostflow.</Text>
+        <Text style={s.wordmark}>almostflow.</Text>
         {tab === "Today" && (
           <Button
             title={customize ? "Done" : "Customize"}
@@ -506,20 +525,7 @@ export function Dashboard({
               <Clock value={clockTime.format(clock)} />
               <MatrixAccent />
             </View>
-            <Text style={s.todayLabel}>
-              Today{" "}
-              <Text style={s.dateLabel}>
-                {today
-                  ? new Intl.DateTimeFormat(undefined, {
-                      weekday: "short",
-                      month: "short",
-                      day: "numeric",
-                      year: "numeric",
-                      timeZone: "UTC",
-                    }).format(new Date(today.day + "T00:00:00Z"))
-                  : "Loading…"}
-              </Text>
-            </Text>
+            {!today && <Label>Loading Today…</Label>}
             {customize && (
               <Card title="Customize dashboard">
                 {sections.map((name) => (
@@ -560,25 +566,31 @@ export function Dashboard({
             )}
             <Card title="Top 3 priorities">{taskRows(priority)}</Card>
             <Card title="Next up">
-              <Label>
-                {next
-                  ? time.format(new Date(next.startsAt)) + " · " + next.title
-                  : (priority[0]?.title ?? "No upcoming block.")}
-              </Label>
-              <Button
-                accent
-                title={timer ? "Stop focus" : "Start focus"}
-                icon={timer ? undefined : "play"}
-                disabled={busy}
-                onPress={() =>
-                  void (timer
-                    ? change(`/focus-sessions/${timer.id}/stop`)
-                    : change("/focus-sessions", {
-                        id: randomUUID(),
-                        taskId: next ? next.taskId : (priority[0]?.id ?? null),
-                      }))
-                }
-              />
+              <View style={s.focusRow}>
+                <Icon name="calendar" size={16} />
+                <Text style={s.focusTitle}>
+                  {next
+                    ? time.format(new Date(next.startsAt)) + " · " + next.title
+                    : (priority[0]?.title ?? "No upcoming block.")}
+                </Text>
+                <Button
+                  compact
+                  accent
+                  title={timer ? "Stop focus" : "Start focus"}
+                  icon={timer ? undefined : "play"}
+                  disabled={busy}
+                  onPress={() =>
+                    void (timer
+                      ? change(`/focus-sessions/${timer.id}/stop`)
+                      : change("/focus-sessions", {
+                          id: randomUUID(),
+                          taskId: next
+                            ? next.taskId
+                            : (priority[0]?.id ?? null),
+                        }))
+                  }
+                />
+              </View>
               {timer && (
                 <Label>
                   {Math.max(
@@ -598,6 +610,8 @@ export function Dashboard({
                 )}
                 <Button
                   title="Plan tomorrow"
+                  compact
+                  outline
                   icon="calendar"
                   onPress={() => navigate("Plan tomorrow")}
                 />
@@ -606,6 +620,8 @@ export function Dashboard({
             {!visible("Today’s tasks") && (
               <Button
                 title="Plan tomorrow"
+                compact
+                outline
                 icon="calendar"
                 onPress={() => navigate("Plan tomorrow")}
               />
@@ -873,31 +889,38 @@ const s = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingBottom: 8,
+    paddingBottom: 1,
   },
-  content: { padding: 12, gap: 10 },
+  content: { paddingHorizontal: 12, paddingTop: 2, paddingBottom: 12, gap: 8 },
   card: {
     backgroundColor: palette.panel,
     borderColor: palette.border,
     borderWidth: 1,
     borderRadius: 12,
-    padding: 12,
-    gap: 7,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    gap: 5,
   },
-  text: { color: palette.text, fontSize: 14 },
-  heading: { color: palette.text, fontSize: 20, fontWeight: "800" },
-  clock: { flexDirection: "row", gap: 9, paddingVertical: 6 },
-  dotColumn: { gap: 3 },
-  dotRow: { flexDirection: "row", gap: 3 },
-  dot: { width: 5, height: 5, borderRadius: 3 },
-  lit: { backgroundColor: palette.text },
-  todayLabel: {
+  text: { fontFamily: androidFontFamily, color: palette.text, fontSize: 14 },
+  heading: {
+    fontFamily: androidFontFamily,
     color: palette.text,
-    fontSize: 14,
+    fontSize: 17,
     fontWeight: "700",
-    paddingHorizontal: 2,
   },
-  dateLabel: { fontWeight: "400", color: palette.muted },
+  wordmark: {
+    fontFamily: androidFontFamily,
+    color: palette.text,
+    fontSize: 21,
+    letterSpacing: -0.6,
+    fontWeight: "700",
+  },
+  clock: { width: "66%", maxWidth: 214, aspectRatio: 329 / 92 },
+  dateLabel: {
+    fontFamily: androidFontFamily,
+    fontWeight: "400",
+    color: palette.muted,
+  },
   pattern: { width: 67, gap: 6, flexDirection: "row", flexWrap: "wrap" },
   patternDot: {
     width: 3,
@@ -908,6 +931,19 @@ const s = StyleSheet.create({
   patternAccent: { backgroundColor: palette.accent },
   quiet: { borderColor: "transparent" },
   iconButton: { flexDirection: "row", gap: 6 },
+  focusRow: { flexDirection: "row", gap: 7, alignItems: "center" },
+  focusTitle: {
+    fontFamily: androidFontFamily,
+    flex: 1,
+    color: palette.text,
+    fontSize: 14,
+  },
+  compactButton: { minHeight: 36, paddingVertical: 3 },
+  outlineButton: {
+    backgroundColor: palette.alert,
+    borderColor: palette.accent,
+  },
+  monthActions: { flexDirection: "row", gap: 2 },
   arrow: {
     minHeight: 40,
     minWidth: 44,
@@ -919,11 +955,16 @@ const s = StyleSheet.create({
     alignItems: "center",
     gap: 12,
     paddingVertical: 5,
-    minHeight: 37,
+    minHeight: 28,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: palette.border,
   },
-  taskText: { color: palette.text, fontSize: 14, flexShrink: 1 },
+  taskText: {
+    fontFamily: androidFontFamily,
+    color: palette.text,
+    fontSize: 14,
+    flexShrink: 1,
+  },
   emptyCheck: {
     width: 18,
     height: 18,
@@ -946,7 +987,11 @@ const s = StyleSheet.create({
     minHeight: 51,
     gap: 3,
   },
-  tabLabel: { color: palette.text, fontSize: 11 },
+  tabLabel: {
+    fontFamily: androidFontFamily,
+    color: palette.text,
+    fontSize: 11,
+  },
   activeTab: {
     position: "absolute",
     height: 2,
@@ -989,12 +1034,13 @@ const s = StyleSheet.create({
   },
   month: { flexDirection: "row", flexWrap: "wrap" },
   cell: {
+    fontFamily: androidFontFamily,
     width: "14.28%",
     color: palette.muted,
     textAlign: "center",
     alignItems: "center",
     justifyContent: "center",
-    minHeight: 38,
+    minHeight: 30,
   },
   heat: { flexDirection: "row", gap: 2 },
   square: {
@@ -1011,7 +1057,12 @@ const s = StyleSheet.create({
     marginBottom: 8,
   },
   bar: { height: 6, borderRadius: 3, backgroundColor: palette.text },
-  quote: { fontSize: 30, fontWeight: "800", color: palette.text },
+  quote: {
+    fontFamily: androidFontFamily,
+    fontSize: 30,
+    fontWeight: "800",
+    color: palette.text,
+  },
   capture: {
     margin: 10,
     padding: 10,
@@ -1020,6 +1071,7 @@ const s = StyleSheet.create({
     backgroundColor: palette.field,
   },
   input: {
+    fontFamily: androidFontFamily,
     minHeight: 44,
     color: palette.text,
     borderWidth: 1,

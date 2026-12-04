@@ -16,6 +16,7 @@
   background: var(--af-panel);
 }
 .dock :is(a, button) {
+  box-sizing: border-box;
   position: relative;
   display: grid;
   justify-items: center;
@@ -137,6 +138,27 @@
   margin: 0;
   color: var(--af-accent-text);
   font-size: 0.85rem;
+}
+@media (min-width: 960px) {
+  .area[data-today="true"] {
+    left: calc(50% + 0.75rem);
+    bottom: clamp(1rem, calc((100dvh - 57.5rem) * 0.635), 4.125rem);
+    width: 37.625rem;
+  }
+  .area[data-today="true"] .dock {
+    min-height: 5.25rem;
+    box-sizing: border-box;
+    grid-template-columns: 1fr 1fr 1.35fr 0.9fr 0.75fr;
+  }
+  .area[data-today="true"] .capture {
+    left: calc(50% + 7.6875rem);
+    bottom: calc(100% + 0.6875rem);
+    padding: 0.75rem;
+    gap: 0.45rem;
+  }
+  .area[data-today="true"] .capture::after {
+    left: 1.8rem;
+  }
 }
 @media (max-width: 520px) {
   .dock {

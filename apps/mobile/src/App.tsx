@@ -1,3 +1,4 @@
+import { androidFontFamily } from "./typography";
 import { palette } from "@almostflow/design-tokens";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -334,6 +335,7 @@ const styles = StyleSheet.create({
     paddingBottom: 30,
   },
   wordmark: {
+    fontFamily: androidFontFamily,
     fontWeight: "700",
     fontSize: 54,
     letterSpacing: -3,
@@ -347,15 +349,22 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   title: {
+    fontFamily: androidFontFamily,
     fontWeight: "700",
     fontSize: 36,
     lineHeight: 42,
     color: palette.text,
     marginBottom: 8,
   },
-  label: { fontSize: 16, fontWeight: "600", color: palette.text },
-  muted: { fontSize: 15, color: palette.muted },
+  label: {
+    fontFamily: androidFontFamily,
+    fontSize: 16,
+    fontWeight: "600",
+    color: palette.text,
+  },
+  muted: { fontFamily: androidFontFamily, fontSize: 15, color: palette.muted },
   input: {
+    fontFamily: androidFontFamily,
     fontSize: 16,
     minHeight: 48,
     padding: 12,
@@ -366,6 +375,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   notice: {
+    fontFamily: androidFontFamily,
     padding: 12,
     borderRadius: 8,
     backgroundColor: palette.alert,
