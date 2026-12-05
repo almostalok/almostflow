@@ -71,6 +71,7 @@ async function request<T>(
   token?: string,
   signal?: AbortSignal,
   expectedOwner?: string,
+  headers?: Record<string, string>,
 ): Promise<T> {
   const endpoint = apiOrigin() + "/v1" + path;
   const response = await fetch(endpoint, {
@@ -79,6 +80,7 @@ async function request<T>(
     credentials: "omit",
     redirect: "error",
     headers: {
+      ...headers,
       ...(token && { Authorization: `Bearer ${token}` }),
       ...(expectedOwner && { "X-Almostflow-Account": expectedOwner }),
       ...(body && { "Content-Type": "application/json" }),
@@ -273,6 +275,7 @@ export async function authenticated<T>(
   body?: object,
   signal?: AbortSignal,
   expectedOwner?: string,
+  headers?: Record<string, string>,
 ) {
   const origin = apiOrigin();
   function send() {
@@ -281,7 +284,15 @@ export async function authenticated<T>(
     if (expectedOwner && access.owner !== expectedOwner) {
       throw new IdentityError(409, "ACCOUNT_CHANGED");
     }
-    return request<T>(path, method, body, access.token, signal, expectedOwner);
+    return request<T>(
+      path,
+      method,
+      body,
+      access.token,
+      signal,
+      expectedOwner,
+      headers,
+    );
   }
 
   if (access?.origin === origin) {

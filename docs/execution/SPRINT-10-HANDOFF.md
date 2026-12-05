@@ -57,6 +57,14 @@ Run `node tests/workspace-browser.mjs` from the root against a loopback pilot bu
 
 Android type checking and bundle export passed with the new launcher icon, motion preference handling, and schedule loading, empty and retry states. A phone was unavailable for USB installation, visual checks, and offline replay. Production rollout still requires the deployment and signing checks above.
 
+## Three-card planner
+
+Home now shows Agenda, Calendar, and To-do. Each card opens independently. The Home calendar shows meeting and appointment details for the selected date and updates Agenda while To-do stays on the account's current day. The full calendar has Day, Week, and Schedule views with the internal Work and Personal calendars.
+
+Daily-plan approval sets each open task's planned day and estimate. Reservation suggests a free interval between 08:00 and 22:00 in the account's time zone. A task without an estimate uses 30 minutes. Weekly review reports Agenda check-offs per occurrence independently of tasks.
+
+The loopback pilot passed the browser workflow, visual layout at 320–1672 pixels, and automated accessibility checks across 22 routes. Fresh PostgreSQL applied 33 migrations and passed 86 automated checks. Android type checking and bundle export passed. A USB-connected Android device is required for install, TalkBack, and device sync verification. Google Calendar setup remains deferred.
+
 ## Dependency review
 
 The Prisma CLI configuration path now resolves Effect 3.22.1 through a scoped override. The full workspace audit reports no high or critical advisories. Expo fingerprint tooling now resolves minimatch 11.0.9 through a scoped override. A frozen install, Expo fingerprint generation, Android and iOS bundle exports, and the workspace dependency audit passed. Native launch verification still uses the release gates below.

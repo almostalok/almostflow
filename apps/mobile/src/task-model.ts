@@ -1,3 +1,5 @@
+import type { TodayRecord } from "@almostflow/contracts/execution";
+
 export type Project = { id: string; title: string; description: string | null };
 export type Task = {
   id: string;
@@ -7,7 +9,13 @@ export type Task = {
 };
 export type Page<T> = { items: T[]; nextCursor: string | null };
 export type TaskChange =
-  | { kind: "create"; id: string; title: string; blocked?: true }
+  | {
+      kind: "create";
+      id: string;
+      title: string;
+      plannedDay?: string;
+      blocked?: true;
+    }
   | {
       kind: "complete";
       id: string;
@@ -19,6 +27,7 @@ export type WorkspaceState = {
   tasks: Page<Task>;
   projects: Page<Project>;
   queue: TaskChange[];
+  home?: TodayRecord;
 };
 
 export const MAX_PENDING_TASKS = 200;

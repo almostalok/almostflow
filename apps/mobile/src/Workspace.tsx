@@ -12,14 +12,8 @@ import {
   View,
 } from "react-native";
 import { Action } from "./Action";
+import { apiOrigin, authenticated, IdentityError } from "./identity";
 import {
-  apiOrigin,
-  authenticated,
-  IdentityConnectionError,
-  IdentityError,
-} from "./identity";
-import {
-  acknowledgeChange,
   append,
   discardBlockedChange,
   MAX_PENDING_TASKS,
@@ -33,6 +27,7 @@ import {
   type WorkspaceState,
 } from "./task-model";
 import { changeWorkspace, readWorkspace, workspaceScope } from "./task-store";
+import { replayNativeTasks, syncUnavailable } from "./task-queue";
 
 function list<T>(
   owner: string,
@@ -44,28 +39,6 @@ function list<T>(
   return authenticated<Page<T>>(
     `/${collection}${suffix}`,
     "GET",
-    undefined,
-    signal,
-    owner,
-  );
-}
-
-function syncUnavailable(error: unknown) {
-  return (
-    error instanceof IdentityConnectionError ||
-    (error instanceof IdentityError &&
-      (error.status >= 500 || error.status === 429))
-  );
-}
-
-async function submit(owner: string, entry: TaskChange, signal: AbortSignal) {
-  if (entry.kind === "create") {
-    const { id, title } = entry;
-    return authenticated<Task>("/tasks", "POST", { id, title }, signal, owner);
-  }
-  return authenticated<Task>(
-    `/tasks/${encodeURIComponent(entry.id)}/complete`,
-    "POST",
     undefined,
     signal,
     owner,
@@ -135,44 +108,14 @@ export function Workspace({
 
   const syncQueue = useCallback(
     async (scope: string, signal: AbortSignal) => {
-      let state = await readWorkspace(scope);
-      while (!signal.aborted) {
-        const entry = state.queue[0];
-        if (!entry || entry.blocked) return;
-        let task: Task;
-        try {
-          task = await submit(owner, entry, signal);
-        } catch (error) {
-          if (signal.aborted) return;
-          if (syncUnavailable(error)) {
-            setNotice({
-              text: "Task changes are saved on this device. Sync will retry when a connection is available.",
-              error: false,
-            });
-            return;
-          }
-          if (
-            !(error instanceof IdentityError) ||
-            error.code === "ACCOUNT_CHANGED" ||
-            ![400, 403, 404, 409, 422].includes(error.status)
-          )
-            throw error;
-          state = await changeWorkspace(scope, (current) => ({
-            ...current,
-            queue: current.queue.map((candidate) =>
-              candidate.kind === entry.kind && candidate.id === entry.id
-                ? { ...candidate, blocked: true }
-                : candidate,
-            ),
-          }));
-          if (!signal.aborted) setWorkspace(state);
-          return;
-        }
-        // Record the acknowledgement even if the screen closed while this request was in flight.
-        state = await changeWorkspace(scope, (current) =>
-          acknowledgeChange(current, entry, task),
-        );
-        if (!signal.aborted) setWorkspace(state);
+      const synced = await replayNativeTasks(owner, scope, signal);
+      if (signal.aborted) return;
+      setWorkspace(await readWorkspace(scope));
+      if (!synced) {
+        setNotice({
+          text: "Task changes are saved on this device. Sync will retry when a connection is available.",
+          error: false,
+        });
       }
     },
     [owner],
