@@ -23,6 +23,7 @@ import { authError, invalidRequest, type AuthConfig } from "../auth/policy.js";
 import { AuthenticatedRequests } from "../auth/requests.js";
 import { AuthStore } from "../auth/store.js";
 import { DATABASE_POOL, transaction } from "../database.js";
+import { requireExpectedOwner } from "./controller.js";
 
 type PlanRow = {
   day: string;
@@ -138,6 +139,7 @@ export class DailyPlanController {
   @Header("Cache-Control", "no-store")
   async get(@Req() request: IncomingMessage, @Param("day") day: string) {
     const { user } = await this.auth.authenticated(request);
+    requireExpectedOwner(request, user.id);
     const key: [string, string] = [user.id, planDate(day)];
     return transaction(this.pool, async (client) => {
       const plan = await readDailyPlan(client, key);
@@ -161,6 +163,7 @@ export class DailyPlanController {
     @Body() body: unknown,
   ) {
     const { user } = await this.auth.authenticated(request, true);
+    requireExpectedOwner(request, user.id);
     const input = planDraftSchema.safeParse(body);
     if (!input.success) throw invalidRequest();
     const key: [string, string] = [user.id, planDate(day)];
@@ -203,6 +206,7 @@ export class DailyPlanController {
     @Body() body: unknown,
   ) {
     const { user } = await this.auth.authenticated(request, true);
+    requireExpectedOwner(request, user.id);
     const input = planApprovalSchema.safeParse(body);
     if (!input.success) throw invalidRequest();
     const key: [string, string] = [user.id, planDate(day)];
@@ -232,6 +236,18 @@ export class DailyPlanController {
       const updated = await client.query<PlanRow>(
         `UPDATE "DailyPlan" SET "approvedAt" = CURRENT_TIMESTAMP, "version" = "version" + 1
          WHERE "userId" = $1 AND "day" = $2 RETURNING ${fields}`,
+        key,
+      );
+      await client.query(
+        `UPDATE "Task" task SET "plannedDay" = item."day",
+           "estimatedMinutes" = item."plannedMinutes",
+           "version" = task."version" + 1, "updatedAt" = CURRENT_TIMESTAMP
+         FROM "DailyPlanItem" item
+         WHERE item."userId" = $1 AND item."day" = $2
+           AND task."userId" = item."userId" AND task."id" = item."taskId"
+           AND task."status" = 'OPEN' AND task."deletedAt" IS NULL
+           AND (task."plannedDay" IS DISTINCT FROM item."day"
+             OR task."estimatedMinutes" IS DISTINCT FROM item."plannedMinutes")`,
         key,
       );
       return { data: { ...updated.rows[0], items: savedItems } };

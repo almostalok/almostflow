@@ -124,6 +124,8 @@ Read, edit, or delete a single record at `/v1/{tasks,projects}/{id}`. Edits and 
 
 Tasks begin `OPEN`. Set priority to `LOW`, `NORMAL`, or `HIGH`. `POST /v1/tasks/{id}/complete` returns the completed task and does not change the original completion time or increment the version on retries. Web task and project editing is online in this slice. The offline mutation queue remains in AF-025.
 
+`plannedDay` is an optional local calendar date. `dueAt` remains an independent deadline instant. `estimatedMinutes` accepts 1 to 1440 minutes or null. List tasks with `planned=YYYY-MM-DD` for a particular day or `planned=inbox` for open tasks without a planned date.
+
 ## AF-022 daily habits
 
 `GET /v1/habits` lists active habits with the habit’s current local date and check-in status. Create a habit with `POST /v1/habits` and `{ "id": "<client UUID>", "name": "Read ten pages" }`. The habit keeps the account’s time zone at creation, with UTC as the default. Reuse the UUID with the same name to retry creation.
@@ -142,15 +144,19 @@ This ticket covers daily check-ins. Custom schedules and measurement targets are
 
 `GET /v1/daily-plans/{day}` returns the account’s plan for the ISO calendar date. An unsaved plan has version 0. `PUT /v1/daily-plans/{day}` saves an ordered list of owned task IDs and planned minutes against the current version. Stale drafts return 409.
 
-`POST /v1/daily-plans/{day}/approve` approves a saved nonempty draft against its version. Replaying the approval preserves the approval timestamp. Approved plans cannot be edited in this slice.
+`POST /v1/daily-plans/{day}/approve` approves a saved nonempty draft against its version and updates the planned date and estimate on its open tasks in the same transaction. Existing deadlines stay intact. Replaying the approval preserves the approval timestamp and task versions.
 
 ## AF-031 Today workspace
 
-`GET /v1/home/today` returns the account's current ISO date and time zone, with UTC as the fallback. The response includes the saved plan for that date or `null`, and up to 50 tasks due on that local date. Tasks are ordered by due time and ID. Deleted tasks are excluded from both sections. `hasMoreDueTasks` indicates whether the task list has additional records. The view supports the existing expected-account check.
+`GET /v1/home/today` returns the account's current ISO date and time zone, with UTC as the fallback. The response includes its saved plan or `null`, up to 50 tasks due on that local date, and up to 50 planned tasks for the date. A task can appear in both lists. Deleted tasks are excluded. `hasMoreDueTasks` indicates additional due records. The view supports the expected-account check.
 
 ## AF-032 internal calendar
 
 Authenticated `GET /v1/events?day=YYYY-MM-DD` returns time blocks overlapping that local date in the account's time zone. UTC is the fallback. The schedule orders blocks by start, end, and ID. Each block has an independent interval and an optional linked task.
+
+`weekOf=YYYY-MM-DD` returns the local Monday-to-Sunday week and `monthOf=YYYY-MM-DD` returns the local calendar month. Each response includes `startDay`, `timezone` and a `days` array of day records. Events that cross midnight appear in each day they overlap. Events use a `source` of `WORK` or `PERSONAL` and a `kind` of `BLOCK`, `MEETING` or `APPOINTMENT`. Creates default to `PERSONAL` and `BLOCK`.
+
+`PUT /v1/events/{id}/completion` accepts `{ "completed": true }` or `false` with `occurrenceDay` required for recurring events. Writes are idempotent. Check-offs leave linked tasks independent. `GET /v1/events/agenda-history?period=week&day=YYYY-MM-DD` returns daily counts for the selected week. Use `period=month` for the selected month.
 
 `POST /v1/events` accepts a client-generated ID, title, start, end, and optional task ID. A new block returns 201 and an exact create replay returns 200. `GET /v1/events/{id}` retrieves an owned block. Pass the quoted block version in `If-Match` with `PATCH` or `DELETE`. Moving or deleting a block leaves the linked task's state and completion unchanged.
 

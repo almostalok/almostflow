@@ -4253,6 +4253,13 @@ test(
       }),
       200,
     );
+    const plannedFuture = await data(
+      await request("/tasks/" + futureHigh.id, owner),
+      200,
+    );
+    assert.equal(plannedFuture.plannedDay, day);
+    assert.equal(plannedFuture.estimatedMinutes, 43);
+    assert.equal(plannedFuture.dueAt, futureHigh.dueAt);
     const taskStates = async () =>
       (
         await pool.query(
@@ -4297,7 +4304,7 @@ test(
     );
     assert.deepEqual(
       created.items,
-      [revised, overdue, dueLow, undated, futureHigh].map((task, i) => ({
+      [revised, overdue, dueLow, undated, plannedFuture].map((task, i) => ({
         taskId: task.id,
         title: task.title,
         taskVersion: task.version,

@@ -6,6 +6,7 @@
   "exports": {
     ".": "./dist/identity.js",
     "./execution": "./dist/execution.js",
+    "./planner": "./dist/planner.js",
     "./goals": "./dist/goals.js",
     "./analytics": "./dist/analytics.js",
     "./health": "./dist/health.js",

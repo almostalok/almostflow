@@ -33,6 +33,7 @@ type CreationRow<K extends Resource> = Row<K> & {
 export interface PageOptions {
   limit: number;
   cursor?: { createdAt: string; id: string };
+  planned?: string;
 }
 
 const metadata =
@@ -40,11 +41,20 @@ const metadata =
 const columns = {
   Project: metadata + ', "targetAt"',
   Task:
-    metadata + ', "projectId", "dueAt", "priority", "status", "completedAt"',
+    metadata +
+    ', "projectId", "dueAt", "priority", "status", "completedAt", to_char("plannedDay", \'YYYY-MM-DD\') AS "plannedDay", "estimatedMinutes"',
 };
 const relations = {
   Project: ["title", "description", "targetAt"],
-  Task: ["title", "description", "projectId", "dueAt", "priority"],
+  Task: [
+    "title",
+    "description",
+    "projectId",
+    "dueAt",
+    "priority",
+    "plannedDay",
+    "estimatedMinutes",
+  ],
 } as const;
 
 function serialize<K extends Resource>(row: Row<K>): Output[K] {
@@ -119,16 +129,25 @@ export class ExecutionStore {
     userId: string,
     options: PageOptions,
   ): Promise<ExecutionPage<Output[K]>> {
+    const filters = options.planned === undefined ? [] : [options.planned];
+    const plannedFilter =
+      options.planned === "inbox"
+        ? "AND $5::text = 'inbox' AND \"plannedDay\" IS NULL AND \"status\" = 'OPEN'"
+        : options.planned
+          ? 'AND "plannedDay" = $5::date'
+          : "";
     const result = await this.pool.query<Row<K>>(
       `SELECT ${columns[resource]} FROM "${resource}"
        WHERE "userId" = $1 AND "deletedAt" IS NULL
        AND ($2::timestamptz IS NULL OR ("createdAt", "id") > ($2::timestamptz, $3::uuid))
+       ${plannedFilter}
        ORDER BY "createdAt", "id" LIMIT $4`,
       [
         userId,
         options.cursor?.createdAt ?? null,
         options.cursor?.id ?? null,
         options.limit + 1,
+        ...filters,
       ],
     );
     const items = result.rows.slice(0, options.limit).map(serialize<K>);
@@ -173,6 +192,8 @@ export class ExecutionStore {
         input.projectId ?? null,
         input.dueAt ?? null,
         input.priority,
+        input.plannedDay ?? null,
+        input.estimatedMinutes ?? null,
       ],
       input.projectId,
     );
@@ -182,11 +203,16 @@ export class ExecutionStore {
     resource: K,
     userId: string,
     id: string,
-    values: (string | null)[],
+    values: (string | number | null)[],
     projectId?: string | null,
   ): Promise<{ record: Output[K]; created: boolean }> {
+    // Keep queued creates from older clients identical after the schema upgrade.
+    const original =
+      resource === "Task" && values.slice(5).every((value) => value === null)
+        ? values.slice(0, 5)
+        : values;
     const fingerprint = createHash("sha256")
-      .update(JSON.stringify(values))
+      .update(JSON.stringify(original))
       .digest("hex");
     return transaction(this.pool, async (client) => {
       const existing = await this.findCreation(client, resource, userId, id);
@@ -276,8 +302,9 @@ export class ExecutionStore {
       if (projectId) await this.requireProject(client, userId, projectId);
 
       const updates: string[] = [];
-      const values: (string | null)[] = [userId, id];
-      const allowed: Record<string, string | null | undefined> = changes;
+      const values: (string | number | null)[] = [userId, id];
+      const allowed: Record<string, string | number | null | undefined> =
+        changes;
       for (const field of relations[resource]) {
         const value = allowed[field];
         if (value === undefined) continue;
@@ -351,4 +378,17 @@ export class ExecutionStore {
     );
     return mustExist(result.rows[0]);
   }
+}
+
+export async function readPlannedTasks(
+  client: PoolClient,
+  owner: string,
+  day: string,
+) {
+  const { rows } = await client.query<Row<"Task">>(
+    `SELECT ${columns.Task} FROM "Task" WHERE "userId" = $1 AND "plannedDay" = $2::date
+      AND "deletedAt" IS NULL ORDER BY "createdAt", "id" LIMIT $3`,
+    [owner, day, TODAY_TASK_LIMIT],
+  );
+  return rows.map(serialize<"Task">);
 }

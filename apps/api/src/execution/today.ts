@@ -10,7 +10,7 @@ import { DATABASE_POOL, transaction } from "../database.js";
 import { seriesLocalDay } from "./calendar-recurrence.js";
 import { requireExpectedOwner } from "./controller.js";
 import { readDailyPlan } from "./plans.js";
-import { readDueTasks } from "./store.js";
+import { readDueTasks, readPlannedTasks } from "./store.js";
 
 @Controller("v1/home")
 export class TodayController {
@@ -39,7 +39,10 @@ export class TodayController {
         day,
         timezone,
       );
-      return { data: { day, timezone, plan, dueTasks, hasMoreDueTasks } };
+      const plannedTasks = await readPlannedTasks(client, user.id, day);
+      return {
+        data: { day, timezone, plan, dueTasks, plannedTasks, hasMoreDueTasks },
+      };
     });
   }
 }

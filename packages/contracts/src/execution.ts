@@ -7,6 +7,9 @@ const time = z.iso
 const title = z.string().trim().min(1).max(200);
 const description = z.string().max(10_000).nullable();
 const taskPriority = z.enum(["LOW", "NORMAL", "HIGH"]);
+export const planDateSchema = z.iso
+  .date()
+  .refine((day) => !day.startsWith("0000"));
 
 const projectFields = {
   title,
@@ -18,6 +21,8 @@ const taskFields = {
   description,
   projectId: id.nullable(),
   dueAt: time.nullable(),
+  plannedDay: planDateSchema.nullable(),
+  estimatedMinutes: z.int().min(1).max(1440).nullable(),
   priority: taskPriority,
 };
 
@@ -33,6 +38,8 @@ export const taskCreateSchema = z.strictObject({
   description: description.optional(),
   projectId: taskFields.projectId.optional(),
   dueAt: taskFields.dueAt.optional(),
+  plannedDay: taskFields.plannedDay.optional(),
+  estimatedMinutes: taskFields.estimatedMinutes.optional(),
   priority: taskPriority.default("NORMAL"),
 });
 export const projectUpdateSchema = z
@@ -86,16 +93,16 @@ export const focusStartSchema = z.strictObject({
   taskId: id.nullable().default(null),
 });
 
-export const planDateSchema = z.iso
-  .date()
-  .refine((day) => !day.startsWith("0000"));
-
 const blockInstant = time.refine((value) => /^(?!0000)\d{4}-/.test(value));
+const calendarSource = z.enum(["WORK", "PERSONAL"]);
+const calendarKind = z.enum(["BLOCK", "MEETING", "APPOINTMENT"]);
 const blockFields = {
   title: title.refine((value) => !value.includes("\0")),
   taskId: id.nullable(),
   startsAt: blockInstant,
   endsAt: blockInstant,
+  source: calendarSource,
+  kind: calendarKind,
 };
 const blockInOrder = ({
   startsAt,
@@ -116,6 +123,8 @@ export const timeBlockCreateSchema = z
     ...blockFields,
     id,
     taskId: blockFields.taskId.optional(),
+    source: calendarSource.optional(),
+    kind: calendarKind.optional(),
     repeat: repeatRuleSchema.optional(),
   })
   .refine(blockInOrder);
@@ -131,6 +140,7 @@ export const calendarEventRecordSchema = z
     ...blockFields,
     id,
     version: recordMetadata.version,
+    completed: z.boolean(),
     recurrence: z
       .strictObject({
         day: planDateSchema,
@@ -148,6 +158,22 @@ export const calendarDayRecordSchema = z.strictObject({
   timezone: z.string().min(1),
   items: z.array(calendarEventRecordSchema),
 });
+
+export const calendarRangeRecordSchema = z.strictObject({
+  startDay: planDateSchema,
+  timezone: z.string().min(1),
+  days: z.array(calendarDayRecordSchema).max(31),
+});
+export const agendaCompletionSchema = z.strictObject({
+  occurrenceDay: planDateSchema.optional(),
+  completed: z.boolean(),
+});
+export type CalendarRangeRecord = z.output<typeof calendarRangeRecordSchema>;
+export type AgendaHistory = {
+  startDay: string;
+  endDay: string;
+  days: { day: string; completed: number }[];
+};
 
 export type TimeBlockCreate = z.output<typeof timeBlockCreateSchema>;
 export type TimeBlockUpdate = z.output<typeof timeBlockUpdateSchema>;
@@ -190,6 +216,7 @@ export const todayRecordSchema = z.strictObject({
   timezone: z.string().min(1),
   plan: dailyPlanRecordSchema.nullable(),
   dueTasks: z.array(taskRecordSchema).max(50),
+  plannedTasks: z.array(taskRecordSchema).max(50),
   hasMoreDueTasks: z.boolean(),
 });
 export type DailyPlanRecord = z.output<typeof dailyPlanRecordSchema>;

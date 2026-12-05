@@ -183,6 +183,8 @@ model Task {
   title               String
   description         String?
   dueAt               DateTime?               @db.Timestamptz(3)
+  plannedDay          DateTime?               @db.Date
+  estimatedMinutes    Int?
   priority            TaskPriority            @default(NORMAL)
   status              TaskStatus              @default(OPEN)
   completedAt         DateTime?               @db.Timestamptz(3)
@@ -199,6 +201,7 @@ model Task {
   @@index([userId, projectId])
   @@index([userId, completedAt])
   @@index([userId, dueAt, id])
+  @@index([userId, plannedDay, id])
 }
 
 model TimeBlock {
@@ -206,10 +209,13 @@ model TimeBlock {
   recurrenceTimezone  String?
   recurrenceUntil     DateTime?            @db.Date
   exceptions          TimeBlockException[]
+  completions         TimeBlockCompletion[]
   userId              String               @db.Uuid
   id                  String               @db.Uuid
   taskId              String?              @db.Uuid
   title               String
+  source              String               @default("PERSONAL")
+  kind                String               @default("BLOCK")
   startsAt            DateTime             @db.Timestamptz(3)
   endsAt              DateTime             @db.Timestamptz(3)
   createdAt           DateTime             @default(now()) @db.Timestamptz(3)
@@ -231,6 +237,8 @@ model TimeBlockException {
   originalDay DateTime  @db.Date
   cancelled   Boolean   @default(false)
   title       String?
+  source      String?
+  kind        String?
   taskId      String?   @db.Uuid
   startsAt    DateTime? @db.Timestamptz(3)
   endsAt      DateTime? @db.Timestamptz(3)
@@ -241,6 +249,18 @@ model TimeBlockException {
   @@id([userId, blockId, originalDay])
   @@index([userId, startsAt, endsAt])
   @@index([userId, taskId])
+}
+
+model TimeBlockCompletion {
+  userId        String    @db.Uuid
+  blockId       String    @db.Uuid
+  occurrenceKey String
+  scheduledDay  DateTime  @db.Date
+  completedAt   DateTime  @default(now()) @db.Timestamptz(3)
+  block         TimeBlock @relation(fields: [userId, blockId], references: [userId, id], onDelete: Cascade)
+
+  @@id([userId, blockId, occurrenceKey])
+  @@index([userId, scheduledDay])
 }
 
 model GoogleCalendarConnection {

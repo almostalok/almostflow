@@ -18,6 +18,7 @@ import {
   projectUpdateSchema,
   taskCreateSchema,
   taskUpdateSchema,
+  planDateSchema,
 } from "@almostflow/contracts/execution";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { AUTH_CONFIG } from "../auth/controller.js";
@@ -206,7 +207,14 @@ export class TaskController {
   ) {
     const { user } = await this.auth.authenticated(request);
     requireExpectedOwner(request, user.id);
-    return { data: await this.store.list("Task", user.id, readPage(query)) };
+    const { planned, ...page } = query;
+    const day = planDateSchema.optional().safeParse(planned);
+    if (planned !== "inbox" && !day.success) throw invalidRequest();
+    const options = {
+      ...readPage(page),
+      planned: planned === "inbox" ? planned : day.data,
+    };
+    return { data: await this.store.list("Task", user.id, options) };
   }
 
   @Get(":id")
