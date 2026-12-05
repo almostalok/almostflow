@@ -7,9 +7,12 @@ import { Icon } from "./ui-icon";
 import { WorkspaceMenu } from "./workspace-menu";
 import { workspaceGroups } from "./workspace-pages";
 import { api, session } from "./identity-api";
+import { enqueueTask } from "./tasks/task-outbox";
 import styles from "./workspace-dock.module.css";
 
 export const captureSavedEvent = "almostflow:capture-saved";
+export const workspaceMenuEvent = "almostflow:open-menu";
+export const workspaceAccountEvent = "almostflow:verified-account";
 export type CaptureRecord = { owner: string; kind: "Task" | "Note" };
 function Dock({ path }: { path: string }) {
   const [panel, setPanel] = useState<"capture" | "more" | null>(null);
@@ -20,10 +23,24 @@ function Dock({ path }: { path: string }) {
   const [signedOut, setSignedOut] = useState(false);
   const attempt = useRef<{ id: string; owner: string } | null>(null);
   const captureOwner = useRef<string | null>(null);
+  const verifiedOwner = useRef<string | null>(null);
   const ownerLookup = useRef<Promise<void> | null>(null);
   const captureButton = useRef<HTMLButtonElement>(null);
   const moreButton = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const openMenu = () => setPanel("more");
+    const remember = (event: Event) => {
+      verifiedOwner.current = (event as CustomEvent<string | null>).detail;
+    };
+    window.addEventListener(workspaceMenuEvent, openMenu);
+    window.addEventListener(workspaceAccountEvent, remember);
+    return () => {
+      window.removeEventListener(workspaceMenuEvent, openMenu);
+      window.removeEventListener(workspaceAccountEvent, remember);
+    };
+  }, []);
 
   useEffect(() => {
     setPanel(null);
@@ -70,6 +87,7 @@ function Dock({ path }: { path: string }) {
     if (next === "capture" && !captureOwner.current && !ownerLookup.current)
       ownerLookup.current = session()
         .then((account) => {
+          verifiedOwner.current = account?.id ?? null;
           if (account) captureOwner.current = account.id;
         })
         .catch(() => {})
@@ -84,6 +102,20 @@ function Dock({ path }: { path: string }) {
     moreButton.current?.focus();
   }
 
+  function saved(owner: string, message: string) {
+    window.dispatchEvent(
+      new CustomEvent<CaptureRecord>(captureSavedEvent, {
+        detail: { owner, kind },
+      }),
+    );
+    attempt.current = null;
+    captureOwner.current = null;
+    setTitle("");
+    setNotice(message);
+    setPanel(null);
+    captureButton.current?.focus();
+  }
+
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const text = title.trim();
@@ -93,7 +125,20 @@ function Dock({ path }: { path: string }) {
     setSignedOut(false);
     try {
       await ownerLookup.current;
+      const offlineOwner = captureOwner.current ?? verifiedOwner.current;
+      if (kind === "Task" && !navigator.onLine && offlineOwner) {
+        const id = attempt.current?.id ?? crypto.randomUUID();
+        await enqueueTask({
+          owner: offlineOwner,
+          operationId: id,
+          taskId: id,
+          body: { id, title: text, projectId: null, priority: "NORMAL" },
+        });
+        saved(offlineOwner, "Task saved on this device. Waiting to sync.");
+        return;
+      }
       const account = await session();
+      verifiedOwner.current = account?.id ?? null;
       if (
         !account ||
         (captureOwner.current && captureOwner.current !== account.id) ||
@@ -119,17 +164,7 @@ function Dock({ path }: { path: string }) {
         }),
       });
       if (!response.ok) throw new Error("Capture failed");
-      window.dispatchEvent(
-        new CustomEvent<CaptureRecord>(captureSavedEvent, {
-          detail: { owner: account.id, kind },
-        }),
-      );
-      attempt.current = null;
-      captureOwner.current = null;
-      setTitle("");
-      setNotice(kind + " saved.");
-      setPanel(null);
-      captureButton.current?.focus();
+      saved(account.id, kind + " saved.");
     } catch {
       setNotice("Couldn’t save. Your draft is still here.");
     } finally {

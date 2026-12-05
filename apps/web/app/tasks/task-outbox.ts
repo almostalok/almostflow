@@ -1,3 +1,5 @@
+import { api } from "../identity-api";
+
 type QueuedTask = {
   owner: string;
   operationId: string;
@@ -8,6 +10,8 @@ type QueuedTask = {
     projectId: string | null;
     priority: string;
     dueAt?: string | null;
+    plannedDay?: string | null;
+    estimatedMinutes?: number | null;
   };
 };
 type Entry = QueuedTask & { sequence: number; blocked?: true };
@@ -93,5 +97,29 @@ export async function replayTaskQueue(
       }
       await run("readwrite", (store) => store.delete(entry.sequence));
     }
+  });
+}
+
+export async function syncTasks(owner: string) {
+  await replayTaskQueue(owner, async (entry) => {
+    const response = await api(
+      entry.body
+        ? "/tasks"
+        : "/tasks/" + encodeURIComponent(entry.taskId) + "/complete",
+      {
+        method: "POST",
+        headers: {
+          "X-Almostflow-Account": owner,
+          ...(entry.body && { "Content-Type": "application/json" }),
+        },
+        body: entry.body && JSON.stringify(entry.body),
+      },
+    );
+    if ([400, 404, 409, 422].includes(response.status)) {
+      const result = await response.json().catch(() => undefined);
+      if (result?.error?.code !== "ACCOUNT_CHANGED") return false;
+    }
+    if (!response.ok) throw new Error("Task sync unavailable");
+    return true;
   });
 }

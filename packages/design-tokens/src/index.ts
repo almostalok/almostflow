@@ -85,6 +85,7 @@ export const iconPaths = {
   target:
     "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-5 0a4 4 0 1 1-8 0 4 4 0 0 1 8 0Zm-4 0h.01",
   chart: "M4 4v16h16M8 16v-4m4 4V8m4 8V5",
+  expand: "M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5",
   activity: "M2 10v4m4-7v10m12-10v10m4-7v4M6 12h12",
   food: "M5 3v6a3 3 0 0 0 6 0V3M8 3v18m10-18c-2 1-3 3-3 5v5h4m0-10v18",
   pulse: "M2 12h5l2-5 4 10 2-5h7",

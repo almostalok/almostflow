@@ -19,7 +19,7 @@ import {
   enqueueTask,
   queuedTasks,
   discardBlockedTask,
-  replayTaskQueue,
+  syncTasks,
 } from "./task-outbox";
 
 type Filter = "all" | "open" | "completed";
@@ -64,30 +64,6 @@ async function list<T>(resource: string, owner: string): Promise<T[]> {
     cursor = data.nextCursor;
   } while (cursor);
   return items;
-}
-
-async function syncTasks(owner: string) {
-  await replayTaskQueue(owner, async (entry) => {
-    const response = await api(
-      entry.body
-        ? "/tasks"
-        : `/tasks/${encodeURIComponent(entry.taskId)}/complete`,
-      {
-        method: "POST",
-        headers: {
-          "X-Almostflow-Account": owner,
-          ...(entry.body && { "Content-Type": "application/json" }),
-        },
-        body: entry.body && JSON.stringify(entry.body),
-      },
-    );
-    if ([400, 404, 409, 422].includes(response.status)) {
-      const result = await response.json().catch(() => undefined);
-      if (result?.error?.code !== "ACCOUNT_CHANGED") return false;
-    }
-    if (!response.ok) throw new WorkspaceError(response.status);
-    return true;
-  });
 }
 
 export default function Workspace() {
@@ -305,6 +281,10 @@ export default function Workspace() {
       projectId: fields.get("project") || null,
       priority: fields.get("priority"),
       dueAt,
+      plannedDay: String(fields.get("plannedDay") ?? "") || null,
+      estimatedMinutes: fields.get("estimatedMinutes")
+        ? Number(fields.get("estimatedMinutes"))
+        : null,
     };
     const draftId = taskDraftId ?? crypto.randomUUID();
     if (!editingTask) {
@@ -322,6 +302,8 @@ export default function Workspace() {
           projectId: String(values.projectId || "") || null,
           priority: String(values.priority ?? "NORMAL"),
           dueAt,
+          plannedDay: values.plannedDay,
+          estimatedMinutes: values.estimatedMinutes,
         },
       }).then((saved) => {
         if (!saved) return;
@@ -548,6 +530,29 @@ export default function Workspace() {
                   <span id="task-timezone" className={taskStyles.timezone}>
                     {timezone}
                   </span>
+                  <label htmlFor="task-planned-day">
+                    Planned day · optional
+                  </label>
+                  <input
+                    id="task-planned-day"
+                    type="date"
+                    min="0001-01-01"
+                    name="plannedDay"
+                    defaultValue={editingTask?.plannedDay ?? ""}
+                    onChange={() => setTaskDraftId(undefined)}
+                  />
+                  <label htmlFor="task-estimate">
+                    Estimate in minutes · optional
+                  </label>
+                  <input
+                    id="task-estimate"
+                    type="number"
+                    min={1}
+                    max={1440}
+                    name="estimatedMinutes"
+                    defaultValue={editingTask?.estimatedMinutes ?? ""}
+                    onChange={() => setTaskDraftId(undefined)}
+                  />
                   <div className={styles.controls}>
                     <button
                       className={styles.primary}

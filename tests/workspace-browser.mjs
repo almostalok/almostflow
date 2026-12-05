@@ -99,7 +99,7 @@ try {
   await field("Time zone").fill("Asia/Kolkata");
   await button("Finish setup").click();
   await link("Open workspace").click();
-  await heading("Top 3 priorities").waitFor();
+  await heading("To-do").waitFor();
 
   await page.keyboard.press("Control+k");
   const menu = page.getByRole("dialog", { name: "Go to page" });
@@ -232,15 +232,185 @@ try {
   );
   await dock().getByRole("link", { name: "Today", exact: true }).click();
   await page
-    .getByRole("region", { name: "Today’s other tasks" })
+    .getByRole("region", { name: "To-do" })
     .getByText("Scheduled from the task editor")
     .waitFor();
   console.log(
     "Capture recovery, task search, project filtering, deadline edit, account timezone, Today, and offline replay passed.",
   );
 
-  await button("Start focus").click();
-  await page.waitForURL("**/focus");
+  const homeTodo = page.getByRole("region", { name: "To-do", exact: true });
+  await context.setOffline(true);
+  await homeTodo.getByLabel("Add a task").fill("Planned from Home offline");
+  await homeTodo.getByRole("button", { name: "Add", exact: true }).click();
+  await homeTodo
+    .getByText("Planned from Home offline", { exact: true })
+    .waitFor();
+  await context.setOffline(false);
+  await page.getByText("Tasks synced.", { exact: true }).waitFor();
+  const homeTask = (await read("/tasks?planned=" + day)).items.find(
+    ({ title }) => title === "Planned from Home offline",
+  );
+  assert.equal(homeTask.plannedDay, day);
+  assert.equal(homeTask.dueAt, null);
+  const agenda = page.getByRole("region", { name: "Agenda", exact: true });
+  const homeCalendar = page.getByRole("region", {
+    name: "Calendar",
+    exact: true,
+  });
+  const todoVisibility = async () =>
+    homeTodo.getByText("Planned from Home offline", { exact: true }).waitFor();
+  const write = (path, method, body) =>
+    page.evaluate(
+      async ({ url, method, body }) => {
+        const response = await fetch(url, {
+          credentials: "include",
+          method,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        if (!response.ok)
+          throw new Error(method + " returned " + response.status);
+        return (await response.json()).data;
+      },
+      { url: apiOrigin + "/v1" + path, method, body },
+    );
+  const appointment = await write("/events", "POST", {
+    id: randomUUID(),
+    title: "Pilot appointment",
+    taskId: homeTask.id,
+    kind: "APPOINTMENT",
+    source: "PERSONAL",
+    startsAt: new Date(day + "T15:30:00+05:30").toISOString(),
+    endsAt: new Date(day + "T16:00:00+05:30").toISOString(),
+    repeat: { frequency: "DAILY" },
+  });
+  await page.reload();
+  await homeCalendar.getByText("Pilot appointment", { exact: true }).waitFor();
+  await homeCalendar.getByText(/15:30.*16:00/).waitFor();
+  await agenda
+    .getByRole("checkbox", { name: "Complete Pilot appointment" })
+    .check();
+  await agenda.getByText(/1 of 1 done/).waitFor();
+  await write("/events/" + appointment.id + "/completion", "PUT", {
+    completed: true,
+    occurrenceDay: day,
+  });
+  assert.equal((await read("/tasks/" + homeTask.id)).status, "OPEN");
+  const nextDay = new Date(Date.parse(day + "T00:00:00Z") + 86400000)
+    .toISOString()
+    .slice(0, 10);
+  const nextSchedule = await read("/events?day=" + nextDay);
+  assert.equal(
+    nextSchedule.items.find(({ id }) => id === appointment.id).completed,
+    false,
+  );
+  await button("Weekly review").click();
+  const review = page.getByRole("dialog", { name: "Weekly review" });
+  await review.getByText("1 agenda items completed", { exact: true }).waitFor();
+  await review.getByRole("button", { name: "Month", exact: true }).click();
+  await review.getByText("1 agenda items completed", { exact: true }).waitFor();
+  await review.getByRole("button", { name: "Collapse", exact: true }).click();
+  await agenda
+    .getByRole("checkbox", { name: "Complete Pilot appointment" })
+    .uncheck();
+  await agenda.getByText(/0 of 1 done/).waitFor();
+  assert.ok(
+    (await read("/events/agenda-history?period=week&day=" + day)).days.every(
+      ({ completed }) => completed === 0,
+    ),
+  );
+  if (nextDay.slice(0, 7) !== day.slice(0, 7))
+    await homeCalendar.getByRole("button", { name: "Next month" }).click();
+  await homeCalendar
+    .getByRole("button", {
+      name: new RegExp("^" + Number(nextDay.slice(-2)) + " "),
+    })
+    .click();
+  await agenda
+    .getByRole("checkbox", { name: "Complete Pilot appointment" })
+    .waitFor();
+  await todoVisibility();
+  await button("Expand Agenda").click();
+  await page
+    .getByRole("dialog", { name: "Agenda", exact: true })
+    .getByRole("button", { name: "Pilot appointment", exact: true })
+    .click();
+  await button("Collapse").click();
+  assert.equal(
+    await button("Expand Agenda").evaluate(
+      (node) => node === document.activeElement,
+    ),
+    true,
+  );
+  await button("Expand Calendar").click();
+  const calendar = page.getByRole("dialog", { name: "Calendar", exact: true });
+  await calendar.getByRole("button", { name: "Schedule", exact: true }).click();
+  await calendar
+    .getByRole("button", { name: /Pilot appointment/ })
+    .first()
+    .waitFor();
+  await calendar
+    .getByRole("checkbox", { name: "Personal", exact: true })
+    .uncheck();
+  await calendar
+    .getByText("No events for these calendar sources this week.")
+    .waitFor();
+  await calendar
+    .getByRole("button", { name: "Add block", exact: true })
+    .click();
+  const editor = page.getByRole("dialog", {
+    name: "New time block",
+    exact: true,
+  });
+  await editor.getByLabel("Title", { exact: true }).fill("Work meeting");
+  await editor.getByLabel("Calendar", { exact: true }).selectOption("WORK");
+  await editor
+    .getByLabel("Event type", { exact: true })
+    .selectOption("MEETING");
+  await editor
+    .getByRole("button", { name: "Add time block", exact: true })
+    .click();
+  await calendar.getByRole("button", { name: /Work meeting/ }).waitFor();
+  await calendar.getByRole("button", { name: "Week", exact: true }).click();
+  await calendar.getByRole("button", { name: /Work meeting/ }).waitFor();
+  await calendar.getByRole("button", { name: "Collapse", exact: true }).click();
+  await button("Expand To-do").click();
+  const todo = page.getByRole("dialog", { name: "To-do", exact: true });
+  await todo
+    .getByRole("button", {
+      name: "Plan Planned from Home offline",
+      exact: true,
+    })
+    .click();
+  await todo.getByRole("button", { name: "Tomorrow", exact: true }).click();
+  await todo.getByText("Task scheduled for " + nextDay + ".").waitFor();
+  assert.equal((await read("/tasks/" + homeTask.id)).dueAt, null);
+  assert.equal((await read("/tasks/" + homeTask.id)).plannedDay, nextDay);
+  await todo.getByLabel("Estimate (min)").fill("45");
+  await todo.getByRole("button", { name: "Save estimate" }).click();
+  await todo.getByText("Estimate saved.").waitFor();
+  await todo.getByRole("button", { name: "Find a slot", exact: true }).click();
+  await todo
+    .getByRole("button", { name: "Reserve a slot", exact: true })
+    .click();
+  await todo.getByText("Time block reserved.").waitFor();
+  const scheduled = (await read("/events?day=" + nextDay)).items.filter(
+    ({ taskId }) => taskId === homeTask.id,
+  );
+  assert.equal(scheduled.length, 2);
+  const reserved = scheduled.find(({ id }) => id !== appointment.id);
+  assert.equal(
+    Date.parse(reserved.endsAt) - Date.parse(reserved.startsAt),
+    45 * 60000,
+  );
+  await todo.getByRole("button", { name: "Collapse", exact: true }).click();
+  console.log(
+    "Three Home cards, offline capture, calendar selection, event editing, source filters, independent recurrence completion, history, and task scheduling passed.",
+  );
+
+  await go("/focus");
+  await button("Start session").click();
   await page.getByRole("timer", { name: "Elapsed focus time" }).waitFor();
   await button("Stop session").click();
   await button("Start session").waitFor();
