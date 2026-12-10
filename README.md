@@ -2,6 +2,18 @@
 
 Start with [AGENTS.md](AGENTS.md), the [sprint plan](docs/execution/SPRINTS.md), and [AF-000](docs/execution/TICKETS.md).
 
+## Web preview
+
+These screenshots show the running app with sample tasks and events.
+
+### Home
+
+![Almostflow Home with three independently expandable cards for Agenda, Calendar, and To-do](docs/design/screenshots/planner-home-desktop.png)
+
+### Expanded calendar
+
+![Almostflow Calendar's hourly Week view with Work and Personal filters, a meeting, and an appointment](docs/design/screenshots/planner-calendar-expanded.png)
+
 ## Workspace setup
 
 Use Node.js 24 and Corepack. From the repository root, run `corepack enable pnpm` once to put the pinned package manager launcher on PATH. On Windows, you can keep the launcher local to the project using PowerShell:
