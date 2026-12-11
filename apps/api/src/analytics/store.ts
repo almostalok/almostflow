@@ -60,7 +60,7 @@ const reportQuery = `WITH days AS (
   FROM "HabitCheckIn" h JOIN days d ON d.day = h."day"
   WHERE h."userId" = $1 GROUP BY h."day"
 ), focus_counts AS (
-  SELECT w.day, sum(floor(EXTRACT(EPOCH FROM (f."endedAt" - f."startedAt"))))::bigint AS amount
+  SELECT w.day, sum(GREATEST(0, floor(EXTRACT(EPOCH FROM (f."endedAt" - f."startedAt")) - f."pausedMs" / 1000.0)))::bigint AS amount
   FROM windows w JOIN "FocusSession" f
     ON f."userId" = $1 AND f."endedAt" >= w.from_at AND f."endedAt" < w.to_at
   GROUP BY w.day

@@ -45,7 +45,7 @@ const counts = `CROSS JOIN LATERAL (
   WHERE m."userId" = r."userId" AND m."goalId" = r."id" AND m."deletedAt" IS NULL
 ) counts`;
 const selectors = {
-  Goal: `${common}, r."category", counts."milestoneCount", counts."completedMilestoneCount"`,
+  Goal: `${common}, r."category", r."horizon", r."parentGoalId", counts."milestoneCount", counts."completedMilestoneCount"`,
   GoalMilestone: `${common}, r."goalId", r."position"`,
 };
 const scopes = {
@@ -53,15 +53,19 @@ const scopes = {
   GoalMilestone: 'r."userId" = $1 AND r."goalId" = $2 AND r."id" = $3',
 };
 const editable = {
-  Goal: ["title", "category", "targetDate"],
+  Goal: ["title", "category", "targetDate", "horizon", "parentGoalId"],
   GoalMilestone: ["title", "targetDate"],
 } as const;
 
 function serialize<K extends Resource>(row: RecordRow<K>): Records[K] {
-  return {
+  const data = {
     ...row,
     completedAt: row.completedAt?.toISOString() ?? null,
   } as Records[K];
+  if ("horizon" in data && data.horizon === null) delete data.horizon;
+  if ("parentGoalId" in data && data.parentGoalId === null)
+    delete data.parentGoalId;
+  return data;
 }
 
 function missing() {
@@ -82,6 +86,35 @@ function creationConflict() {
 
 function fingerprint(values: (string | null)[]) {
   return createHash("sha256").update(JSON.stringify(values)).digest("hex");
+}
+
+type Horizon = NonNullable<GoalCreate["horizon"]>;
+const ranks: Record<Horizon, number> = { WEEKLY: 1, MONTHLY: 2, YEARLY: 3 };
+const goalTreeLock = (client: PoolClient, owner: string) =>
+  client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 782))", [
+    owner,
+  ]);
+
+async function validateGoalParent(
+  client: PoolClient,
+  key: GoalKey,
+  horizon: Horizon,
+  parentId: string,
+) {
+  const { rows } = await client.query<{ horizon: Horizon | null }>(
+    'SELECT "horizon" FROM "Goal" WHERE "userId" = $1 AND "id" = $2 AND "deletedAt" IS NULL',
+    [key[0], parentId],
+  );
+  if (!rows[0]) throw missing();
+  if (
+    key[1] === parentId ||
+    ranks[rows[0].horizon ?? "MONTHLY"] !== ranks[horizon] + 1
+  )
+    throw authError(
+      409,
+      "GOAL_PERIOD_CONFLICT",
+      "Link this goal to the next longer period.",
+    );
 }
 
 export async function requireParent(
@@ -193,15 +226,44 @@ export class GoalStore {
 
   createGoal(
     owner: string,
-    { id, title, category = null, targetDate = null }: GoalCreate,
+    {
+      id,
+      title,
+      category = null,
+      targetDate = null,
+      horizon = undefined,
+      parentGoalId = null,
+    }: GoalCreate,
   ) {
     const key: GoalKey = [owner, id];
-    const digest = fingerprint([title, category, targetDate]);
+    const digest = fingerprint([
+      title,
+      category,
+      targetDate,
+      ...(horizon ? [horizon] : []),
+      ...(parentGoalId ? ["parent", parentGoalId] : []),
+    ]);
     return transaction(this.pool, async (client) => {
+      await goalTreeLock(client, owner);
+      if (parentGoalId)
+        await validateGoalParent(
+          client,
+          key,
+          horizon ?? "MONTHLY",
+          parentGoalId,
+        );
       const result = await client.query(
-        `INSERT INTO "Goal" ("userId", "id", "title", "category", "targetDate", "creationFingerprint")
-         VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT ("userId", "id") DO NOTHING`,
-        [...key, title, category, targetDate, digest],
+        `INSERT INTO "Goal" ("userId", "id", "title", "category", "targetDate", "creationFingerprint", "horizon", "parentGoalId")
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT ("userId", "id") DO NOTHING`,
+        [
+          ...key,
+          title,
+          category,
+          targetDate,
+          digest,
+          horizon ?? null,
+          parentGoalId,
+        ],
       );
       return this.creationResult(
         client,
@@ -265,6 +327,34 @@ export class GoalStore {
       if (state.deletedAt) throw missing();
       if (state.version !== version) throw changed();
       const fields = input as GoalUpdate;
+      if (
+        resource === "Goal" &&
+        (fields.horizon !== undefined || fields.parentGoalId !== undefined)
+      ) {
+        const goalKey = key as GoalKey;
+        const current = await record(client, "Goal", goalKey);
+        const horizon = fields.horizon ?? current.horizon ?? "MONTHLY";
+        const parent =
+          fields.parentGoalId === undefined
+            ? current.parentGoalId
+            : fields.parentGoalId;
+        if (parent) await validateGoalParent(client, goalKey, horizon, parent);
+        if (
+          fields.horizon &&
+          fields.horizon !== (current.horizon ?? "MONTHLY")
+        ) {
+          const children = await client.query(
+            'SELECT 1 FROM "Goal" WHERE "userId" = $1 AND "parentGoalId" = $2 AND "deletedAt" IS NULL LIMIT 1',
+            goalKey,
+          );
+          if (children.rowCount)
+            throw authError(
+              409,
+              "GOAL_PERIOD_CONFLICT",
+              "Move linked goals before changing this period.",
+            );
+        }
+      }
       const values: (string | null)[] = [...key];
       const assignments: string[] = [];
       for (const field of editable[resource]) {
@@ -313,6 +403,11 @@ export class GoalStore {
         throw missing();
       }
       if (state.version !== version) throw changed();
+      if (resource === "Goal")
+        await client.query(
+          'UPDATE "Goal" SET "parentGoalId" = NULL, "version" = "version" + 1, "updatedAt" = statement_timestamp() WHERE "userId" = $1 AND "parentGoalId" = $2 AND "deletedAt" IS NULL',
+          [key[0], key[1]],
+        );
       await client.query(
         `UPDATE "${resource}" r SET "deletedAt" = statement_timestamp(),
          "updatedAt" = statement_timestamp(), "version" = "version" + 1 WHERE ${scopes[resource]}`,
@@ -329,6 +424,7 @@ export class GoalStore {
     return transaction(this.pool, async (client) => {
       if (resource === "GoalMilestone")
         await requireParent(client, [key[0], key[1]], "UPDATE");
+      else await goalTreeLock(client, key[0]);
       const state = await lockedState(client, resource, key);
       if (!state) throw missing();
       return apply(client, state);

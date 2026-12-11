@@ -19,6 +19,7 @@ import {
 import { CopilotController } from "./copilot/controller.js";
 import { COPILOT_PROVIDER, createCopilotProvider } from "./copilot/provider.js";
 import { AnalyticsController } from "./analytics/controller.js";
+import { PlannerInsightsController } from "./analytics/planner-insights.js";
 import { AnalyticsStore } from "./analytics/store.js";
 import {
   AUTH_CONFIG,
@@ -125,6 +126,7 @@ async function bootstrap(): Promise<void> {
     controllers: [
       HealthController,
       AnalyticsController,
+      PlannerInsightsController,
       AuthController,
       GoogleWebController,
       GoogleNativeController,

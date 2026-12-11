@@ -13,6 +13,8 @@ enum DevicePlatform {
 }
 
 model User {
+  screenUsageDays       ScreenUsageDay[]
+  weeklyResets          WeeklyReset[]
   emailSendConsent      EmailSendConsent?
   emailDrafts           EmailDraft[]
   gmailMetadataConsent  GmailMetadataConsent?
@@ -48,6 +50,29 @@ model User {
   tasks                 Task[]
   habits                DailyHabit[]
   focusSessions         FocusSession[]
+}
+
+model ScreenUsageDay {
+  userId     String   @db.Uuid
+  deviceId   String   @db.Uuid
+  kind       String
+  day        DateTime @db.Date
+  capturedAt DateTime @db.Timestamptz(3)
+  apps       Json
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, kind, deviceId, day])
+  @@index([userId, day])
+}
+
+model WeeklyReset {
+  userId   String   @db.Uuid
+  week     DateTime @db.Date
+  priority String
+  taskIds  String[] @db.Uuid
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, week])
 }
 
 model AuthIdentity {
@@ -207,24 +232,24 @@ model Task {
 model TimeBlock {
   recurrenceFrequency String?
   recurrenceTimezone  String?
-  recurrenceUntil     DateTime?            @db.Date
+  recurrenceUntil     DateTime?             @db.Date
   exceptions          TimeBlockException[]
   completions         TimeBlockCompletion[]
-  userId              String               @db.Uuid
-  id                  String               @db.Uuid
-  taskId              String?              @db.Uuid
+  userId              String                @db.Uuid
+  id                  String                @db.Uuid
+  taskId              String?               @db.Uuid
   title               String
-  source              String               @default("PERSONAL")
-  kind                String               @default("BLOCK")
-  startsAt            DateTime             @db.Timestamptz(3)
-  endsAt              DateTime             @db.Timestamptz(3)
-  createdAt           DateTime             @default(now()) @db.Timestamptz(3)
-  updatedAt           DateTime             @default(now()) @updatedAt @db.Timestamptz(3)
-  deletedAt           DateTime?            @db.Timestamptz(3)
-  version             BigInt               @default(1)
+  source              String                @default("PERSONAL")
+  kind                String                @default("BLOCK")
+  startsAt            DateTime              @db.Timestamptz(3)
+  endsAt              DateTime              @db.Timestamptz(3)
+  createdAt           DateTime              @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime              @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt           DateTime?             @db.Timestamptz(3)
+  version             BigInt                @default(1)
   creationFingerprint String
-  user                User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
-  task                Task?                @relation(fields: [userId, taskId], references: [userId, id], onDelete: NoAction, onUpdate: NoAction)
+  user                User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  task                Task?                 @relation(fields: [userId, taskId], references: [userId, id], onDelete: NoAction, onUpdate: NoAction)
 
   @@id([userId, id])
   @@index([userId, startsAt, endsAt, id])
@@ -303,6 +328,8 @@ model DailyHabit {
   id            String         @db.Uuid
   name          String
   timezone      String
+  scheduledTime String?
+  weekdays      Int[]          @default([1, 2, 3, 4, 5, 6, 7])
   createdAt     DateTime       @default(now()) @db.Timestamptz(3)
   archivedAt    DateTime?      @db.Timestamptz(3)
   user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -331,6 +358,9 @@ model FocusSession {
   taskId        String?   @db.Uuid
   startedAt     DateTime  @default(now()) @db.Timestamptz(3)
   endedAt       DateTime? @db.Timestamptz(3)
+  targetMinutes Int?
+  pausedAt      DateTime? @db.Timestamptz(3)
+  pausedMs      BigInt    @default(0)
   user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   task          Task?     @relation(fields: [userId, taskId], references: [userId, id], onDelete: NoAction, onUpdate: NoAction)
   project       Project?  @relation(fields: [projectUserId, projectId], references: [userId, id])
@@ -392,6 +422,10 @@ model Goal {
   id                   String          @db.Uuid
   title                String
   category             String?
+  horizon              String?
+  parentGoalId         String?         @db.Uuid
+  parent               Goal?           @relation("GoalHierarchy", fields: [userId, parentGoalId], references: [userId, id], onDelete: NoAction, onUpdate: NoAction)
+  children             Goal[]          @relation("GoalHierarchy")
   targetDate           DateTime?       @db.Date
   createdAt            DateTime        @default(now()) @db.Timestamptz(3)
   updatedAt            DateTime        @default(now()) @updatedAt @db.Timestamptz(3)
@@ -406,6 +440,7 @@ model Goal {
   @@id([userId, id])
   @@index([userId, createdAt, id])
   @@index([userId, completedAt])
+  @@index([userId, parentGoalId])
 }
 
 model GoalMilestone {

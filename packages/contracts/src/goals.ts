@@ -9,6 +9,7 @@ const title = z
   .max(200)
   .refine((value) => !value.includes("\0"));
 const targetDate = planDateSchema.nullable();
+export const goalHorizonSchema = z.enum(["WEEKLY", "MONTHLY", "YEARLY"]);
 const category = z
   .string()
   .trim()
@@ -22,10 +23,18 @@ export const goalCreateSchema = z.strictObject({
   title,
   category: category.optional(),
   targetDate: targetDate.optional(),
+  horizon: goalHorizonSchema.optional(),
+  parentGoalId: id.nullable().optional(),
 });
 
 export const goalUpdateSchema = z
-  .strictObject({ title, category, targetDate })
+  .strictObject({
+    title,
+    category,
+    targetDate,
+    horizon: goalHorizonSchema,
+    parentGoalId: id.nullable(),
+  })
   .partial()
   .refine((value) => Object.keys(value).length > 0);
 
@@ -52,6 +61,8 @@ const progressFields = {
 export const goalRecordSchema = z.strictObject({
   ...progressFields,
   category,
+  horizon: goalHorizonSchema.optional(),
+  parentGoalId: id.optional(),
   milestoneCount: z.int().nonnegative(),
   completedMilestoneCount: z.int().nonnegative(),
 });

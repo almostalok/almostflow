@@ -132,13 +132,23 @@ Tasks begin `OPEN`. Set priority to `LOW`, `NORMAL`, or `HIGH`. `POST /v1/tasks/
 
 Send `{ "day": "YYYY-MM-DD" }` to `PUT /v1/habits/{id}/check-in` using the date returned by the list. The first request for that date records a check-in, and retries return the existing record. A stale date without a saved check-in returns 409 so a retry never creates a check-in for the following day. History is available at `GET /v1/habits/{id}/check-ins`. `DELETE /v1/habits/{id}` archives the habit and preserves history.
 
-This ticket covers daily check-ins. Custom schedules and measurement targets are outside this daily slice.
+`GET /v1/habits/timetable?from=YYYY-MM-DD&to=YYYY-MM-DD` returns the current account's habits, their repeat days, times, and check-offs in a range of up to 31 days. Supply `schedule: { "time": "06:30", "weekdays": [1, 2, 3, 4, 5] }` when creating a habit or send the schedule object to `PUT /v1/habits/{id}/schedule`. Monday is 1. `PUT /v1/habits/{id}/completions/{day}` accepts `{ "completed": true }` or `false`. Future dates cannot be checked off.
 
 ## AF-023 focus sessions
 
 `GET /v1/focus-sessions` returns the active timer and recent sessions for the signed-in account. Start with `POST /v1/focus-sessions` and a client-generated `id`. Include `taskId` to link an owned task, or omit it for an unlinked timer. Each account can have one active timer. Retrying the same start returns the original session.
 
 `POST /v1/focus-sessions/{id}/stop` records the end time and returns the finished session. Retrying stop keeps the original end time and duration. The web timer restores the server’s start time after a reload.
+
+Set `targetMinutes` when starting a timed session. `PUT /v1/focus-sessions/{id}/pause` accepts `{ "paused": true }` or `false`. Pauses persist across reloads and the reported duration excludes paused time.
+
+## Planner insights
+
+`PUT /v1/insights/screen-time` accepts a device's daily report as `{ deviceId, kind, day, capturedAt, apps }`. Use a stable device UUID and a kind of `LAPTOP` or `PHONE`. Each app entry contains its name and usage seconds. The latest report wins for that device and date. `GET /v1/insights/screen-time?from=YYYY-MM-DD&to=YYYY-MM-DD` reads a range of up to 31 days. `DELETE /v1/insights/screen-time/{kind}` erases the account’s reports for a device kind.
+
+`GET /v1/insights/weekly-reset/{week}` returns the saved priority and selected tasks for the week starting Monday. `PUT` accepts `{ priority, taskIds }`. Saving places selected open tasks on the following Monday if that date is today or in the future. Their deadlines stay intact.
+
+Goals accept a `horizon` of `WEEKLY`, `MONTHLY`, or `YEARLY`. Set `parentGoalId` to link a weekly goal to a monthly goal or a monthly goal to a yearly goal from the same account.
 
 ## AF-024 night-before plans
 

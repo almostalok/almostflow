@@ -81,17 +81,43 @@ export interface ExecutionPage<T> {
   nextCursor: string | null;
 }
 
+export const habitScheduleSchema = z.strictObject({
+  time: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
+  weekdays: z
+    .array(z.int().min(1).max(7))
+    .min(1)
+    .max(7)
+    .refine((days) => new Set(days).size === days.length)
+    .transform((days) => days.sort((a, b) => a - b)),
+});
+
 export const dailyHabitCreateSchema = z.strictObject({
   id,
   name: z.string().trim().min(1).max(120),
+  schedule: habitScheduleSchema.optional(),
 });
 
 export const dailyHabitCheckInSchema = z.strictObject({ day: z.iso.date() });
+export const habitCompletionSchema = z.strictObject({ completed: z.boolean() });
+
+export interface HabitTimetable {
+  today: string;
+  items: {
+    id: string;
+    name: string;
+    time: string | null;
+    weekdays: number[];
+    createdDay: string;
+    checkedDays: string[];
+  }[];
+}
 
 export const focusStartSchema = z.strictObject({
   id,
   taskId: id.nullable().default(null),
+  targetMinutes: z.int().min(1).max(240).optional(),
 });
+export const focusPauseSchema = z.strictObject({ paused: z.boolean() });
 
 const blockInstant = time.refine((value) => /^(?!0000)\d{4}-/.test(value));
 const calendarSource = z.enum(["WORK", "PERSONAL"]);
