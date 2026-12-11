@@ -282,7 +282,7 @@ export default function Copilot() {
           <Link href="/today">Today</Link>
           <Link href="/notes">Notes</Link>
           <Link href="/copilot/proposals">Plan proposals</Link>
-          <Link href="/">Account</Link>
+          <Link href="/signin">Account</Link>
         </nav>
       </WorkspaceHeader>
       <div className={styles.content} id="workspace-content" tabIndex={-1}>

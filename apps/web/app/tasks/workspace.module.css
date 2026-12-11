@@ -18,29 +18,12 @@
   gap: 0.75rem;
   border-bottom: 1px solid var(--af-line);
 }
-.header a {
-  color: inherit;
-  text-underline-offset: 0.2em;
-}
-.header .wordmark {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.55rem;
-  font: 720 1.35rem var(--af-font);
-  letter-spacing: -0.05em;
-  text-decoration: none;
-}
-.brandMark {
-  display: grid;
-  place-items: center;
-  width: 1.85rem;
-  height: 1.85rem;
-  border: 1px solid var(--af-line);
-  border-radius: 0.55rem;
-  background: var(--af-raised);
+.header[data-quiet="true"] {
+  min-height: 3.65rem;
+  padding-inline: 1rem;
 }
 .header nav a,
-.header > a:not(.wordmark) {
+.header > a:not(:first-child) {
   color: var(--af-muted);
   font-size: 0.86rem;
   text-decoration: none;
@@ -51,7 +34,7 @@
     color var(--af-motion-fast);
 }
 .header nav a:hover,
-.header > a:not(.wordmark):hover {
+.header > a:not(:first-child):hover {
   color: var(--af-text);
   background: var(--af-raised);
 }

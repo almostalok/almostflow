@@ -1,0 +1,180 @@
+.tabs,
+.heading {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.tabs {
+  border-bottom: 1px solid var(--af-line);
+  margin-block-end: 1.6rem;
+}
+.tabs > button {
+  padding: 0.7rem 0.45rem;
+  color: var(--af-muted);
+  background: none;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  font: 620 1rem var(--af-font);
+  cursor: pointer;
+}
+.tabs > button[aria-pressed="true"] {
+  color: var(--af-text);
+  border-color: var(--af-coral);
+}
+.heading {
+  justify-content: space-between;
+  margin-block-end: 1.25rem;
+}
+.heading h1 {
+  margin: 0;
+}
+.columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+  margin-block-end: 1rem;
+}
+.card {
+  border: 1px solid var(--af-line);
+  border-radius: 0.85rem;
+  background: var(--af-panel);
+  padding: clamp(0.95rem, 2vw, 1.65rem);
+  min-width: 0;
+}
+.card h2 {
+  margin: 0 0 0.7rem;
+  font-size: clamp(1.35rem, 2vw, 2rem);
+}
+.card p {
+  margin: 0.4rem 0;
+}
+.total {
+  font-size: clamp(2.25rem, 3.7vw, 3.8rem);
+  letter-spacing: -0.049em;
+}
+.noData {
+  min-height: 15rem;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  text-align: center;
+  color: var(--af-muted);
+}
+.chart {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0.65rem;
+  padding-block: 0.9rem;
+  height: 11rem;
+}
+.chart > div {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 0.3rem;
+  text-align: center;
+}
+.chart > div > div {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  border-bottom: 1px solid var(--af-line);
+}
+.chart > div span {
+  display: block;
+  width: 82%;
+  background: var(--af-coral);
+  border-radius: 0.21rem 0.21rem 0 0;
+}
+.chart small {
+  color: var(--af-muted);
+}
+.appList,
+.metrics {
+  padding: 0;
+  margin: 0.6rem 0;
+  list-style: none;
+}
+.appList li,
+.metrics div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.85rem;
+  padding: 0.75rem 0.35rem;
+  border-top: 1px solid var(--af-line);
+  overflow-wrap: anywhere;
+}
+.metrics dt {
+  font-weight: 680;
+}
+.metrics dd {
+  margin: 0;
+}
+.expandRow {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  width: 100%;
+  padding: 0.9rem;
+  color: var(--af-text);
+  font: 650 1.1rem var(--af-font);
+  border: 1px solid var(--af-line);
+  border-radius: 0.65rem;
+  background: var(--af-panel);
+  cursor: pointer;
+  margin-block: 0.75rem;
+}
+.expandRow svg:last-child {
+  margin-inline-start: auto;
+}
+.targetForm {
+  display: grid;
+  gap: 0.65rem;
+  margin: 0.8rem 0;
+}
+.targetForm label,
+.priority {
+  display: grid;
+  gap: 0.4rem;
+}
+.carry {
+  border: 0;
+  padding: 0;
+  margin: 1rem 0;
+}
+.carry legend {
+  margin-block-end: 0.5rem;
+  color: var(--af-muted);
+}
+.carry label {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 2rem;
+  overflow-wrap: anywhere;
+}
+.carry input {
+  accent-color: var(--af-coral);
+}
+.capacity {
+  display: flex;
+  gap: 0.65rem;
+  align-items: center;
+  border: 1px solid var(--af-line);
+  border-radius: 0.6rem;
+  padding: 0.6rem;
+  background: var(--af-raised);
+}
+.capacity p {
+  color: var(--af-muted);
+}
+.save {
+  width: 100%;
+  margin-block-start: 1rem;
+}
+@media (max-width: 700px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

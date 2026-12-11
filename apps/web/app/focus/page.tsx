@@ -7,6 +7,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { api, session } from "../identity-api";
 import styles from "../tasks/workspace.module.css";
 import focusStyles from "./focus.module.css";
+import planner from "../planner.module.css";
+import { MatrixClock } from "../today/matrix-clock";
 
 type FocusSession = {
   id: string;
@@ -14,6 +16,9 @@ type FocusSession = {
   startedAt: string;
   endedAt: string | null;
   durationSeconds: number | null;
+  targetMinutes?: number | null;
+  pausedAt?: string | null;
+  pausedMs?: string;
 };
 type Task = { id: string; title: string; status: string };
 
@@ -87,7 +92,7 @@ export default function Focus() {
     return () => window.clearInterval(tick);
   }, [active]);
 
-  async function mutate(path: string, body?: object) {
+  async function mutate(path: string, body?: object, method = "POST") {
     if (!owner || busy) return;
     setNotice("");
     setBusy(true);
@@ -97,7 +102,7 @@ export default function Focus() {
         return;
       }
       const response = await api(path, {
-        method: "POST",
+        method,
         headers: {
           "X-Almostflow-Account": owner,
           ...(body && { "Content-Type": "application/json" }),
@@ -131,14 +136,27 @@ export default function Focus() {
   function start(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const id = draft ?? crypto.randomUUID();
-    const taskId = new FormData(event.currentTarget).get("task") || null;
+    const fields = new FormData(event.currentTarget);
+    const taskId = fields.get("task") || null;
     setDraft(id);
-    void mutate("/focus-sessions", { id, taskId });
+    void mutate("/focus-sessions", {
+      id,
+      taskId,
+      targetMinutes: Number(fields.get("duration")),
+    });
   }
 
   const recent = sessions.filter(({ endedAt }) => endedAt !== null);
   const elapsed = active
-    ? Math.max(0, Math.floor((clock - Date.parse(active.startedAt)) / 1000))
+    ? Math.max(
+        0,
+        Math.floor(
+          ((active.pausedAt ? Date.parse(active.pausedAt) : clock) -
+            Date.parse(active.startedAt) -
+            Number(active.pausedMs ?? 0)) /
+            1000,
+        ),
+      )
     : 0;
   const activeTask = tasks.find(({ id }) => active?.taskId === id);
   const timestamp = new Intl.DateTimeFormat(undefined, {
@@ -146,6 +164,74 @@ export default function Focus() {
     timeStyle: "short",
     timeZone: timezone,
   });
+
+  if (active && signedIn) {
+    const target = active.targetMinutes ?? 25;
+    const remaining = Math.max(0, target * 60 - elapsed);
+    const clock =
+      String(Math.floor(remaining / 60)).padStart(2, "0") +
+      ":" +
+      String(remaining % 60).padStart(2, "0");
+    return (
+      <main className={planner.shell} data-focus-active="true">
+        <WorkspaceHeader quiet>
+          <button
+            type="button"
+            className={planner.quiet}
+            disabled={busy}
+            onClick={() =>
+              void mutate("/focus-sessions/" + active.id + "/stop")
+            }
+          >
+            End session
+          </button>
+        </WorkspaceHeader>
+        <div
+          className={focusStyles.active}
+          id="workspace-content"
+          tabIndex={-1}
+        >
+          <h1>Focus mode</h1>
+          <h2>{activeTask?.title ?? "Focus session"}</h2>
+          <div role="timer" aria-label="Focus time remaining">
+            {clock.length === 5 ? (
+              <MatrixClock value={clock} className={focusStyles.matrix} />
+            ) : (
+              <span className={focusStyles.elapsed}>{clock}</span>
+            )}
+          </div>
+          <p>of {target} min</p>
+          <progress
+            aria-label="Time remaining"
+            max={target * 60}
+            value={remaining}
+          />
+          <button
+            type="button"
+            className={planner.coral}
+            disabled={busy || !remaining}
+            onClick={() =>
+              void mutate(
+                "/focus-sessions/" + active.id + "/pause",
+                { paused: !active.pausedAt },
+                "PUT",
+              )
+            }
+          >
+            {active.pausedAt ? "Resume" : "Pause"}
+          </button>
+          <p role="status">
+            {notice ||
+              (!remaining
+                ? "Time complete"
+                : active.pausedAt
+                  ? "Session paused"
+                  : "Session in progress")}
+          </p>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className={styles.shell}>
@@ -198,49 +284,47 @@ export default function Focus() {
                 </p>
                 {activeTask && <p>{activeTask.title}</p>}
               </div>
-              {active ? (
-                <div className={focusStyles.action}>
+              <form className={styles.form} onSubmit={start}>
+                <label htmlFor="focus-duration">Duration</label>
+                <select
+                  id="focus-duration"
+                  name="duration"
+                  defaultValue={25}
+                  onChange={() => setDraft(undefined)}
+                >
+                  {[15, 25, 45, 60].map((value) => (
+                    <option value={value} key={value}>
+                      {value} min
+                    </option>
+                  ))}
+                </select>
+                <label htmlFor="focus-task">
+                  Link a task <span className={styles.muted}>· optional</span>
+                </label>
+                <select
+                  id="focus-task"
+                  name="task"
+                  onChange={() => setDraft(undefined)}
+                >
+                  <option value="">No task</option>
+                  {tasks
+                    .filter(({ status }) => status === "OPEN")
+                    .map((task) => (
+                      <option value={task.id} key={task.id}>
+                        {task.title}
+                      </option>
+                    ))}
+                </select>
+                <div>
                   <button
                     className={styles.primary}
-                    type="button"
+                    type="submit"
                     disabled={busy}
-                    onClick={() =>
-                      void mutate(`/focus-sessions/${active.id}/stop`)
-                    }
                   >
-                    Stop session
+                    Start session
                   </button>
                 </div>
-              ) : (
-                <form className={styles.form} onSubmit={start}>
-                  <label htmlFor="focus-task">
-                    Link a task <span className={styles.muted}>· optional</span>
-                  </label>
-                  <select
-                    id="focus-task"
-                    name="task"
-                    onChange={() => setDraft(undefined)}
-                  >
-                    <option value="">No task</option>
-                    {tasks
-                      .filter(({ status }) => status === "OPEN")
-                      .map((task) => (
-                        <option value={task.id} key={task.id}>
-                          {task.title}
-                        </option>
-                      ))}
-                  </select>
-                  <div>
-                    <button
-                      className={styles.primary}
-                      type="submit"
-                      disabled={busy}
-                    >
-                      Start session
-                    </button>
-                  </div>
-                </form>
-              )}
+              </form>
             </section>
             <section className={styles.card} aria-label="Recent focus sessions">
               <h2>Recent sessions</h2>

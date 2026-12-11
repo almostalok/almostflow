@@ -496,7 +496,7 @@ export default function Workouts() {
           <Link href="/analytics">Analytics</Link>
           <Link href="/nutrition">Nutrition</Link>
           <Link href="/health">Health logs</Link>
-          <Link href="/">Account</Link>
+          <Link href="/signin">Account</Link>
         </nav>
       </WorkspaceHeader>
       <div className={styles.content} id="workspace-content" tabIndex={-1}>

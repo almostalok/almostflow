@@ -2,6 +2,8 @@
 
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { Icon } from "./ui-icon";
+import { Brand } from "./brand";
+import { WorkspaceLinks } from "./workspace-dock";
 import styles from "./planner.module.css";
 
 export function PlannerDialog({
@@ -9,11 +11,13 @@ export function PlannerDialog({
   onClose,
   wide = true,
   children,
+  workspace = false,
 }: {
   title: string;
   onClose: () => void;
   wide?: boolean;
   children: ReactNode;
+  workspace?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -35,12 +39,18 @@ export function PlannerDialog({
       aria-labelledby={heading}
       className={styles.dialog}
       data-wide={wide}
+      data-workspace={workspace}
       onCancel={(event) => {
         event.preventDefault();
         event.stopPropagation();
         onClose();
       }}
     >
+      {workspace && (
+        <div className={styles.dialogBrand}>
+          <Brand href="/today" label="Almostflow today" />
+        </div>
+      )}
       <header className={styles.dialogHeader}>
         <h2 id={heading}>{title}</h2>
         <button
@@ -54,6 +64,14 @@ export function PlannerDialog({
         </button>
       </header>
       <div className={styles.dialogBody}>{children}</div>
+      {workspace && (
+        <footer className={styles.dialogDock}>
+          <WorkspaceLinks
+            path={title === "Calendar" ? "/calendar" : "/today"}
+            onNavigate={onClose}
+          />
+        </footer>
+      )}
     </dialog>
   );
 }

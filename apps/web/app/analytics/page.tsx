@@ -228,7 +228,7 @@ export default function Analytics() {
         <nav className={workspace.controls} aria-label="Related pages">
           <Link href="/today">Today</Link>
           <Link href="/goals">Goals</Link>
-          <Link href="/">Account</Link>
+          <Link href="/signin">Account</Link>
         </nav>
       </WorkspaceHeader>
       <div className={workspace.content} id="workspace-content" tabIndex={-1}>

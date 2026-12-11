@@ -102,7 +102,7 @@ function ScrollGrid({
     const hour = columns.includes(clock.slice(0, 10))
       ? Number(clock.slice(11, 13))
       : 8;
-    viewport.current?.scrollTo({ top: Math.max(0, hour - 1) * 64 });
+    viewport.current?.scrollTo({ top: Math.max(0, hour - 1) * 48 });
   }, [columns, timezone]);
   useEffect(() => {
     const el = viewport.current;

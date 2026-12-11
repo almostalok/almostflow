@@ -10,10 +10,14 @@ export function WorkspaceMenu({
   path,
   onDismiss,
   onNavigate,
+  onCapture,
+  onCustomize,
 }: {
   path: string;
   onDismiss: () => void;
   onNavigate: () => void;
+  onCapture: () => void;
+  onCustomize?: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const search = useRef<HTMLInputElement>(null);
@@ -149,6 +153,26 @@ export function WorkspaceMenu({
           )}
         </nav>
         <footer className={styles.shortcuts}>
+          <button
+            type="button"
+            onClick={() => {
+              dialog.current?.close();
+              onCapture();
+            }}
+          >
+            <Icon name="add" size={16} /> Quick capture
+          </button>
+          {onCustomize && (
+            <button
+              type="button"
+              onClick={() => {
+                dialog.current?.close();
+                onCustomize();
+              }}
+            >
+              <Icon name="customize" size={16} /> Customize Today
+            </button>
+          )}
           <span>
             <kbd>↑</kbd> <kbd>↓</kbd> Move
           </span>

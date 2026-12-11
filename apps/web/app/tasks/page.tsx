@@ -393,7 +393,7 @@ export default function Workspace() {
           <Link href="/habits">Habits</Link>
           <Link href="/focus">Focus</Link>
           <Link href="/plan">Plan</Link>
-          <Link href="/">Account</Link>
+          <Link href="/signin">Account</Link>
         </nav>
       </WorkspaceHeader>
       <div className={styles.content} id="workspace-content" tabIndex={-1}>

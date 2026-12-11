@@ -8,11 +8,17 @@ These screenshots show the running app with sample tasks and events.
 
 ### Home
 
-![Almostflow Home with three independently expandable cards for Agenda, Calendar, and To-do](docs/design/screenshots/planner-home-desktop.png)
+![Almostflow Home with a timed habit checklist, to-do priorities, calendar, focus timer and water logging](docs/design/screenshots/planner-home-desktop.png)
+
+### Expanded Habits
+
+![Almostflow weekly habit timetable with daily checkboxes and a completion graph](docs/design/screenshots/planner-habits-expanded.png)
 
 ### Expanded calendar
 
 ![Almostflow Calendar's hourly Week view with Work and Personal filters, a meeting, and an appointment](docs/design/screenshots/planner-calendar-expanded.png)
+
+[View all nine planner screenshots](docs/design/screenshots)
 
 ## Workspace setup
 
@@ -61,7 +67,7 @@ Development web origins default to localhost and IPv4 loopback on port 3000. Set
 
 Run the identity integration tests with `IDENTITY_TEST_DATABASE_URL` pointing to a **disposable**, migrated PostgreSQL database on IPv4 loopback. Build the API before running `node --test tests/identity-api.integration.mjs`. The tests create fixture accounts.
 
-The web app serves sign-in at both "/" and "/signin". When developing locally, open it at "http://127.0.0.1:3000" with the API on port 3001. Production builds use a same-origin API by default. Set NEXT_PUBLIC_ALMOSTFLOW_API_ORIGIN at build time for a separate same-site API origin. Enable the Google button with NEXT_PUBLIC_ALMOSTFLOW_GOOGLE_SIGN_IN=true only after configuring the server OAuth client.
+The web app opens the landing page at `/`, sign-in and account settings at `/signin`, and the planner at `/today`. When developing locally, open it at `http://127.0.0.1:3000` with the API on port 3001. Production builds use a same-origin API by default. Set `NEXT_PUBLIC_ALMOSTFLOW_API_ORIGIN` at build time for a separate same-site API origin. Enable the Google button with `NEXT_PUBLIC_ALMOSTFLOW_GOOGLE_SIGN_IN=true` only after configuring the server OAuth client.
 
 ### Mobile identity
 

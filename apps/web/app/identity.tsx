@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { Brand } from "./brand";
 import { api, readAccount, session, type Account } from "./identity-api";
 import styles from "./identity.module.css";
 
@@ -243,212 +244,215 @@ export default function Identity() {
   }
 
   return (
-    <main className={styles.shell}>
-      <aside className={styles.brand}>
-        <h1>almostflow.</h1>
-        <p>Plans, projects, and routines in one place.</p>
-        <div className={styles.art} aria-hidden="true" />
-      </aside>
-      <section
-        className={styles.panel}
-        aria-labelledby="identity-title"
-        aria-busy={pending}
-      >
-        {account && (!account.onboardingCompletedAt || editing) ? (
-          <>
-            {!editing && (
-              <p className={styles.hint}>Step {editName ? 1 : 2} of 2</p>
-            )}
-            <h2 id="identity-title">
-              {!editName ? "Set your time zone" : "What should we call you?"}
-            </h2>
-            <p className={styles.description}>
-              {!editName
-                ? "Your time zone keeps dates and reminders aligned with your day."
-                : "This name appears in your workspace."}
-            </p>
-            <form
-              key={editName ? "name" : "timezone"}
-              className={styles.form}
-              onSubmit={saveProfile}
-            >
-              {!editName ? (
-                <>
-                  <label htmlFor="timezone">Time zone</label>
-                  <input
-                    id="timezone"
-                    name="timezone"
-                    defaultValue={
-                      account.timezone ??
-                      Intl.DateTimeFormat().resolvedOptions().timeZone
-                    }
-                    maxLength={100}
-                    aria-describedby="timezone-help"
-                    required
-                  />
-                  <p id="timezone-help" className={styles.hint}>
-                    Use a time zone such as Asia/Kolkata or UTC.
-                  </p>
-                </>
-              ) : (
-                <>
-                  <label htmlFor="displayName">Display name</label>
-                  <input
-                    id="displayName"
-                    name="displayName"
-                    defaultValue={account.displayName ?? ""}
-                    autoComplete="nickname"
-                    maxLength={80}
-                    required
-                  />
-                </>
+    <div className={styles.shell}>
+      <header className={styles.header}>
+        <Brand />
+      </header>
+      <main className={styles.layout}>
+        <aside className={styles.brand}>
+          <p>Make time for what matters.</p>
+        </aside>
+        <section
+          className={styles.panel}
+          aria-labelledby="identity-title"
+          aria-busy={pending}
+        >
+          {account && (!account.onboardingCompletedAt || editing) ? (
+            <>
+              {!editing && (
+                <p className={styles.hint}>Step {editName ? 1 : 2} of 2</p>
               )}
-              <button
-                type="submit"
-                className={styles.primary}
-                disabled={pending}
+              <h1 id="identity-title">
+                {!editName ? "Set your time zone" : "What should we call you?"}
+              </h1>
+              <p className={styles.description}>
+                {!editName
+                  ? "Your time zone keeps dates and reminders aligned with your day."
+                  : "This name appears in your workspace."}
+              </p>
+              <form
+                key={editName ? "name" : "timezone"}
+                className={styles.form}
+                onSubmit={saveProfile}
               >
-                {editing
-                  ? "Save changes"
-                  : editName
-                    ? "Continue"
-                    : "Finish setup"}
-              </button>
-            </form>
-            <button
-              type="button"
-              className={styles.toggle}
-              disabled={pending}
-              onClick={
-                editing
-                  ? () => {
-                      setEditing(null);
-                      setNotice("");
-                    }
-                  : signOut
-              }
-            >
-              {editing ? "Cancel" : "Sign out"}
-            </button>
-          </>
-        ) : account ? (
-          <>
-            <h2 id="identity-title">
-              {account.displayName
-                ? `Welcome, ${account.displayName}`
-                : "You’re signed in"}
-            </h2>
-            <p className={styles.description}>{account.email}</p>
-            <button
-              type="button"
-              className={styles.toggle}
-              disabled={pending}
-              onClick={() => setEditing("name")}
-            >
-              Edit display name
-            </button>
-            <button
-              type="button"
-              className={styles.toggle}
-              disabled={pending}
-              onClick={() => setEditing("timezone")}
-            >
-              Edit time zone
-            </button>
-            <Link className={styles.toggle} href="/today">
-              Open workspace
-            </Link>
-            <DeviceSessions />
-            <button
-              className={styles.primary}
-              type="button"
-              onClick={signOut}
-              disabled={pending}
-            >
-              Sign out
-            </button>
-          </>
-        ) : (
-          <>
-            <h2 id="identity-title">
-              {mode === "login" ? "Sign in" : "Create your account"}
-            </h2>
-            <p className={styles.description}>
-              {mode === "login"
-                ? "Use your email to access your workspace."
-                : "Use your email to get started."}
-            </p>
-            <form key={mode} className={styles.form} onSubmit={submit}>
-              <label htmlFor="email">Email</label>
-              <input
-                id="email"
-                name="email"
-                type="email"
-                autoComplete="email"
-                maxLength={254}
-                required
-              />
-              <label htmlFor="password">Password</label>
-              <input
-                id="password"
-                name="password"
-                type="password"
-                autoComplete={
-                  mode === "login" ? "current-password" : "new-password"
-                }
-                minLength={mode === "register" ? 12 : 1}
-                maxLength={128}
-                aria-describedby={
-                  mode === "register" ? "password-help" : undefined
-                }
-                required
-              />
-              {mode === "register" && (
-                <span id="password-help" className={styles.hint}>
-                  Use at least 12 characters.
-                </span>
-              )}
+                {!editName ? (
+                  <>
+                    <label htmlFor="timezone">Time zone</label>
+                    <input
+                      id="timezone"
+                      name="timezone"
+                      defaultValue={
+                        account.timezone ??
+                        Intl.DateTimeFormat().resolvedOptions().timeZone
+                      }
+                      maxLength={100}
+                      aria-describedby="timezone-help"
+                      required
+                    />
+                    <p id="timezone-help" className={styles.hint}>
+                      Use a time zone such as Asia/Kolkata or UTC.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <label htmlFor="displayName">Display name</label>
+                    <input
+                      id="displayName"
+                      name="displayName"
+                      defaultValue={account.displayName ?? ""}
+                      autoComplete="nickname"
+                      maxLength={80}
+                      required
+                    />
+                  </>
+                )}
+                <button
+                  type="submit"
+                  className={styles.primary}
+                  disabled={pending}
+                >
+                  {editing
+                    ? "Save changes"
+                    : editName
+                      ? "Continue"
+                      : "Finish setup"}
+                </button>
+              </form>
               <button
-                className={styles.primary}
-                type="submit"
-                disabled={pending}
-              >
-                {pending
-                  ? "Please wait…"
-                  : mode === "login"
-                    ? "Sign in"
-                    : "Create account"}
-              </button>
-            </form>
-            {googleEnabled && (
-              <button
-                className={styles.secondary}
                 type="button"
-                onClick={googleSignIn}
+                className={styles.toggle}
+                disabled={pending}
+                onClick={
+                  editing
+                    ? () => {
+                        setEditing(null);
+                        setNotice("");
+                      }
+                    : signOut
+                }
+              >
+                {editing ? "Cancel" : "Sign out"}
+              </button>
+            </>
+          ) : account ? (
+            <>
+              <h1 id="identity-title">
+                {account.displayName
+                  ? `Welcome, ${account.displayName}`
+                  : "You’re signed in"}
+              </h1>
+              <p className={styles.description}>{account.email}</p>
+              <button
+                type="button"
+                className={styles.toggle}
+                disabled={pending}
+                onClick={() => setEditing("name")}
+              >
+                Edit display name
+              </button>
+              <button
+                type="button"
+                className={styles.toggle}
+                disabled={pending}
+                onClick={() => setEditing("timezone")}
+              >
+                Edit time zone
+              </button>
+              <Link className={styles.toggle} href="/today">
+                Open workspace
+              </Link>
+              <DeviceSessions />
+              <button
+                className={styles.primary}
+                type="button"
+                onClick={signOut}
                 disabled={pending}
               >
-                Continue with Google
+                Sign out
               </button>
-            )}
-            <button
-              className={styles.toggle}
-              type="button"
-              disabled={pending}
-              onClick={() => {
-                setMode(mode === "login" ? "register" : "login");
-                setNotice("");
-              }}
-            >
-              {mode === "login" ? "Create an account" : "Back to sign in"}
-            </button>
-          </>
-        )}
-        {notice && (
-          <p className={styles.notice} role="alert">
-            {notice}
-          </p>
-        )}
-      </section>
-    </main>
+            </>
+          ) : (
+            <>
+              <h1 id="identity-title">
+                {mode === "login" ? "Sign in" : "Create your account"}
+              </h1>
+              <p className={styles.description}>
+                {mode === "login"
+                  ? "Use your email to access your workspace."
+                  : "Use your email to get started."}
+              </p>
+              <form key={mode} className={styles.form} onSubmit={submit}>
+                <label htmlFor="email">Email</label>
+                <input
+                  id="email"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  maxLength={254}
+                  required
+                />
+                <label htmlFor="password">Password</label>
+                <input
+                  id="password"
+                  name="password"
+                  type="password"
+                  autoComplete={
+                    mode === "login" ? "current-password" : "new-password"
+                  }
+                  minLength={mode === "register" ? 12 : 1}
+                  maxLength={128}
+                  aria-describedby={
+                    mode === "register" ? "password-help" : undefined
+                  }
+                  required
+                />
+                {mode === "register" && (
+                  <span id="password-help" className={styles.hint}>
+                    Use at least 12 characters.
+                  </span>
+                )}
+                <button
+                  className={styles.primary}
+                  type="submit"
+                  disabled={pending}
+                >
+                  {pending
+                    ? "Please wait…"
+                    : mode === "login"
+                      ? "Sign in"
+                      : "Create account"}
+                </button>
+              </form>
+              {googleEnabled && (
+                <button
+                  className={styles.secondary}
+                  type="button"
+                  onClick={googleSignIn}
+                  disabled={pending}
+                >
+                  Continue with Google
+                </button>
+              )}
+              <button
+                className={styles.toggle}
+                type="button"
+                disabled={pending}
+                onClick={() => {
+                  setMode(mode === "login" ? "register" : "login");
+                  setNotice("");
+                }}
+              >
+                {mode === "login" ? "Create an account" : "Back to sign in"}
+              </button>
+            </>
+          )}
+          {notice && (
+            <p className={styles.notice} role="alert">
+              {notice}
+            </p>
+          )}
+        </section>
+      </main>
+    </div>
   );
 }

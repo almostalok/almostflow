@@ -26,6 +26,7 @@ const routes = [
   "/focus",
   "/goals",
   "/analytics",
+  "/insights",
   "/notes",
   "/notes/search",
   "/collections",
@@ -84,12 +85,42 @@ try {
           throw new Error(
             "Pilot data request failed with HTTP " + response.status,
           );
-        return (await response.json()).data;
+        return response.status === 204 ? null : (await response.json()).data;
       },
       { url: apiOrigin + "/v1" + path },
     );
 
-  await go("/signin");
+  await go("/");
+  await heading("Make time for what matters.").waitFor();
+  const homeMark = await link("Almostflow home")
+    .locator("svg path")
+    .getAttribute("d");
+  assert.ok(homeMark);
+  const preview = page.getByRole("region", { name: "Planner preview" });
+  await preview
+    .getByRole("img", { name: /Almostflow Home/ })
+    .evaluate((image) => image.decode());
+  if (output) {
+    await mkdir(output, { recursive: true });
+    await page.screenshot({
+      path: join(output, "landing.png"),
+      fullPage: true,
+    });
+  }
+  const calendarPreview = preview.getByRole("button", { name: "Calendar" });
+  await calendarPreview.click();
+  assert.equal(await calendarPreview.getAttribute("aria-pressed"), "true");
+  await preview
+    .getByRole("img", { name: /expanded weekly calendar/ })
+    .evaluate((image) => image.decode());
+  await link("Open Almostflow").click();
+  await heading("Sign in").waitFor();
+  assert.equal(new URL(page.url()).pathname, "/signin");
+  assert.equal(
+    await link("Almostflow home").locator("svg path").getAttribute("d"),
+    homeMark,
+  );
+  if (output) await page.screenshot({ path: join(output, "sign-in.png") });
   await button("Create an account").click();
   await field("Email").fill("workspace-qa-" + randomUUID() + "@example.com");
   await field("Password").fill(randomUUID());
@@ -100,6 +131,13 @@ try {
   await button("Finish setup").click();
   await link("Open workspace").click();
   await heading("To-do").waitFor();
+  assert.equal(
+    await link("Almostflow today").locator("svg path").getAttribute("d"),
+    homeMark,
+  );
+  console.log(
+    "Landing preview, sign-in navigation, and shared workspace logo passed.",
+  );
 
   await page.keyboard.press("Control+k");
   const menu = page.getByRole("dialog", { name: "Go to page" });
@@ -131,12 +169,13 @@ try {
   await page.keyboard.press("Enter");
   await page.waitForURL("**/health");
   await heading("Health logs").waitFor();
-  await button("More").click();
+  await link("Skip to content").focus();
+  await page.keyboard.press("Control+k");
   await finder.fill("not-a-workspace-page");
   await page.getByText("No pages match that search.").waitFor();
   await page.keyboard.press("Escape");
   assert.equal(
-    await button("More").evaluate(
+    await link("Skip to content").evaluate(
       (element) => element === document.activeElement,
     ),
     true,
@@ -154,12 +193,15 @@ try {
   );
 
   await page.route("**/v1/me", (route) => route.abort(), { times: 1 });
-  await button("Quick capture").click();
+  await page.keyboard.press("Control+k");
+  await menu.getByRole("button", { name: "Quick capture" }).click();
   await field("What’s on your mind?").fill("A capture draft that follows me");
   await page.keyboard.press("Escape");
-  await dock().getByRole("link", { name: "Tasks", exact: true }).click();
+  await page.keyboard.press("Control+k");
+  await menu.getByRole("link", { name: "Tasks", exact: true }).click();
   await page.waitForURL("**/tasks");
-  await button("Quick capture").click();
+  await page.keyboard.press("Control+k");
+  await menu.getByRole("button", { name: "Quick capture" }).click();
   assert.equal(
     await field("What’s on your mind?").inputValue(),
     "A capture draft that follows me",
@@ -253,7 +295,7 @@ try {
   );
   assert.equal(homeTask.plannedDay, day);
   assert.equal(homeTask.dueAt, null);
-  const agenda = page.getByRole("region", { name: "Agenda", exact: true });
+  const habits = page.getByRole("region", { name: "Habits", exact: true });
   const homeCalendar = page.getByRole("region", {
     name: "Calendar",
     exact: true,
@@ -271,7 +313,7 @@ try {
         });
         if (!response.ok)
           throw new Error(method + " returned " + response.status);
-        return (await response.json()).data;
+        return response.status === 204 ? null : (await response.json()).data;
       },
       { url: apiOrigin + "/v1" + path, method, body },
     );
@@ -287,11 +329,7 @@ try {
   });
   await page.reload();
   await homeCalendar.getByText("Pilot appointment", { exact: true }).waitFor();
-  await homeCalendar.getByText(/15:30.*16:00/).waitFor();
-  await agenda
-    .getByRole("checkbox", { name: "Complete Pilot appointment" })
-    .check();
-  await agenda.getByText(/1 of 1 done/).waitFor();
+  await homeCalendar.getByText("15:30", { exact: true }).waitFor();
   await write("/events/" + appointment.id + "/completion", "PUT", {
     completed: true,
     occurrenceDay: day,
@@ -305,16 +343,19 @@ try {
     nextSchedule.items.find(({ id }) => id === appointment.id).completed,
     false,
   );
-  await button("Weekly review").click();
-  const review = page.getByRole("dialog", { name: "Weekly review" });
-  await review.getByText("1 agenda items completed", { exact: true }).waitFor();
-  await review.getByRole("button", { name: "Month", exact: true }).click();
-  await review.getByText("1 agenda items completed", { exact: true }).waitFor();
-  await review.getByRole("button", { name: "Collapse", exact: true }).click();
-  await agenda
-    .getByRole("checkbox", { name: "Complete Pilot appointment" })
-    .uncheck();
-  await agenda.getByText(/0 of 1 done/).waitFor();
+  for (const period of ["week", "month"]) {
+    const report = await read(
+      "/events/agenda-history?period=" + period + "&day=" + day,
+    );
+    assert.equal(
+      report.days.reduce((total, entry) => total + entry.completed, 0),
+      1,
+    );
+  }
+  await write("/events/" + appointment.id + "/completion", "PUT", {
+    completed: false,
+    occurrenceDay: day,
+  });
   assert.ok(
     (await read("/events/agenda-history?period=week&day=" + day)).days.every(
       ({ completed }) => completed === 0,
@@ -327,22 +368,61 @@ try {
       name: new RegExp("^" + Number(nextDay.slice(-2)) + " "),
     })
     .click();
-  await agenda
-    .getByRole("checkbox", { name: "Complete Pilot appointment" })
-    .waitFor();
+  await homeCalendar.getByText("Pilot appointment", { exact: true }).waitFor();
   await todoVisibility();
-  await button("Expand Agenda").click();
-  await page
-    .getByRole("dialog", { name: "Agenda", exact: true })
-    .getByRole("button", { name: "Pilot appointment", exact: true })
+  await button("Expand Habits").click();
+  const timetable = page.getByRole("dialog", { name: "Habits", exact: true });
+  await timetable
+    .getByRole("button", { name: "Add habit", exact: true })
     .click();
-  await button("Collapse").click();
+  const habitEditor = page.getByRole("dialog", {
+    name: "Add habit",
+    exact: true,
+  });
+  await habitEditor.getByLabel("Name").fill("Morning water");
+  await habitEditor.getByLabel("Time").fill("06:30");
+  const isoWeekday = new Date(day + "T00:00:00Z").getUTCDay() || 7;
+  if (isoWeekday > 5)
+    await habitEditor.getByLabel(isoWeekday === 6 ? "Sat" : "Sun").check();
+  await habitEditor.getByRole("button", { name: "Create habit" }).click();
+  await habitEditor.waitFor({ state: "hidden" });
+  const when = new Intl.DateTimeFormat("en-GB", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(day + "T00:00:00Z"));
+  await timetable
+    .getByRole("checkbox", {
+      name: "Complete Morning water " + when,
+      exact: true,
+    })
+    .check();
+  await timetable.getByText("1 of 1 done", { exact: true }).waitFor();
+  await timetable
+    .getByRole("button", { name: "View habit history", exact: true })
+    .click();
+  await timetable
+    .getByRole("button", { name: "Month", exact: true, pressed: true })
+    .waitFor();
+  await timetable
+    .getByRole("button", { name: "Collapse", exact: true })
+    .click();
+  await habits
+    .getByRole("checkbox", { name: "Complete Morning water", exact: true })
+    .waitFor();
   assert.equal(
-    await button("Expand Agenda").evaluate(
-      (node) => node === document.activeElement,
-    ),
+    await habits
+      .getByRole("checkbox", { name: "Complete Morning water", exact: true })
+      .isChecked(),
     true,
   );
+  await button("Log water").click();
+  const water = page.getByRole("dialog", { name: "Water", exact: true });
+  await water.getByRole("button", { name: "+ 250 ml", exact: true }).click();
+  await water.getByText(/^\d{2}:\d{2} · 250 ml$/).waitFor();
+  assert.equal((await read("/health/water?day=" + day)).totalMilliliters, 250);
+  await water.getByRole("button", { name: "Collapse", exact: true }).click();
   await button("Expand Calendar").click();
   const calendar = page.getByRole("dialog", { name: "Calendar", exact: true });
   await calendar.getByRole("button", { name: "Schedule", exact: true }).click();
@@ -411,9 +491,72 @@ try {
 
   await go("/focus");
   await button("Start session").click();
-  await page.getByRole("timer", { name: "Elapsed focus time" }).waitFor();
-  await button("Stop session").click();
+  await page.getByRole("timer", { name: "Focus time remaining" }).waitFor();
+  await button("Pause").click();
+  await button("Resume").waitFor();
+  assert.ok((await read("/focus-sessions"))[0].pausedAt);
+  await button("Resume").click();
+  await button("Pause").waitFor();
+  assert.equal((await read("/focus-sessions"))[0].pausedAt, null);
+  await button("End session").click();
   await button("Start session").waitFor();
+  await go("/insights");
+  await write("/insights/screen-time", "PUT", {
+    deviceId: randomUUID(),
+    kind: "LAPTOP",
+    day,
+    capturedAt: new Date().toISOString(),
+    apps: [{ name: "Browser", seconds: 3600 }],
+  });
+  await write("/insights/screen-time", "PUT", {
+    deviceId: randomUUID(),
+    kind: "PHONE",
+    day,
+    capturedAt: new Date().toISOString(),
+    apps: [{ name: "Messages", seconds: 1200 }],
+  });
+  await page.reload();
+  await page
+    .getByRole("region", { name: "Laptop usage" })
+    .getByText("Browser")
+    .waitFor();
+  await page
+    .getByRole("region", { name: "Phone usage" })
+    .getByText("Messages")
+    .waitFor();
+  await button("Weekly reset").click();
+  await field("Priority").fill("Finish pilot setup");
+  await button("Save next week").click();
+  await page.getByText("Next week saved.", { exact: true }).waitFor();
+  await page.reload();
+  await button("Weekly reset").click();
+  await heading("Plan next week").waitFor();
+  assert.equal(await field("Priority").inputValue(), "Finish pilot setup");
+  await go("/goals");
+  const yearly = await write("/goals", "POST", {
+    id: randomUUID(),
+    title: "Ship Almostflow",
+    horizon: "YEARLY",
+  });
+  const monthly = await write("/goals", "POST", {
+    id: randomUUID(),
+    title: "Launch private pilot",
+    horizon: "MONTHLY",
+    parentGoalId: yearly.id,
+  });
+  await write("/goals", "POST", {
+    id: randomUUID(),
+    title: "Complete pilot setup",
+    horizon: "WEEKLY",
+    parentGoalId: monthly.id,
+  });
+  await page.reload();
+  await heading("Launch private pilot").waitFor();
+  await button("Yearly goal · Ship Almostflow").click();
+  await heading("Ship Almostflow").waitFor();
+  await button("Launch private pilot").click();
+  await button("Complete pilot setup").click();
+  await heading("Complete pilot setup").waitFor();
   await go("/notes");
   await field("Title").fill("Workspace audit note");
   await field("Note").fill("A note saved from the keyboard.");

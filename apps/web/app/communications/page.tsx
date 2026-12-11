@@ -255,7 +255,7 @@ export default function Communications() {
           <Link href="/copilot">Copilot</Link>
           <Link href="/communications/drafts">Drafts</Link>
           <Link href="/communications/follow-ups">Follow-ups</Link>
-          <Link href="/">Account</Link>
+          <Link href="/signin">Account</Link>
         </nav>
       </WorkspaceHeader>
       <div className={styles.content} id="workspace-content" tabIndex={-1}>

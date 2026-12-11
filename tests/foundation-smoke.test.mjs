@@ -59,6 +59,11 @@ test("Next.js home page", (t) =>
     cwd: webDirectory,
     url: "http://127.0.0.1:3100/",
     async check(response) {
-      assert.match(await response.text(), /<h1>almostflow\.<\/h1>/);
+      const landing = await response.text();
+      assert.match(landing, /Make time for what matters\./);
+      assert.match(landing, /href="\/signin"/);
+      const signin = await fetch(new URL("/signin", response.url));
+      assert.equal(signin.status, 200);
+      assert.match(await signin.text(), /name="password"/);
     },
   }));

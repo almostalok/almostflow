@@ -5,56 +5,118 @@ import { chromium } from "playwright";
 
 const base = process.env.ALMOSTFLOW_VISUAL_ORIGIN ?? "http://127.0.0.1:3000";
 const output = process.env.ALMOSTFLOW_VISUAL_OUTPUT;
-const day = "2026-12-07";
+const day = "2026-12-11";
+const monday = "2026-12-07";
 const timezone = "Asia/Kolkata";
 const owner = "00000000-0000-4000-8000-000000000001";
-const tasks = [
-  "Test pilot sign-in",
-  "Draft launch post",
-  "Outline next video",
-  "Book equipment",
-].map((title, index) => ({
-  id: String(index + 1),
-  title,
-  version: "1",
-  plannedDay: day,
-  estimatedMinutes: null,
-  dueAt: null,
-  priority: index < 2 ? "HIGH" : "NORMAL",
-  status: "OPEN",
+const dateAt = (offset) =>
+  new Date(Date.parse(monday) + offset * 86400000).toISOString().slice(0, 10);
+const instant = (local, onDay = day) =>
+  new Date(onDay + "T" + local + ":00+05:30").toISOString();
+const tasks = ["Draft launch post", "Reply to pilot feedback"].map(
+  (title, index) => ({
+    id: String(index + 1),
+    title,
+    version: "1",
+    plannedDay: day,
+    estimatedMinutes: 45,
+    dueAt: null,
+    priority: "HIGH",
+    status: "OPEN",
+  }),
+);
+const habits = [
+  ["06:30", "Water", [0, 1, 3, 4]],
+  ["06:40", "Get ready", [0, 2, 3, 4]],
+  ["07:00", "Workout + run", [1, 3, 4]],
+  ["08:30", "Email + X", [0, 1, 3]],
+  ["09:30", "Start work", [0, 1, 2]],
+  ["19:00", "Content", [1, 3]],
+  ["21:00", "Read", [0, 2]],
+].map(([time, name, done], index) => ({
+  id: "habit-" + index,
+  time,
+  name,
+  checkedDays: done.map(dateAt),
+  weekdays: index === 6 ? [1, 2, 3, 4, 5, 6, 7] : [1, 2, 3, 4, 5],
+  createdDay: monday,
 }));
-const blocks = [
-  ["06:30", "07:30", "Morning routine"],
-  ["08:30", "09:00", "Email + X"],
-  ["09:30", "10:45", "Office"],
-  ["11:00", "11:45", "Pilot check-in", "MEETING"],
-  ["15:30", "16:15", "Equipment pickup", "APPOINTMENT"],
-  ["19:00", "20:00", "Content"],
-  ["21:00", "21:30", "Plan tomorrow"],
-].map(([start, end, title, kind], index) => ({
-  id: String(index + 1),
-  title,
-  startsAt: new Date(day + "T" + start + "+05:30").toISOString(),
-  endsAt: new Date(day + "T" + end + "+05:30").toISOString(),
-  kind: kind ?? "BLOCK",
-  source: index === 3 ? "WORK" : "PERSONAL",
-  completed: index < 2,
+const events = [
+  {
+    title: "Team sync",
+    kind: "MEETING",
+    source: "WORK",
+    startsAt: instant("11:00"),
+    endsAt: instant("11:30"),
+  },
+  {
+    title: "Appointment",
+    kind: "APPOINTMENT",
+    source: "PERSONAL",
+    startsAt: instant("15:30"),
+    endsAt: instant("16:00"),
+  },
+].map((event, id) => ({
+  ...event,
+  id: String(id + 1),
+  completed: false,
   version: "1",
   taskId: null,
 }));
-function dateAt(offset) {
-  return new Date(Date.parse(day) + offset * 86400000)
-    .toISOString()
-    .slice(0, 10);
-}
-const agenda = { day, timezone, items: blocks };
+const agenda = { day, timezone, items: events };
 const week = {
-  startDay: day,
+  startDay: monday,
   timezone,
   days: Array.from({ length: 7 }, (_, index) =>
-    index ? { day: dateAt(index), timezone, items: [] } : agenda,
+    index === 4 ? agenda : { day: dateAt(index), timezone, items: [] },
   ),
 };
+const goals = [
+  "Launch private pilot",
+  "Publish four videos",
+  "Run consistently",
+].map((title, index) => ({
+  id: "goal-" + index,
+  title,
+  category: null,
+  horizon: "MONTHLY",
+  targetDate: "2026-12-31",
+  status: "OPEN",
+  milestoneCount: 3,
+  completedMilestoneCount: index === 0 ? 2 : 1,
+  version: "1",
+}));
+const milestones = [
+  "Invite pilot users",
+  "Collect feedback",
+  "Review sign-in flow",
+].map((title, index) => ({
+  id: "milestone-" + index,
+  title,
+  targetDate: null,
+  status: index === 2 ? "OPEN" : "COMPLETED",
+  version: "1",
+}));
+const usage = ["LAPTOP", "PHONE"].flatMap((kind) =>
+  Array.from({ length: 5 }, (_, index) => ({
+    kind,
+    deviceId: kind,
+    day: dateAt(index),
+    capturedAt: instant("09:00", dateAt(index)),
+    apps:
+      kind === "LAPTOP"
+        ? [
+            { name: "Browser", seconds: 5400 + index * 500 },
+            { name: "Editor", seconds: 4200 },
+            { name: "Mail", seconds: 2700 },
+          ]
+        : [
+            { name: "Social", seconds: 3000 + index * 400 },
+            { name: "Messages", seconds: 2100 },
+            { name: "Other", seconds: 900 },
+          ],
+  })),
+);
 const fixtures = {
   "/me": { id: owner, email: "review@example.com", timezone },
   "/home/today": {
@@ -66,6 +128,69 @@ const fixtures = {
     hasMoreDueTasks: false,
   },
   "/tasks": { items: tasks, nextCursor: null },
+  "/habits/timetable": { today: day, items: habits },
+  "/health/water": {
+    day,
+    totalMilliliters: 1200,
+    items: [
+      {
+        id: "glass-1",
+        version: "1",
+        milliliters: 700,
+        loggedAt: instant("08:00"),
+      },
+      {
+        id: "glass-2",
+        version: "1",
+        milliliters: 500,
+        loggedAt: instant("09:15"),
+      },
+    ],
+  },
+  "/goals": {
+    items: [
+      ...goals.map((goal, index) =>
+        index === 0 ? { ...goal, parentGoalId: "goal-year" } : goal,
+      ),
+      {
+        ...goals[0],
+        id: "goal-year",
+        title: "Ship Almostflow",
+        horizon: "YEARLY",
+      },
+      {
+        ...goals[0],
+        id: "goal-week",
+        title: "Complete pilot setup",
+        horizon: "WEEKLY",
+        parentGoalId: "goal-0",
+      },
+    ],
+    nextCursor: null,
+  },
+  "/goals/goal-0/milestones": { items: milestones, nextCursor: null },
+  "/goals/goal-0/links": { items: [], nextCursor: null },
+  "/insights/screen-time": usage,
+  ["/insights/weekly-reset/" + monday]: null,
+  "/analytics/weekly": {
+    totals: {
+      habitCheckIns: 21,
+      tasksCompleted: 18,
+      focusSeconds: 15600,
+      milestonesCompleted: 2,
+    },
+  },
+  "/focus-sessions": [
+    {
+      id: "focus-1",
+      startedAt: instant("09:35"),
+      endedAt: null,
+      targetMinutes: 25,
+      pausedAt: null,
+      pausedMs: "0",
+      taskId: tasks[0].id,
+    },
+  ],
 };
 
 const browser = await chromium.launch({
@@ -74,15 +199,30 @@ const browser = await chromium.launch({
 });
 try {
   const page = await browser.newPage({
-    viewport: { width: 1672, height: 941 },
+    viewport: { width: 1586, height: 992 },
     locale: "en-GB",
     deviceScaleFactor: 1,
     reducedMotion: "reduce",
   });
-  const pageErrors = [];
-  const unhandled = [];
+  const pageErrors = [],
+    unhandled = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
-  await page.clock.setFixedTime(new Date(day + "T10:15:00+05:30"));
+  await page.clock.setFixedTime(new Date(instant("09:41")));
+  await page.addInitScript(
+    ({ owner }) => {
+      localStorage.setItem(
+        "almostflow.water." + owner,
+        JSON.stringify({
+          enabled: true,
+          times: ["08:00", "11:00", "15:00"],
+          quietFrom: "22:00",
+          quietTo: "07:00",
+          target: 2000,
+        }),
+      );
+    },
+    { owner },
+  );
   await page.route("**/v1/**", async (route) => {
     const url = new URL(route.request().url());
     const path = url.pathname.slice(3);
@@ -91,8 +231,8 @@ try {
       "Access-Control-Allow-Credentials": "true",
       "Access-Control-Allow-Headers": "x-almostflow-account, content-type",
     };
-    const method = route.request().method();
-    if (method === "OPTIONS") return route.fulfill({ status: 204, headers });
+    if (route.request().method() === "OPTIONS")
+      return route.fulfill({ status: 204, headers });
     const data =
       path === "/events"
         ? url.searchParams.has("monthOf")
@@ -101,56 +241,81 @@ try {
             ? week
             : agenda
         : fixtures[path];
-    if (data === undefined || method !== "GET") {
+    if (data === undefined || route.request().method() !== "GET") {
       unhandled.push(path);
       return route.fulfill({ status: 404, headers, json: {} });
     }
     return route.fulfill({ headers, json: { data } });
   });
+  if (output) await mkdir(output, { recursive: true });
+  const snapshot = (name, fullPage = false) =>
+    output && page.screenshot({ path: join(output, name + ".png"), fullPage });
   await page.goto(base + "/today");
   await page.evaluate(() => document.fonts.ready);
-  const panels = ["Agenda", "Calendar", "To-do"].map((name) =>
+  const panels = ["Habits", "To-do", "Calendar"].map((name) =>
     page.getByRole("region", { name, exact: true }),
   );
-  const [agendaCard, calendarCard, todoCard] = panels;
-  await agendaCard.getByText(/2 of 7 done/).waitFor();
-  await calendarCard
-    .getByRole("button", { name: "7 December 2026, meeting, appointment" })
-    .waitFor();
-  await calendarCard.getByText("Equipment pickup", { exact: true }).waitFor();
-  await todoCard.getByText("Test pilot sign-in", { exact: true }).waitFor();
-  const quote = page.getByText("Make time for what matters.", { exact: true });
-  const clock = page.getByRole("img", { name: "Local time 10:15" });
+  await panels[0].getByText("3 of 7 done", { exact: true }).waitFor();
+  await panels[1].getByText("Draft launch post", { exact: true }).waitFor();
+  await panels[2].getByText("Appointment", { exact: true }).first().waitFor();
+  await page.getByText("1.2 / 2 L", { exact: true }).waitFor();
+  await page.getByRole("img", { name: "Local time 09:41" }).waitFor();
   const dock = page.getByRole("navigation", { name: "Workspace", exact: true });
   const desktop = await Promise.all(panels.map((panel) => panel.boundingBox()));
-  assert.ok(desktop.every(Boolean));
-  assert.ok(desktop.every((rect) => rect.y === desktop[0].y));
-  assert.ok(desktop[0].x + desktop[0].width < desktop[1].x);
-  assert.ok(desktop[1].x + desktop[1].width < desktop[2].x);
-  assert.ok((await quote.boundingBox()).x < (await clock.boundingBox()).x);
-  assert.ok(await dock.isVisible());
-  if (output) {
-    await mkdir(output, { recursive: true });
-    await page.screenshot({ path: join(output, "planner-home-desktop.png") });
-  }
+  assert.deepEqual(await dock.getByRole("link").allTextContents(), [
+    "Today",
+    "Calendar",
+    "Goals",
+    "Insights",
+  ]);
+  assert.ok(desktop.every((rect) => rect?.y === desktop[0]?.y));
+  assert.ok(
+    desktop[0].x + desktop[0].width < desktop[1].x &&
+      desktop[1].x + desktop[1].width < desktop[2].x,
+  );
+  console.log(
+    "Home desktop card bounds:",
+    desktop.map(({ x, y, width, height }) =>
+      [x, y, width, height].map(Math.round),
+    ),
+  );
+  const reference = [
+    [24, 185, 512, 505],
+    [555, 185, 479, 505],
+    [1052, 185, 510, 505],
+  ];
+  desktop.forEach(({ x, y, width, height }, index) =>
+    [x, y, width, height].forEach((value, side) =>
+      assert.ok(
+        Math.abs(value - reference[index][side]) <= 4,
+        "Home card moved beyond 4 CSS pixels from the reference",
+      ),
+    ),
+  );
+  await snapshot("planner-home-desktop");
 
-  for (const name of ["Agenda", "Calendar", "To-do"]) {
-    const opener = page.getByRole("button", { name: "Expand " + name });
+  for (const name of ["Habits", "To-do", "Calendar", "Water"]) {
+    const opener = page.getByRole("button", {
+      name: name === "Water" ? "Log water" : "Expand " + name,
+    });
     await opener.click();
     const dialog = page.getByRole("dialog", { name, exact: true });
-    if (name === "Calendar") {
-      await dialog.getByRole("button", { name: /Pilot check-in/ }).waitFor();
-      assert.equal(
-        await dialog
-          .getByRole("button", { name: "Week", exact: true })
-          .getAttribute("aria-pressed"),
-        "true",
-      );
+    if (name === "Habits") {
+      await dialog.getByRole("table").waitFor();
+      assert.equal(await dialog.getByRole("columnheader").count(), 8);
+      await dialog
+        .getByRole("heading", { name: "Habit completions" })
+        .waitFor();
     }
-    if (output)
-      await page.screenshot({
-        path: join(output, "planner-" + name.toLowerCase() + "-expanded.png"),
-      });
+    if (name === "To-do")
+      await dialog
+        .getByRole("button", { name: "Plan Draft launch post" })
+        .click();
+    if (name === "Calendar")
+      await dialog.getByRole("button", { name: /Team sync/ }).waitFor();
+    if (name === "Water")
+      await dialog.getByText("700 ml", { exact: false }).waitFor();
+    await snapshot("planner-" + name.toLowerCase() + "-expanded");
     await dialog.getByRole("button", { name: "Collapse", exact: true }).click();
     assert.equal(
       await opener.evaluate((element) => element === document.activeElement),
@@ -169,25 +334,37 @@ try {
     );
     assert.ok(await dock.isVisible());
     if (width <= 620) {
-      const [agenda, calendar, todo] = await Promise.all(
+      const [habits, todo, calendar] = await Promise.all(
         panels.map((panel) => panel.boundingBox()),
       );
       assert.ok(
-        agenda.y + agenda.height < calendar.y &&
-          calendar.y + calendar.height < todo.y,
+        habits.y + habits.height < todo.y && todo.y + todo.height < calendar.y,
       );
     }
-    if (output && width === 390) {
-      await page.screenshot({
-        path: join(output, "planner-home-mobile-web.png"),
-        fullPage: true,
-      });
-    }
+    if (width === 390) await snapshot("planner-home-mobile-web", true);
   }
+  await page.setViewportSize({ width: 1586, height: 992 });
+  await page.goto(base + "/goals");
+  await page
+    .getByRole("heading", { name: "Launch private pilot", exact: true })
+    .waitFor();
+  await snapshot("planner-goals");
+  await page.goto(base + "/insights");
+  await page
+    .getByRole("region", { name: "Laptop usage" })
+    .getByText("Browser")
+    .waitFor();
+  await snapshot("planner-screen-time");
+  await page.getByRole("button", { name: "Weekly reset" }).click();
+  await page.getByRole("heading", { name: "Plan next week" }).waitFor();
+  await snapshot("planner-weekly-reset");
+  await page.goto(base + "/focus");
+  await page.getByRole("timer", { name: "Focus time remaining" }).waitFor();
+  await snapshot("planner-focus");
   assert.deepEqual(pageErrors, []);
   assert.deepEqual(unhandled, []);
   console.log(
-    "Three-card Home, responsive layout, expanded views, and focus restoration passed.",
+    "Nine planner screens, responsive Home, and focus restoration passed.",
   );
 } finally {
   await browser.close();

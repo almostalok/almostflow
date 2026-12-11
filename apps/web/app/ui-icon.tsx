@@ -9,7 +9,7 @@ export function Icon({ name, size = 22 }: { name: IconName; size?: number }) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={name === "more" ? 3.2 : 1.75}
+      strokeWidth={name === "more" ? 3.2 : name === "brand" ? 2.8 : 1.75}
       strokeLinecap="round"
       strokeLinejoin="round"
     >

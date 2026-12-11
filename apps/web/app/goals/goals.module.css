@@ -1,0 +1,142 @@
+.tabs {
+  margin-block-end: 1.25rem;
+}
+.tabs button {
+  min-width: clamp(5rem, 9vw, 9rem);
+  justify-content: center;
+}
+.tabs button[aria-pressed="true"] {
+  background: var(--af-coral);
+  color: #161313;
+}
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 0.54fr) minmax(0, 1fr);
+  gap: 1.35rem;
+}
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.list li {
+  border-bottom: 1px solid var(--af-line);
+  padding: 0.32rem 0;
+}
+.list button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: start;
+  width: 100%;
+  min-width: 0;
+  padding: 0.8rem;
+  border: 1px solid transparent;
+  border-radius: 0.55rem;
+  background: none;
+  color: var(--af-text);
+  font: inherit;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.list button[aria-pressed="true"] {
+  border-color: var(--af-coral);
+  background: var(--af-raised);
+}
+.list button span {
+  width: min(22rem, 85%);
+}
+.list strong {
+  font-size: clamp(1.08rem, 1.7vw, 1.55rem);
+}
+.list progress,
+.detail progress {
+  display: block;
+  width: 100%;
+  margin-block: 0.65rem;
+  accent-color: var(--af-coral);
+}
+.detail h2 {
+  font-size: clamp(1.7rem, 2.75vw, 2.45rem);
+  margin-block-end: 0.5rem;
+}
+.parent {
+  border: 0;
+  background: none;
+  color: var(--af-muted);
+  cursor: pointer;
+  padding: 0;
+  font: inherit;
+  text-align: start;
+}
+.parent:hover {
+  text-decoration: underline;
+}
+.linked {
+  display: grid;
+  gap: 0.5rem;
+  margin-block: 1.25rem;
+}
+.linked h3 {
+  margin: 0;
+  color: var(--af-muted);
+  font-size: 1rem;
+  font-weight: 550;
+}
+.linked button > :last-child {
+  margin-inline-start: auto;
+}
+.manage {
+  margin-block: 0.9rem;
+}
+.manage summary,
+.milestoneActions summary {
+  cursor: pointer;
+  color: var(--af-muted);
+}
+.manage summary {
+  padding-block: 0.3rem;
+}
+.milestones {
+  list-style: none;
+  margin: 1.15rem 0;
+  padding: 0;
+  border: 1px solid var(--af-line);
+  border-radius: 0.75rem;
+}
+.milestones li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.68rem 0.9rem;
+  min-height: 2.3rem;
+}
+.milestones li + li {
+  border-top: 1px solid var(--af-line);
+}
+.milestones label {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  overflow-wrap: anywhere;
+  font-size: clamp(1rem, 1.4vw, 1.4rem);
+}
+.milestones label input {
+  width: 1.45rem;
+  height: 1.45rem;
+  flex: none;
+  accent-color: var(--af-coral);
+}
+.milestoneActions {
+  flex: none;
+}
+.milestoneActions summary {
+  list-style: none;
+  padding: 0.25rem;
+}
+@media (max-width: 730px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

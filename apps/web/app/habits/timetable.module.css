@@ -1,0 +1,305 @@
+.homeRows {
+  list-style: none;
+  padding: 0;
+  margin: 0.7rem 0 0;
+}
+.homeRows li {
+  display: grid;
+  grid-template-columns: 4.2rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1rem;
+  min-height: 2.95rem;
+  padding: 0 0.4rem;
+  border-block-start: 1px solid var(--af-line);
+  font-size: clamp(1rem, 1.42vw, 1.43rem);
+}
+.homeRows li:last-child {
+  border-block-end: 1px solid var(--af-line);
+}
+.homeRows time {
+  font-variant-numeric: tabular-nums;
+}
+.homeRows span {
+  overflow-wrap: anywhere;
+}
+.homeRows input,
+.slot input {
+  accent-color: var(--af-coral);
+  width: 1.4rem;
+  height: 1.4rem;
+  margin: 0;
+}
+.dayProgress {
+  color: var(--af-muted);
+  font-size: 1.25rem;
+}
+.planner {
+  display: grid;
+  gap: 1.4rem;
+}
+.toolbar,
+.period,
+.weekdays {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+.period {
+  margin-inline-start: 0.5rem;
+  padding-inline-start: 0.8rem;
+  border-inline-start: 1px solid var(--af-line);
+}
+.period strong {
+  font-size: 1.15rem;
+}
+.add {
+  margin-inline-start: auto;
+}
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(15rem, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+.scroll {
+  overflow: auto;
+  border: 1px solid var(--af-line);
+  border-radius: 0.72rem;
+}
+.timetable {
+  width: 100%;
+  min-width: 52rem;
+  table-layout: fixed;
+  border-collapse: collapse;
+  background: var(--af-panel);
+}
+.timetable :is(td, th) {
+  border-bottom: 1px solid var(--af-line);
+  border-inline-end: 1px solid var(--af-line);
+  padding: 0.45rem;
+  height: 3.2rem;
+}
+.timetable :is(td, th):last-child {
+  border-inline-end: 0;
+}
+.timetable tr:last-child :is(td, th) {
+  border-bottom: 0;
+}
+.timetable th:first-child {
+  width: 5.25rem;
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--af-panel);
+}
+.timetable th button,
+.slot button {
+  color: inherit;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.timetable [data-selected="true"] {
+  background: var(--af-alert);
+}
+.timetable thead [data-selected="true"] {
+  color: var(--af-accent-text);
+}
+.slot {
+  display: flex;
+  align-items: center;
+  gap: 0.42rem;
+  padding: 0.38rem;
+  margin: 0.18rem 0;
+  min-width: 0;
+  border: 1px solid var(--af-line);
+  border-radius: 0.5rem;
+  font-size: 0.82rem;
+  background: var(--af-raised);
+}
+.slot input {
+  flex: none;
+  width: 1.05rem;
+  height: 1.05rem;
+}
+.slot button {
+  text-align: start;
+  padding: 0;
+}
+.slot button:hover {
+  text-decoration: underline;
+}
+.history,
+.monthGrid,
+.unscheduled {
+  padding: 1rem;
+  border: 1px solid var(--af-line);
+  border-radius: 0.72rem;
+  background: var(--af-panel);
+}
+.history h3 {
+  margin: 0 0 0.75rem;
+  font-size: 1.35rem;
+}
+.history {
+  align-self: stretch;
+}
+.historyLink {
+  border: 0;
+  background: none;
+  color: var(--af-text);
+  font: inherit;
+  text-decoration: underline;
+  padding: 0;
+  margin-block-start: 1.15rem;
+  cursor: pointer;
+}
+.history h4 {
+  margin: 1.25rem 0 0.85rem;
+  border-block-start: 1px solid var(--af-line);
+  padding-block-start: 0.9rem;
+}
+.history progress {
+  width: 100%;
+  accent-color: var(--af-coral);
+  height: 1.2rem;
+}
+.chart {
+  display: flex;
+  align-items: stretch;
+  gap: 0.38rem;
+  height: 10.5rem;
+}
+.chartScale {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 0 0 1.25rem;
+  font-size: 0.72rem;
+}
+.bars {
+  flex: 1;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0.2rem;
+}
+.bars button {
+  display: grid;
+  grid-template-rows: 1fr 1.25rem;
+  align-items: stretch;
+  min-width: 0;
+  background: none;
+  border: 0;
+  color: var(--af-muted);
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+}
+.bars button[aria-pressed="true"] {
+  color: var(--af-text);
+  font-weight: 700;
+}
+.barTrack {
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  border-bottom: 1px solid var(--af-line);
+}
+.bar {
+  display: block;
+  width: 85%;
+  background: #a65848;
+  border-radius: 0.23rem 0.23rem 0 0;
+  position: relative;
+}
+button[aria-pressed="true"] .bar {
+  background: var(--af-coral);
+}
+.bar > span {
+  position: absolute;
+  inset: auto 0 100%;
+  font-size: 0.75rem;
+}
+.chartLabel {
+  font-size: 0.75rem;
+  padding-block-start: 0.2rem;
+}
+.bars[data-month="true"] {
+  gap: 0.08rem;
+}
+.bars[data-month="true"] .chartLabel {
+  font-size: 0.58rem;
+}
+.monthGrid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.3rem;
+}
+.monthGrid button {
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.4rem 0.15rem;
+  min-width: 0;
+  min-height: 3.15rem;
+  border: 1px solid var(--af-line);
+  border-radius: 0.4rem;
+  color: var(--af-text);
+  background: var(--af-raised);
+  cursor: pointer;
+}
+.monthGrid button[aria-pressed="true"] {
+  border-color: var(--af-focus);
+}
+.monthGrid > span,
+.monthGrid small {
+  color: var(--af-muted);
+  text-align: center;
+  font-size: 0.69rem;
+  overflow-wrap: anywhere;
+}
+.unscheduled {
+  margin-block-start: 0.8rem;
+}
+.unscheduled h3 {
+  margin: 0 0 0.65rem;
+}
+.unscheduled button {
+  margin-inline-start: auto;
+}
+.empty {
+  padding-inline: 1rem;
+}
+.editor {
+  display: grid;
+  gap: 1rem;
+}
+.editor > label {
+  display: grid;
+  gap: 0.35rem;
+}
+.editor fieldset {
+  border: 1px solid var(--af-line);
+  border-radius: 0.5rem;
+}
+.weekdays label {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+@media (max-width: 1000px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 480px) {
+  .homeRows li {
+    grid-template-columns: 3.65rem minmax(0, 1fr) auto;
+    gap: 0.45rem;
+  }
+}

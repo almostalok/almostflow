@@ -11,11 +11,28 @@ import { api, session } from "../identity-api";
 import styles from "../tasks/workspace.module.css";
 import { GoalLinks } from "./links-panel";
 import { readAll } from "../execution-pages";
+import { PlannerDialog } from "../planner-dialog";
+import { Icon } from "../ui-icon";
+import ui from "../planner.module.css";
+import goalsUi from "./goals.module.css";
+
+const horizons = {
+  WEEKLY: "Weekly",
+  MONTHLY: "Monthly",
+  YEARLY: "Yearly",
+} as const;
+type Horizon = keyof typeof horizons;
+const nextHorizon = {
+  WEEKLY: "MONTHLY",
+  MONTHLY: "YEARLY",
+  YEARLY: undefined,
+} as const;
 
 type Ready = {
   status: "ready";
   owner: string;
   goals: Goal[];
+  allGoals: Goal[];
   selected?: Goal;
   milestones: Milestone[];
 };
@@ -24,6 +41,8 @@ type RecordDraft = {
   title: string;
   targetDate: string | null;
   category?: string | null;
+  horizon?: Horizon;
+  parentGoalId?: string | null;
 };
 
 function RecordForm({
@@ -34,6 +53,8 @@ function RecordForm({
   label,
   onSave,
   onCancel,
+  suggested = "MONTHLY",
+  allGoals = [],
 }: {
   id: string;
   record?: RecordDraft;
@@ -42,7 +63,14 @@ function RecordForm({
   label: string;
   onSave: (draft: RecordDraft) => void;
   onCancel?: () => void;
+  suggested?: Horizon;
+  allGoals?: Goal[];
 }) {
+  const [period, setPeriod] = useState(record?.horizon ?? suggested);
+  const [parent, setParent] = useState(record?.parentGoalId ?? "");
+  const choices = allGoals.filter(
+    (goal) => (goal.horizon ?? "MONTHLY") === nextHorizon[period],
+  );
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
@@ -57,7 +85,12 @@ function RecordForm({
       }
       return;
     }
-    onSave({ title, targetDate, ...(goal && { category }) });
+    const horizon = data.get("horizon") as Horizon;
+    onSave({
+      title,
+      targetDate,
+      ...(goal && { category, horizon, parentGoalId: parent || null }),
+    });
   }
   return (
     <form className={styles.form} onSubmit={submit}>
@@ -73,6 +106,40 @@ function RecordForm({
       />
       {goal && (
         <>
+          <label htmlFor={id + "-horizon"}>Goal period</label>
+          <select
+            id={id + "-horizon"}
+            name="horizon"
+            value={period}
+            onChange={(event) => {
+              setPeriod(event.target.value as Horizon);
+              setParent("");
+            }}
+            disabled={busy}
+          >
+            {Object.entries(horizons).map(([value, label]) => (
+              <option value={value} key={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+          {nextHorizon[period] && (
+            <label>
+              Parent goal
+              <select
+                value={parent}
+                onChange={(event) => setParent(event.target.value)}
+                disabled={busy}
+              >
+                <option value="">No parent goal</option>
+                {choices.map((goal) => (
+                  <option value={goal.id} key={goal.id}>
+                    {goal.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <label htmlFor={id + "-category"}>Category (optional)</label>
           <input
             id={id + "-category"}
@@ -109,12 +176,22 @@ function Details({
   view,
   onSelect,
   onRefresh,
+  creating,
+  onCloseCreate,
+  horizon,
 }: {
   view: Ready;
-  onSelect: (id: string) => void;
+  onSelect: (goal: Goal) => void;
   onRefresh: (notice: string, selectedId?: string) => void;
+  creating: boolean;
+  onCloseCreate: () => void;
+  horizon: Horizon;
 }) {
-  const { owner, goals, selected, milestones } = view;
+  const { owner, goals, allGoals, selected, milestones } = view;
+  const parent = allGoals.find((goal) => goal.id === selected?.parentGoalId);
+  const children = selected
+    ? allGoals.filter((goal) => goal.parentGoalId === selected.id)
+    : [];
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [editingGoal, setEditingGoal] = useState(false);
@@ -196,13 +273,6 @@ function Details({
       });
   }
 
-  const target = (date: string | null) =>
-    date && (
-      <span className={styles.muted}>
-        Target <time dateTime={date}>{date}</time>
-      </span>
-    );
-
   return (
     <>
       {error && (
@@ -210,37 +280,51 @@ function Details({
           {error}
         </p>
       )}
-      <div className={styles.grid} aria-busy={busy}>
-        <section className={styles.card} aria-labelledby="goals-list">
-          <h2 id="goals-list">Your goals</h2>
+      {creating && (
+        <PlannerDialog title="New goal" onClose={onCloseCreate} wide={false}>
+          {error && <p role="alert">{error}</p>}
           <RecordForm
             id="goal-create"
             goal
+            suggested={horizon}
+            allGoals={allGoals}
             busy={busy}
             label="Add goal"
             onSave={addGoal}
           />
+        </PlannerDialog>
+      )}
+      <div className={goalsUi.workspace} aria-busy={busy}>
+        <section className={styles.card} aria-labelledby="goals-list">
+          <h2 id="goals-list" className={ui.visuallyHidden}>
+            Your goals
+          </h2>
           {goals.length ? (
-            <ul className={styles.list}>
+            <ul className={goalsUi.list}>
               {goals.map((goal) => (
                 <li key={goal.id}>
-                  <div>
-                    <strong>{goal.title}</strong>
-                    {goal.status === "COMPLETED" && (
-                      <p className={styles.muted}>Completed</p>
-                    )}
-                    {target(goal.targetDate)}
-                  </div>
                   <button
                     type="button"
                     disabled={busy}
                     aria-label={`View ${goal.title}`}
                     aria-pressed={selected?.id === goal.id}
                     onClick={() => {
-                      if (selected?.id !== goal.id) onSelect(goal.id);
+                      if (selected?.id !== goal.id) onSelect(goal);
                     }}
                   >
-                    {selected?.id === goal.id ? "Viewing" : "View"}
+                    <span>
+                      <strong>{goal.title}</strong>
+                      <progress
+                        aria-label={goal.title + " progress"}
+                        max={Math.max(1, goal.milestoneCount)}
+                        value={
+                          goal.status === "COMPLETED"
+                            ? Math.max(1, goal.milestoneCount)
+                            : goal.completedMilestoneCount
+                        }
+                      />
+                    </span>
+                    <Icon name="next" size={20} />
                   </button>
                 </li>
               ))}
@@ -251,49 +335,86 @@ function Details({
         </section>
 
         {selected && (
-          <section className={styles.card} aria-labelledby="selected-goal">
+          <section
+            className={styles.card + " " + goalsUi.detail}
+            aria-labelledby="selected-goal"
+          >
             <h2 id="selected-goal">{selected.title}</h2>
             {selected.category && (
               <p className={styles.muted}>{selected.category}</p>
+            )}
+            {selected.targetDate && (
+              <p className={styles.muted}>
+                <time dateTime={selected.targetDate}>
+                  {new Intl.DateTimeFormat("en-GB", {
+                    month: "long",
+                    year: "numeric",
+                    timeZone: "UTC",
+                  }).format(new Date(selected.targetDate + "T00:00:00Z"))}
+                </time>
+              </p>
+            )}
+            {parent && (
+              <button
+                className={goalsUi.parent}
+                type="button"
+                onClick={() => onSelect(parent)}
+              >
+                {horizons[parent.horizon ?? "MONTHLY"]} goal · {parent.title}
+              </button>
             )}
             <p className={styles.muted}>
               {selected.completedMilestoneCount} of {selected.milestoneCount}{" "}
               milestones complete
             </p>
-            <div className={styles.controls}>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => setEditingGoal((value) => !value)}
-              >
-                Edit goal
-              </button>
-              {selected.status === "OPEN" && (
+            <progress
+              aria-label="Milestone progress"
+              value={selected.completedMilestoneCount}
+              max={Math.max(1, selected.milestoneCount)}
+            />
+            <details className={goalsUi.manage}>
+              <summary>Manage goal</summary>
+              <div className={styles.controls}>
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() =>
-                    void write(path + "/complete", "POST", "Goal completed.", {
-                      version: selected.version,
-                    })
-                  }
+                  onClick={() => setEditingGoal((value) => !value)}
                 >
-                  Complete goal
+                  Edit goal
                 </button>
-              )}
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => remove(path, selected, "Goal")}
-              >
-                Delete goal
-              </button>
-            </div>
+                {selected.status === "OPEN" && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      void write(
+                        path + "/complete",
+                        "POST",
+                        "Goal completed.",
+                        {
+                          version: selected.version,
+                        },
+                      )
+                    }
+                  >
+                    Complete goal
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => remove(path, selected, "Goal")}
+                >
+                  Delete goal
+                </button>
+              </div>
+            </details>
             {editingGoal && (
               <RecordForm
                 id="goal-edit"
                 goal
                 record={selected}
+                allGoals={allGoals}
                 busy={busy}
                 label="Save goal"
                 onSave={(draft) =>
@@ -305,57 +426,53 @@ function Details({
                 onCancel={() => setEditingGoal(false)}
               />
             )}
-            <h3>Milestones</h3>
             {milestones.length ? (
-              <ol className={styles.list}>
+              <ol className={goalsUi.milestones} aria-label="Milestones">
                 {milestones.map((milestone) => {
                   const address = path + "/milestones/" + milestone.id;
                   return (
                     <li key={milestone.id}>
-                      <div>
-                        <strong>{milestone.title}</strong>
-                        {milestone.status === "COMPLETED" && (
-                          <p className={styles.muted}>Completed</p>
-                        )}
-                        {target(milestone.targetDate)}
-                      </div>
-                      <div className={styles.controls}>
-                        {milestone.status === "OPEN" && (
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={milestone.status === "COMPLETED"}
+                          disabled={busy || milestone.status === "COMPLETED"}
+                          onChange={() =>
+                            void write(
+                              address + "/complete",
+                              "POST",
+                              "Milestone completed.",
+                              { version: milestone.version },
+                            )
+                          }
+                        />
+                        {milestone.title}
+                      </label>
+                      <details className={goalsUi.milestoneActions}>
+                        <summary aria-label={"Actions for " + milestone.title}>
+                          ⋯
+                        </summary>
+                        <div className={styles.controls}>
                           <button
                             type="button"
                             disabled={busy}
-                            aria-label={`Complete ${milestone.title}`}
+                            aria-label={`Edit ${milestone.title}`}
+                            onClick={() => setEditingMilestone(milestone)}
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            aria-label={`Delete ${milestone.title}`}
                             onClick={() =>
-                              void write(
-                                address + "/complete",
-                                "POST",
-                                "Milestone completed.",
-                                { version: milestone.version },
-                              )
+                              remove(address, milestone, "Milestone")
                             }
                           >
-                            Complete
+                            Delete
                           </button>
-                        )}
-                        <button
-                          type="button"
-                          disabled={busy}
-                          aria-label={`Edit ${milestone.title}`}
-                          onClick={() => setEditingMilestone(milestone)}
-                        >
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          disabled={busy}
-                          aria-label={`Delete ${milestone.title}`}
-                          onClick={() =>
-                            remove(address, milestone, "Milestone")
-                          }
-                        >
-                          Delete
-                        </button>
-                      </div>
+                        </div>
+                      </details>
                     </li>
                   );
                 })}
@@ -363,18 +480,49 @@ function Details({
             ) : (
               <p>No milestones yet.</p>
             )}
-            <RecordForm
-              id="milestone"
-              key={editingMilestone?.id ?? "new"}
-              busy={busy}
-              record={editingMilestone}
-              label={editingMilestone ? "Save milestone" : "Add milestone"}
-              onSave={saveMilestone}
-              onCancel={
-                editingMilestone && (() => setEditingMilestone(undefined))
-              }
-            />
-            <GoalLinks owner={owner} goalId={selected.id} />
+            {!!children.length && (
+              <section className={goalsUi.linked} aria-label="Linked goals">
+                <h3>
+                  Linked {selected.horizon === "YEARLY" ? "monthly" : "weekly"}{" "}
+                  goals
+                </h3>
+                {children.map((goal) => (
+                  <button
+                    type="button"
+                    className={ui.quiet}
+                    key={goal.id}
+                    onClick={() => onSelect(goal)}
+                  >
+                    <Icon name="calendar" size={20} />
+                    {goal.title}
+                    <Icon name="next" size={17} />
+                  </button>
+                ))}
+              </section>
+            )}
+            <details
+              className={goalsUi.manage}
+              open={!!editingMilestone || undefined}
+            >
+              <summary>
+                {editingMilestone ? "Edit milestone" : "Add milestone"}
+              </summary>
+              <RecordForm
+                id="milestone"
+                key={editingMilestone?.id ?? "new"}
+                busy={busy}
+                record={editingMilestone}
+                label={editingMilestone ? "Save milestone" : "Add milestone"}
+                onSave={saveMilestone}
+                onCancel={
+                  editingMilestone && (() => setEditingMilestone(undefined))
+                }
+              />
+            </details>
+            <details className={goalsUi.manage}>
+              <summary>Linked progress</summary>
+              <GoalLinks owner={owner} goalId={selected.id} />
+            </details>
           </section>
         )}
       </div>
@@ -387,6 +535,8 @@ export default function Goals() {
   const [wanted, setWanted] = useState<string>();
   const [attempt, setAttempt] = useState(0);
   const [notice, setNotice] = useState("");
+  const [horizon, setHorizon] = useState<Horizon>("MONTHLY");
+  const [creating, setCreating] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -399,7 +549,10 @@ export default function Goals() {
           setView({ status: "signedOut" });
           return;
         }
-        const goals = await readAll<Goal>("/goals", account.id, signal);
+        const allGoals = await readAll<Goal>("/goals", account.id, signal);
+        const goals = allGoals.filter(
+          (goal) => (goal.horizon ?? "MONTHLY") === horizon,
+        );
         const selected = goals.find((goal) => goal.id === wanted) ?? goals[0];
         const milestones = selected
           ? await readAll<Milestone>(
@@ -413,6 +566,7 @@ export default function Goals() {
             status: "ready",
             owner: account.id,
             goals,
+            allGoals,
             selected,
             milestones,
           });
@@ -421,28 +575,50 @@ export default function Goals() {
       }
     })();
     return () => controller.abort();
-  }, [attempt, wanted]);
+  }, [attempt, wanted, horizon]);
 
   function reload(message = "", selectedId?: string) {
     setNotice(message);
+    setCreating(false);
     setView({ status: "loading" });
     if (selectedId) setWanted(selectedId);
     setAttempt((current) => current + 1);
   }
 
   return (
-    <main className={styles.shell}>
-      <WorkspaceHeader>
-        <nav className={styles.controls} aria-label="Related pages">
-          <Link href="/today">Today</Link>
-          <Link href="/calendar">Calendar</Link>
-          <Link href="/tasks">Tasks</Link>
-          <Link href="/analytics">Analytics</Link>
-          <Link href="/">Account</Link>
-        </nav>
+    <main className={ui.shell}>
+      <WorkspaceHeader quiet>
+        {view.status === "ready" && (
+          <button
+            type="button"
+            className={ui.coral}
+            onClick={() => setCreating(true)}
+          >
+            <Icon name="add" size={19} /> New goal
+          </button>
+        )}
       </WorkspaceHeader>
-      <div className={styles.content} id="workspace-content" tabIndex={-1}>
-        <h1>Goals</h1>
+      <div className={ui.content} id="workspace-content" tabIndex={-1}>
+        <h1 className={ui.pageTitle}>Goals</h1>
+        <div
+          className={ui.segmented + " " + goalsUi.tabs}
+          role="group"
+          aria-label="Goal period"
+        >
+          {Object.entries(horizons).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={value === horizon}
+              onClick={() => {
+                setHorizon(value as Horizon);
+                setWanted(undefined);
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         {notice && <p role="status">{notice}</p>}
         {view.status === "loading" && <p role="status">Loading goals…</p>}
         {view.status === "signedOut" && (
@@ -461,8 +637,14 @@ export default function Goals() {
         {view.status === "ready" && (
           <Details
             view={view}
-            onSelect={(id) => reload("", id)}
+            onSelect={(goal) => {
+              setHorizon(goal.horizon ?? "MONTHLY");
+              reload("", goal.id);
+            }}
             onRefresh={reload}
+            creating={creating}
+            onCloseCreate={() => setCreating(false)}
+            horizon={horizon}
           />
         )}
       </div>

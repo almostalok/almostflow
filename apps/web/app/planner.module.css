@@ -1,5 +1,5 @@
 .shell {
-  width: min(100% - 2rem, 97rem);
+  width: min(100% - 2rem, 105rem);
   margin: 0 auto;
   padding: 0 0 7rem;
   color: var(--af-text);
@@ -19,8 +19,9 @@
   gap: 0.6rem;
 }
 .hero {
-  min-height: 4.75rem;
+  min-height: clamp(5rem, 11.3vh, 7.1rem);
   gap: 1rem;
+  margin-inline: clamp(0rem, 1.1vw, 1.2rem);
 }
 .hero h1,
 .pageTitle {
@@ -29,8 +30,8 @@
   margin: 0;
 }
 .quote {
-  font: 740 clamp(1.3rem, 2.25vw, 2.5rem)/1.12 var(--af-font);
-  letter-spacing: -0.035em;
+  font: 700 clamp(1.3rem, 2.44vw, 2.6rem)/1.12 var(--af-font);
+  letter-spacing: 0;
   margin: 0;
 }
 .visuallyHidden {
@@ -63,10 +64,10 @@
   display: flex;
   align-items: center;
   justify-content: end;
-  gap: 1rem;
+  gap: clamp(0.75rem, 2.2vw, 2.3rem);
 }
 .clock {
-  width: clamp(4.55rem, 8vw, 8rem);
+  width: clamp(4.55rem, 11.25vw, 11.2rem);
   flex: none;
   color: var(--af-clock);
 }
@@ -74,25 +75,26 @@
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  padding: 0.3rem 0.55rem;
-  border: 1px solid var(--af-line);
-  border-radius: 0.5rem;
+  padding-inline-end: clamp(0rem, 1.6vw, 1.6rem);
+  border-inline-end: 1px solid var(--af-line);
   white-space: nowrap;
   font-weight: 600;
+  font-size: clamp(1rem, 1.43vw, 1.45rem);
 }
 .board {
   display: grid;
-  grid-template-columns: minmax(0, 1.27fr) minmax(0, 0.92fr) minmax(0, 1.01fr);
-  gap: 0.85rem;
+  grid-template-columns: minmax(0, 1.065fr) minmax(0, 1fr) minmax(0, 1.065fr);
+  gap: clamp(0.6rem, 1.25vw, 1.25rem);
+  margin-inline: clamp(0rem, 0.5vw, 0.5rem);
 }
 @media (min-width: 1100px) {
   .board {
-    min-height: clamp(29rem, 60vh, 36rem);
+    min-height: clamp(27rem, 50.9vh, 33rem);
   }
 }
 .card {
   min-width: 0;
-  padding: clamp(0.8rem, 1.3vw, 1.2rem);
+  padding: clamp(0.85rem, 1.4vw, 1.4rem);
   border: 1px solid var(--af-line);
   border-radius: 0.95rem;
   background: var(--af-panel);
@@ -100,15 +102,25 @@
 .cardHeading {
   margin-bottom: 0.65rem;
 }
+.cardHeading > .iconButton {
+  border-color: transparent;
+  background: transparent;
+}
 .card h2,
 .dialogHeader h2 {
-  font-size: 1.45rem;
+  font-size: clamp(1.45rem, 2.04vw, 2rem);
   letter-spacing: -0.03em;
   margin: 0;
 }
 .card h3 {
   margin: 0 0 0.5rem;
   font-size: 1rem;
+}
+.taskCard h3 {
+  color: var(--af-muted);
+  font-size: clamp(1rem, 1.38vw, 1.38rem);
+  font-weight: 520;
+  padding-block: 0.3rem;
 }
 .card p {
   margin: 0.55rem 0;
@@ -144,13 +156,13 @@
   background: var(--af-field);
 }
 .primary {
-  background: var(--af-accent);
-  border-color: var(--af-accent);
-  color: #fff;
+  background: var(--af-coral);
+  border-color: var(--af-coral);
+  color: #161313;
   font-weight: 650;
 }
 .primary:hover {
-  background: #bb2c1b;
+  background: #ff8b77;
 }
 .iconButton {
   padding: 0.35rem;
@@ -188,7 +200,7 @@
   font: inherit;
   color: inherit;
   padding: 0.2rem 0 0;
-  min-height: 2.15rem;
+  min-height: clamp(1.9rem, 3.8vh, 2.48rem);
   border-radius: 0.42rem;
   border: 1px solid transparent;
   background: transparent;
@@ -266,9 +278,156 @@
   font-size: 0.72rem;
 }
 .calendarSummaryRow {
-  display: grid;
-  gap: 0.22rem;
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
   overflow-wrap: anywhere;
+}
+.summary .calendarSummaryRow {
+  border: 0;
+  font-size: clamp(0.95rem, 1.28vw, 1.28rem);
+  min-height: 1.9rem;
+  padding-inline: 0.25rem;
+}
+.calendarSummaryRow::before {
+  content: "";
+  background: var(--af-coral);
+  width: 0.35rem;
+  height: 1.55rem;
+  border-radius: 0.25rem;
+  flex: none;
+}
+.calendarSummaryRow[data-kind="APPOINTMENT"]::before {
+  background: #edbd75;
+}
+.planLink {
+  color: var(--af-muted);
+  display: inline-block;
+  margin-block-start: 0.9rem;
+}
+.utilities {
+  display: grid;
+  grid-template-columns: minmax(0, 0.845fr) minmax(0, 1fr);
+  gap: clamp(0.6rem, 1.25vw, 1.25rem);
+  margin: clamp(0.8rem, 2.6vh, 1.6rem) clamp(0rem, 0.5vw, 0.5rem) 0;
+}
+.utilityCard {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: clamp(0.8rem, 1.87vw, 1.8rem);
+  min-height: 4.2rem;
+  border: 1px solid var(--af-line);
+  border-radius: 0.9rem;
+  background: var(--af-panel);
+}
+.utilityCard h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  flex: 1;
+  font-size: clamp(1.1rem, 1.76vw, 1.76rem);
+  margin: 0;
+}
+.utilityCard .field {
+  font-size: clamp(0.9rem, 1.25vw, 1.18rem);
+}
+.coral,
+.outlineCoral {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.38rem;
+  padding-inline: 0.85rem;
+  min-height: 2.65rem;
+  border: 1px solid var(--af-coral);
+  border-radius: 0.62rem;
+  background: var(--af-coral);
+  color: #161313;
+  font: 620 1rem var(--af-font);
+  cursor: pointer;
+}
+.outlineCoral {
+  background: none;
+  color: var(--af-accent-text);
+}
+.waterProgress {
+  flex: 1;
+  min-width: 7rem;
+}
+.waterProgress > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.25rem;
+}
+.waterProgress > div > span {
+  white-space: nowrap;
+}
+.waterProgress progress,
+.waterDetails progress {
+  display: block;
+  width: 100%;
+  accent-color: var(--af-coral);
+}
+.reminderLabel {
+  display: grid;
+  gap: 0.2rem;
+  padding-inline-start: 0.75rem;
+  border-inline-start: 1px solid var(--af-line);
+}
+.reminderLabel small {
+  color: var(--af-muted);
+}
+.waterDetails {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+.waterDetails h3 {
+  font-size: clamp(1.25rem, 2.2vw, 2rem);
+}
+.waterDetails progress {
+  height: 1.7rem;
+  margin-block: 0.85rem 1.25rem;
+}
+.waterTotal {
+  font-size: 2rem;
+  color: var(--af-muted);
+}
+.waterTotal strong {
+  font-size: clamp(3rem, 8vw, 6rem);
+  color: var(--af-text);
+}
+.waterButtons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+  margin-block-end: 1.4rem;
+}
+.waterButtons button {
+  justify-content: center;
+}
+.waterDetails .rows li {
+  padding-block: 0.7rem;
+}
+.quietHours {
+  margin-block-start: 1rem;
+}
+.waterForm {
+  display: grid;
+  gap: 0.6rem;
+}
+.waterForm label {
+  display: grid;
+  gap: 0.2rem;
+}
+@media (max-width: 780px) {
+  .utilities,
+  .waterDetails {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .taskTitle {
   overflow-wrap: anywhere;
@@ -280,14 +439,44 @@
   min-height: 2.6rem;
 }
 .taskRow input {
-  width: 1rem;
-  height: 1rem;
+  width: 1.45rem;
+  height: 1.45rem;
   margin: 0;
   flex: none;
 }
 .taskRow > label {
   min-width: 0;
   flex: 1;
+}
+.taskCard .taskRow {
+  min-height: 3.8rem;
+}
+.taskCard .taskRow label {
+  font-size: clamp(1rem, 1.4vw, 1.4rem);
+  gap: 1.3rem;
+}
+.taskRow input,
+.board input[type="checkbox"] {
+  appearance: none;
+  display: inline-grid;
+  place-content: center;
+  border: 2px solid var(--af-text);
+  border-radius: 0.33rem;
+  background: transparent;
+}
+.taskRow input:checked,
+.board input[type="checkbox"]:checked {
+  border-color: var(--af-coral);
+  background: var(--af-coral);
+}
+.taskRow input:checked::before,
+.board input[type="checkbox"]:checked::before {
+  content: "";
+  width: 0.62rem;
+  height: 0.34rem;
+  border: solid #161313;
+  border-width: 0 0 2px 2px;
+  transform: rotate(-45deg) translateY(-0.05rem);
 }
 .taskRow[data-completed="true"] label {
   text-decoration: line-through;
@@ -314,6 +503,28 @@
 .capture input {
   flex: 1;
   width: 100%;
+}
+.capture[data-compact="true"] {
+  border: 1px solid var(--af-control-line);
+  border-radius: 0.75rem;
+  padding-inline: 0.75rem;
+  min-height: 3.3rem;
+  color: var(--af-muted);
+  background: var(--af-background);
+}
+.capture[data-compact="true"] > span {
+  font-size: 1.6rem;
+}
+.capture[data-compact="true"] input {
+  border: 0;
+  background: transparent;
+  font-size: clamp(1rem, 1.32vw, 1.3rem);
+}
+.taskCard .capture[data-compact="true"] {
+  margin-block-end: 0.5rem;
+}
+.taskCard .planLink {
+  margin-block-end: clamp(0rem, 2.7vh, 1.7rem);
 }
 .taskCard {
   display: flex;
@@ -383,11 +594,62 @@
 .dialogBody {
   padding: clamp(0.75rem, 2vw, 1.6rem);
 }
+.dialog[data-workspace="true"][open] {
+  display: flex;
+  flex-direction: column;
+}
+.dialogBrand {
+  flex: none;
+  display: flex;
+  align-items: center;
+  min-height: 3.65rem;
+  border-bottom: 1px solid var(--af-line);
+  padding-inline: clamp(0.75rem, 2vw, 1.65rem);
+}
+.dialog[data-workspace="true"] .dialogHeader {
+  position: static;
+  border: 0;
+  padding-block: clamp(1rem, 3.3vh, 2.65rem) 0;
+}
+.dialog[data-workspace="true"] .dialogHeader h2 {
+  font-size: clamp(2.2rem, 3.45vw, 3.2rem);
+}
+.dialog[data-workspace="true"] .dialogBody {
+  flex: 1;
+}
+.dialogDock {
+  position: sticky;
+  bottom: 0;
+  flex: none;
+  z-index: 3;
+}
 .details {
   display: grid;
   grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
   align-items: start;
   gap: 0.8rem;
+}
+.taskPlannerList {
+  min-height: clamp(24rem, 53vh, 36rem);
+  display: flex;
+  flex-direction: column;
+}
+.taskPlannerList > .capture:last-child {
+  margin-block-start: auto;
+}
+.taskPlannerList .taskRow {
+  min-height: 3.5rem;
+}
+.taskPlannerList .taskRow label {
+  font-size: clamp(1rem, 1.4vw, 1.3rem);
+}
+.taskPlannerList h3,
+.taskDetails h3 {
+  font-size: clamp(1.2rem, 1.85vw, 1.85rem);
+  margin-block: 0.65rem;
+}
+.taskDetails form {
+  margin-block: 0.7rem;
 }
 .chart {
   display: flex;

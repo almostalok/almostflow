@@ -25,12 +25,17 @@ function Dock({ path }: { path: string }) {
   const captureOwner = useRef<string | null>(null);
   const verifiedOwner = useRef<string | null>(null);
   const ownerLookup = useRef<Promise<void> | null>(null);
-  const captureButton = useRef<HTMLButtonElement>(null);
-  const moreButton = useRef<HTMLButtonElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    const openMenu = () => setPanel("more");
+    const openMenu = () => {
+      opener.current =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null;
+      setPanel("more");
+    };
     const remember = (event: Event) => {
       verifiedOwner.current = (event as CustomEvent<string | null>).detail;
     };
@@ -62,7 +67,7 @@ function Dock({ path }: { path: string }) {
         !event.isComposing
       ) {
         event.preventDefault();
-        moreButton.current?.click();
+        window.dispatchEvent(new Event(workspaceMenuEvent));
       }
     }
     document.addEventListener("keydown", shortcut);
@@ -75,7 +80,7 @@ function Dock({ path }: { path: string }) {
     function escape(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
       setPanel(null);
-      captureButton.current?.focus();
+      opener.current?.focus();
     }
     document.addEventListener("keydown", escape);
     return () => document.removeEventListener("keydown", escape);
@@ -99,7 +104,7 @@ function Dock({ path }: { path: string }) {
 
   function dismissMenu() {
     setPanel(null);
-    moreButton.current?.focus();
+    opener.current?.focus();
   }
 
   function saved(owner: string, message: string) {
@@ -113,7 +118,7 @@ function Dock({ path }: { path: string }) {
     setTitle("");
     setNotice(message);
     setPanel(null);
-    captureButton.current?.focus();
+    opener.current?.focus();
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -172,16 +177,8 @@ function Dock({ path }: { path: string }) {
     }
   }
 
-  const active =
-    path === "/today"
-      ? "Today"
-      : path === "/calendar"
-        ? "Calendar"
-        : path === "/tasks"
-          ? "Tasks"
-          : "More";
   return (
-    <div className={styles.area} data-today={path === "/today"}>
+    <div className={styles.area}>
       {notice && panel !== "capture" && (
         <div className={styles.notice} role="status">
           {notice} {signedOut && <Link href="/signin">Sign in</Link>}
@@ -242,56 +239,54 @@ function Dock({ path }: { path: string }) {
           path={path}
           onDismiss={dismissMenu}
           onNavigate={() => setPanel(null)}
+          onCapture={() => toggle("capture")}
+          onCustomize={
+            path === "/today"
+              ? () => {
+                  setPanel(null);
+                  window.dispatchEvent(new Event("almostflow:customize-today"));
+                }
+              : undefined
+          }
         />
       )}
-      <nav className={styles.dock} aria-label="Workspace">
-        <Link
-          aria-current={active === "Today" ? "page" : undefined}
-          href="/today"
-        >
-          <Icon name="today" />
-          Today
-        </Link>
-        <Link
-          aria-current={active === "Calendar" ? "page" : undefined}
-          href="/calendar"
-        >
-          <Icon name="calendar" />
-          Calendar
-        </Link>
-        <button
-          ref={captureButton}
-          className={styles.add}
-          type="button"
-          aria-label="Quick capture"
-          aria-expanded={panel === "capture"}
-          aria-controls={panel === "capture" ? "workspace-capture" : undefined}
-          onClick={() => toggle("capture")}
-        >
-          <Icon name="add" size={28} />
-        </button>
-        <Link
-          aria-current={active === "Tasks" ? "page" : undefined}
-          href="/tasks"
-        >
-          <Icon name="tasks" />
-          Tasks
-        </Link>
-        <button
-          ref={moreButton}
-          type="button"
-          aria-keyshortcuts="Control+K Meta+K"
-          aria-haspopup="dialog"
-          data-active={active === "More"}
-          aria-expanded={panel === "more"}
-          aria-controls={panel === "more" ? "workspace-more" : undefined}
-          onClick={() => toggle("more")}
-        >
-          <Icon name="more" />
-          More
-        </button>
-      </nav>
+      <WorkspaceLinks path={path} />
     </div>
+  );
+}
+
+export function WorkspaceLinks({
+  path,
+  onNavigate,
+}: {
+  path: string;
+  onNavigate?: () => void;
+}) {
+  const links = [
+    ["/today", "Today", "today"],
+    ["/calendar", "Calendar", "calendar"],
+    ["/goals", "Goals", "target"],
+    ["/insights", "Insights", "chart"],
+  ] as const;
+  const section = ["/habits", "/tasks", "/plan", "/focus"].includes(path)
+    ? "/today"
+    : path === "/analytics"
+      ? "/insights"
+      : path;
+  return (
+    <nav className={styles.dock} aria-label="Workspace">
+      {links.map(([href, title, icon]) => (
+        <Link
+          key={href}
+          href={href}
+          aria-current={href === section ? "page" : undefined}
+          onClick={onNavigate}
+        >
+          <Icon name={icon} size={28} />
+          {title}
+        </Link>
+      ))}
+    </nav>
   );
 }
 

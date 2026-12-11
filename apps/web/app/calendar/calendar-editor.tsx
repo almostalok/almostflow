@@ -14,6 +14,7 @@ import {
 } from "@almostflow/contracts/planner";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "../identity-api";
+import { plannerRequest } from "../planner-client";
 import styles from "../tasks/workspace.module.css";
 type TaskOption = Pick<TaskRecord, "id" | "title">;
 
@@ -334,6 +335,41 @@ export function CalendarEditor({
           <p role="alert" className={styles.notice}>
             {error}
           </p>
+        )}
+        {editing && (
+          <label className={styles.controls}>
+            <input
+              type="checkbox"
+              checked={editing.completed}
+              disabled={busy}
+              onChange={(event) => {
+                const completed = event.target.checked;
+                setBusy(true);
+                setError("");
+                void plannerRequest(
+                  owner,
+                  "/events/" + editing.id + "/completion",
+                  {
+                    method: "PUT",
+                    body: { completed, occurrenceDay: editing.recurrence?.day },
+                  },
+                )
+                  .then(() => {
+                    setEditing({ ...editing, completed });
+                    onSaved?.(
+                      completed
+                        ? "Time block completed."
+                        : "Time block reopened.",
+                    );
+                  })
+                  .catch(() =>
+                    setError("Couldn’t update that check-off. Try again."),
+                  )
+                  .finally(() => setBusy(false));
+              }}
+            />
+            Complete this time block
+          </label>
         )}
         <form
           className={styles.form}

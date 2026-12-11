@@ -38,7 +38,7 @@
 }
 .viewport {
   overflow: auto;
-  height: clamp(22rem, 62dvh, 47rem);
+  height: clamp(22rem, 67dvh, 47rem);
   border: 1px solid var(--af-line);
   border-radius: 0.75rem;
   position: relative;
@@ -60,7 +60,7 @@
   display: grid;
   place-items: center;
   border-bottom: 1px solid var(--af-line);
-  font-size: 0.83rem;
+  font-size: clamp(0.8rem, 1.2vw, 1.18rem);
   font-weight: 680;
 }
 .column[data-selected="true"] .gridHeading {
@@ -78,21 +78,21 @@
 }
 .hours span {
   display: block;
-  height: 64px;
-  font: 600 0.7rem var(--af-font);
+  height: 48px;
+  font: 540 0.94rem var(--af-font);
   font-variant-numeric: tabular-nums;
   padding: 0.2rem 0.3rem;
   box-sizing: border-box;
   border-top: 1px solid var(--af-line);
 }
 .gridDay {
-  height: 1536px;
+  height: 1152px;
   position: relative;
 }
 .slots {
   display: grid;
   grid-template-rows: 1fr 1fr;
-  height: 64px;
+  height: 48px;
   box-sizing: border-box;
   border-top: 1px solid var(--af-line);
 }
@@ -116,10 +116,15 @@
   border-radius: 0.36rem;
   background: var(--af-raised);
   color: var(--af-text);
-  padding: 0.07rem 0.2rem;
+  padding: 0.08rem 0.3rem 0.12rem 0.55rem;
   overflow: hidden;
   cursor: pointer;
-  font: 0.75rem/1.18 var(--af-font);
+  font: 0.83rem/1.05 var(--af-font);
+}
+@media (min-width: 850px) {
+  .strip {
+    display: none;
+  }
 }
 .event strong {
   overflow: hidden;

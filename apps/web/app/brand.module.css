@@ -1,0 +1,21 @@
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--af-text);
+  font: 750 1.38rem/1 var(--af-font);
+  letter-spacing: -0.055em;
+  text-decoration: none;
+}
+
+.mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  color: var(--af-accent-text);
+}
+.wordmark[data-large="true"] {
+  font-size: clamp(1.45rem, 1.92vw, 1.9rem);
+  gap: 0.9rem;
+  letter-spacing: -0.04em;
+}

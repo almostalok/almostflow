@@ -1,31 +1,23 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
-import { Icon } from "./ui-icon";
+import { Brand } from "./brand";
 import styles from "./tasks/workspace.module.css";
 
 export function WorkspaceHeader({
   children,
   contentId = "workspace-content",
+  quiet = false,
 }: {
-  children: ReactNode;
+  children?: ReactNode;
   contentId?: string;
+  quiet?: boolean;
 }) {
   return (
     <>
       <a className={styles.skipLink} href={"#" + contentId}>
         Skip to content
       </a>
-      <header className={styles.header}>
-        <Link
-          href="/today"
-          className={styles.wordmark}
-          aria-label="Almostflow today"
-        >
-          <span className={styles.brandMark}>
-            <Icon name="brand" size={18} />
-          </span>
-          <span>almostflow.</span>
-        </Link>
+      <header className={styles.header} data-quiet={quiet}>
+        <Brand href="/today" label="Almostflow today" large={quiet} />
         {children}
       </header>
     </>

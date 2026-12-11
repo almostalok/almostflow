@@ -10,6 +10,7 @@ export const palette = {
   muted: "#bbb7af",
   accent: "#d93620",
   accentText: "#ff8b77",
+  coral: "#ef7963",
   focus: "#ff8b77",
   alert: "#351c19",
   track: "#373638",
@@ -75,7 +76,8 @@ export function clockDots(value: string) {
 }
 
 export const iconPaths = {
-  brand: "M6 18v-4m6 4V10m6 8V6M6 9h.01",
+  drop: "M12 2C9 7 5 11 5 15a7 7 0 0 0 14 0c0-4-4-8-7-13Z",
+  brand: "M4 20v-3m5 3v-7m5 7V9m5 11V4",
   search: "M16 16l4.5 4.5M18 11a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z",
   close: "m6 6 12 12M18 6 6 18",
   folder: "M3 7h7l2 2h9v10H3Z",

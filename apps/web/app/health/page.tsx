@@ -363,7 +363,7 @@ export default function Health() {
           <Link href="/workouts">Workouts</Link>
           <Link href="/nutrition">Nutrition</Link>
           <Link href="/health/body">Body measurements</Link>
-          <Link href="/">Account</Link>
+          <Link href="/signin">Account</Link>
         </nav>
       </WorkspaceHeader>
       <div className={styles.content} id="workspace-content" tabIndex={-1}>

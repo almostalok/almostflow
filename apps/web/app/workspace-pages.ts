@@ -54,6 +54,12 @@ export const workspaceGroups: { label: string; pages: WorkspacePage[] }[] = [
         keywords: "milestones",
       },
       {
+        label: "Insights",
+        href: "/insights",
+        icon: "chart",
+        keywords: "screen time weekly reset",
+      },
+      {
         label: "Analytics",
         href: "/analytics",
         icon: "chart",

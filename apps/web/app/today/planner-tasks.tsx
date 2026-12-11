@@ -60,8 +60,10 @@ export function TaskList({
 
 export function AddTask({
   onAdd,
+  compact = false,
 }: {
   onAdd: (title: string) => Promise<boolean>;
+  compact?: boolean;
 }) {
   const [title, setTitle] = useState("");
   const [busy, setBusy] = useState(false);
@@ -76,19 +78,22 @@ export function AddTask({
     }
   }
   return (
-    <form className={styles.capture} onSubmit={submit}>
+    <form className={styles.capture} data-compact={compact} onSubmit={submit}>
+      {compact && <span aria-hidden="true">+</span>}
       <input
         className={styles.field}
         value={title}
         maxLength={200}
         required
         aria-label="Add a task"
-        placeholder="Add a task"
+        placeholder={compact ? "Add task" : "Add a task"}
         onChange={(event) => setTitle(event.target.value)}
       />
-      <button className={styles.primary} disabled={busy} type="submit">
-        Add
-      </button>
+      {(!compact || !!title.trim()) && (
+        <button className={styles.primary} disabled={busy} type="submit">
+          Add
+        </button>
+      )}
     </form>
   );
 }
@@ -108,7 +113,7 @@ export function TaskPlanner({
   onComplete: (task: TaskRecord) => void;
   onAdd: (title: string) => Promise<boolean>;
 }) {
-  const [tab, setTab] = useState<"Today" | "Inbox" | "All tasks">("Today");
+  const [tab, setTab] = useState<"Today" | "Inbox" | "Upcoming">("Today");
   const [selected, setSelected] = useState(initial);
   const [query, setQuery] = useState("");
   const [remote, setRemote] = useState<{ tab: string; items: TaskRecord[] }>();
@@ -140,13 +145,22 @@ export function TaskPlanner({
         items.push(...page.items);
         cursor = page.nextCursor;
       } while (cursor);
-      if (!controller.signal.aborted) setRemote({ tab, items });
+      if (!controller.signal.aborted)
+        setRemote({
+          tab,
+          items:
+            tab === "Upcoming"
+              ? items.filter(
+                  ({ plannedDay }) => plannedDay && plannedDay > today.day,
+                )
+              : items,
+        });
     })().catch(() => {
       if (!controller.signal.aborted)
         setNotice("Couldn’t load tasks. Try again.");
     });
     return () => controller.abort();
-  }, [owner, tab, refresh]);
+  }, [owner, tab, refresh, today.day]);
   const { priorities, anytime } = todayTasks(today);
   const matching = (items: TaskRecord[]) =>
     items.filter(({ title }) =>
@@ -268,9 +282,9 @@ export function TaskPlanner({
 
   return (
     <div className={styles.details}>
-      <section className={styles.card}>
+      <section className={styles.card + " " + styles.taskPlannerList}>
         <div className={styles.segmented} aria-label="Task views">
-          {(["Today", "Inbox", "All tasks"] as const).map((value) => (
+          {(["Today", "Inbox", "Upcoming"] as const).map((value) => (
             <button
               key={value}
               type="button"
@@ -345,7 +359,7 @@ export function TaskPlanner({
         )}
         <AddTask onAdd={onAdd} />
       </section>
-      <section className={styles.card}>
+      <section className={styles.card + " " + styles.taskDetails}>
         {task ? (
           <>
             <h3>{task.title}</h3>

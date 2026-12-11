@@ -66,3 +66,40 @@
 .noHistory p {
   margin: 0.55rem 0 0;
 }
+.active {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  width: min(90%, 38rem);
+  margin: clamp(3rem, 12vh, 7.5rem) auto 0;
+}
+.active h1 {
+  margin: 0 0 1rem;
+  font-size: clamp(1.65rem, 2.5vw, 2.5rem);
+  font-weight: 540;
+}
+.active h2 {
+  margin: 0 0 2.1rem;
+  font-size: clamp(2rem, 3.4vw, 3.4rem);
+}
+.active p {
+  color: var(--af-muted);
+}
+.active progress {
+  width: min(100%, 35rem);
+  accent-color: var(--af-coral);
+  margin: 0.35rem 0 2.2rem;
+}
+.active button {
+  min-width: min(100%, 13rem);
+}
+.matrix {
+  width: min(75vw, 33rem);
+  margin-inline: auto;
+}
+.matrix svg {
+  width: 100%;
+  height: auto;
+  fill: var(--af-clock);
+  display: block;
+}

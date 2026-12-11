@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type {
   CalendarDayRecord,
-  CalendarEventRecord as Block,
   CalendarRangeRecord,
   TaskRecord,
   TodayRecord,
@@ -17,7 +16,7 @@ import {
   shiftCalendarDay,
   todayTasks,
 } from "@almostflow/contracts/planner";
-import { BlockTime, CalendarView } from "../calendar/calendar-view";
+import { CalendarView } from "../calendar/calendar-view";
 import { MonthPicker } from "../calendar/month-picker";
 import { session, type Account } from "../identity-api";
 import { PlannerDialog } from "../planner-dialog";
@@ -27,25 +26,21 @@ import { Icon } from "../ui-icon";
 import {
   captureSavedEvent,
   workspaceAccountEvent,
-  workspaceMenuEvent,
   type CaptureRecord,
 } from "../workspace-dock";
 import { WorkspaceHeader } from "../workspace-header";
-import { AgendaHistoryView } from "./agenda-history";
+import { HabitPlanner, HomeHabits } from "../habits/timetable";
+import { WaterStrip, WaterDashboard, useWater } from "./water";
+import { FocusStrip } from "./focus-strip";
 import { MatrixClock } from "./matrix-clock";
 import { AddTask, TaskList, TaskPlanner } from "./planner-tasks";
 import styles from "../planner.module.css";
 
-type Panel =
-  "Agenda" | "Calendar" | "To-do" | "Weekly review" | "Customize Today";
+type Panel = "Habits" | "Calendar" | "To-do" | "Water" | "Customize Today";
 const dayLabel = new Intl.DateTimeFormat(undefined, {
-  weekday: "long",
+  weekday: "short",
   month: "short",
   day: "numeric",
-  timeZone: "UTC",
-});
-const weekday = new Intl.DateTimeFormat(undefined, {
-  weekday: "long",
   timeZone: "UTC",
 });
 const dayDate = (day: string) => new Date(day + "T00:00:00Z");
@@ -60,75 +55,6 @@ function Expand({ name, onClick }: { name: string; onClick: () => void }) {
     >
       <Icon name="expand" size={19} />
     </button>
-  );
-}
-
-function Agenda({
-  blocks,
-  day,
-  timezone,
-  blocked,
-  onCheck,
-  onSelect,
-}: {
-  blocks: Block[];
-  day: string;
-  timezone: string;
-  blocked: string | undefined;
-  onCheck: (block: Block) => void;
-  onSelect?: (block: Block) => void;
-}) {
-  return (
-    <>
-      <p className={styles.muted}>
-        {weekday.format(dayDate(day))} ·{" "}
-        {blocks.filter(({ completed }) => completed).length} of {blocks.length}{" "}
-        done
-      </p>
-      {blocks.length ? (
-        <ul className={styles.rows}>
-          {blocks.map((block) => (
-            <li
-              key={blockKey(block)}
-              className={styles.checkRow}
-              data-kind={block.kind}
-              data-completed={block.completed}
-            >
-              <time dateTime={block.startsAt}>
-                {calendarDateTime(new Date(block.startsAt), timezone).slice(11)}
-              </time>
-              <input
-                type="checkbox"
-                aria-label={"Complete " + block.title}
-                checked={block.completed}
-                disabled={blocked === blockKey(block)}
-                onChange={() => onCheck(block)}
-              />
-              <div>
-                {onSelect ? (
-                  <button
-                    type="button"
-                    className={styles.agendaTitle}
-                    onClick={() => onSelect(block)}
-                  >
-                    {block.title}
-                  </button>
-                ) : (
-                  <strong>{block.title}</strong>
-                )}
-                {block.kind !== "BLOCK" && (
-                  <span className={styles.kind} data-kind={block.kind}>
-                    {calendarKinds[block.kind]}
-                  </span>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p>No time blocks for this day.</p>
-      )}
-    </>
   );
 }
 
@@ -187,16 +113,15 @@ export default function Today() {
     Awaited<ReturnType<typeof queuedTasks>>
   >([]);
   const [panel, setPanel] = useState<Panel>();
-  const [blockDetails, setBlockDetails] = useState<Block>();
   const [attempt, setAttempt] = useState(0);
   const [notice, setNotice] = useState("");
   const [accountError, setAccountError] = useState(false);
   const [taskError, setTaskError] = useState(false);
   const [agendaError, setAgendaError] = useState(false);
   const [monthError, setMonthError] = useState(false);
-  const [checking, setChecking] = useState<string>();
   const [now, setNow] = useState<number>();
   const [quote, setQuote] = useState(true);
+  const [pinnedQuote, setPinnedQuote] = useState("");
   const mutations = useRef(new Set<string>());
   const remembered = useRef<string | null>(null);
   const owner = account?.id;
@@ -241,6 +166,9 @@ export default function Today() {
     if (!owner) return;
     try {
       setQuote(localStorage.getItem("almostflow.quote." + owner) !== "hidden");
+      setPinnedQuote(
+        localStorage.getItem("almostflow.quote-text." + owner) ?? "",
+      );
     } catch {}
     function onCapture(event: Event) {
       const detail = (event as CustomEvent<CaptureRecord>).detail;
@@ -249,10 +177,13 @@ export default function Today() {
     const cycle = window.setInterval(() => {
       if (document.visibilityState === "visible" && navigator.onLine) refresh();
     }, 30_000);
+    const customize = () => setPanel("Customize Today");
+    window.addEventListener("almostflow:customize-today", customize);
     window.addEventListener("online", refresh);
     window.addEventListener(captureSavedEvent, onCapture);
     return () => {
       window.clearInterval(cycle);
+      window.removeEventListener("almostflow:customize-today", customize);
       window.removeEventListener("online", refresh);
       window.removeEventListener(captureSavedEvent, onCapture);
     };
@@ -340,40 +271,6 @@ export default function Today() {
       mutations.current.delete(id);
     }
   }
-  async function check(block: Block) {
-    if (!owner || checking) return;
-    setChecking(blockKey(block));
-    const mark = (completed: boolean) =>
-      setAgenda(
-        (previous) =>
-          previous && {
-            ...previous,
-            items: previous.items.map((item) =>
-              blockKey(item) === blockKey(block)
-                ? { ...item, completed }
-                : item,
-            ),
-          },
-      );
-    mark(!block.completed);
-    try {
-      await plannerRequest(owner, "/events/" + block.id + "/completion", {
-        method: "PUT",
-        body: {
-          completed: !block.completed,
-          occurrenceDay: block.recurrence?.day,
-        },
-      });
-      setNotice(
-        block.completed ? "Agenda item reopened." : "Agenda item completed.",
-      );
-    } catch {
-      mark(block.completed);
-      setNotice("Couldn’t update the agenda. Try again.");
-    } finally {
-      setChecking(undefined);
-    }
-  }
   const current = today && projectQueue(today, pending);
   const lists = current && todayTasks(current);
   const visibleAgenda = agenda?.day === day ? agenda.items : undefined;
@@ -396,62 +293,26 @@ export default function Today() {
     void queue(undefined, task);
   };
   const add = (title: string) => queue(title);
-  const agendaView = (expanded = false) =>
-    visibleAgenda ? (
-      <Agenda
-        blocks={visibleAgenda}
-        day={day}
-        timezone={timezone}
-        blocked={checking}
-        onCheck={(block) => void check(block)}
-        onSelect={expanded ? setBlockDetails : undefined}
-      />
-    ) : agendaError ? (
-      <p role="alert">
-        Couldn’t load the agenda.{" "}
-        <button className={styles.quiet} type="button" onClick={refresh}>
-          Retry
-        </button>
-      </p>
-    ) : (
-      <p role="status">Loading agenda…</p>
-    );
+  const water = useWater(owner, today?.day, timezone);
   return (
     <main className={styles.shell}>
-      <WorkspaceHeader contentId="today-content">
-        <nav className={styles.inline} aria-label="Dashboard tools">
-          <button
-            type="button"
-            className={styles.quiet}
-            onClick={() => window.dispatchEvent(new Event(workspaceMenuEvent))}
-          >
-            <Icon name="search" size={17} /> Find a page
-          </button>
-          {owner && (
-            <button
-              className={styles.iconButton}
-              type="button"
-              aria-label="Customize Today"
-              onClick={() => setPanel("Customize Today")}
-            >
-              <Icon name="customize" size={19} />
-            </button>
-          )}
-        </nav>
-      </WorkspaceHeader>
+      <WorkspaceHeader contentId="today-content" quiet />
       <div id="today-content" tabIndex={-1} className={styles.skipContent}>
         <h1 className={styles.visuallyHidden}>Today</h1>
         <div className={styles.hero}>
           {quote ? (
-            <p className={styles.quote}>Make time for what matters.</p>
+            <p className={styles.quote}>
+              {pinnedQuote || "Make time for what matters."}
+            </p>
           ) : (
             <span />
           )}
           <div className={styles.dateline}>
             {today && (
               <span className={styles.date}>
-                <Icon name="calendar" size={17} />
-                {dayLabel.format(dayDate(today.day))}
+                {dayLabel
+                  .format(dayDate(today.day))
+                  .replace(/^(\w+) (\d)/, "$1, $2")}
               </span>
             )}
             {clock && <MatrixClock value={clock} className={styles.clock} />}
@@ -473,18 +334,45 @@ export default function Today() {
         ) : current && owner && lists ? (
           <>
             <div className={styles.board}>
-              <section className={styles.card} aria-labelledby="home-agenda">
+              <section className={styles.card} aria-labelledby="home-habits">
                 <div className={styles.cardHeading}>
-                  <h2 id="home-agenda">Agenda</h2>
-                  <Expand
-                    name="Agenda"
-                    onClick={() => {
-                      setBlockDetails(undefined);
-                      setPanel("Agenda");
-                    }}
-                  />
+                  <h2 id="home-habits">Habits</h2>
+                  <Expand name="Habits" onClick={() => setPanel("Habits")} />
                 </div>
-                {agendaView()}
+                <HomeHabits
+                  owner={owner}
+                  day={current.day}
+                  revision={attempt}
+                  onOpen={() => setPanel("Habits")}
+                />
+              </section>
+              <section
+                className={styles.card + " " + styles.taskCard}
+                aria-labelledby="home-todo"
+              >
+                <div className={styles.cardHeading}>
+                  <h2 id="home-todo">To-do</h2>
+                  <Expand name="To-do" onClick={() => setPanel("To-do")} />
+                </div>
+                <h3>Priorities</h3>
+                {lists.priorities.length ? (
+                  <TaskList items={lists.priorities} onComplete={todo} />
+                ) : (
+                  <p className={styles.muted}>No priorities for today.</p>
+                )}
+                {lists.anytime.length > 0 && (
+                  <>
+                    <h3>Anytime today</h3>
+                    <TaskList items={lists.anytime} onComplete={todo} />
+                  </>
+                )}
+                <AddTask onAdd={add} compact />
+                <Link
+                  className={styles.planLink}
+                  href={"/plan?day=" + shiftCalendarDay(current.day, 1)}
+                >
+                  Plan tomorrow
+                </Link>
               </section>
               <section className={styles.card} aria-labelledby="home-calendar">
                 <div className={styles.cardHeading}>
@@ -515,24 +403,23 @@ export default function Today() {
                   </button>
                 )}
                 <div className={styles.summary}>
-                  <h3>{dayLabel.format(dayDate(day))}</h3>
                   {calendarRows.length ? (
                     <ul className={styles.rows}>
                       {calendarRows.map((block) => (
                         <li
                           key={blockKey(block)}
                           className={styles.calendarSummaryRow}
+                          data-kind={block.kind}
                         >
-                          <strong>{block.title}</strong>
-                          <span className={styles.muted}>
-                            <BlockTime block={block} timezone={timezone} />
-                            {" · "}
-                            <span
-                              className={styles.kind}
-                              data-kind={block.kind}
-                            >
-                              {calendarKinds[block.kind]}
-                            </span>
+                          <time dateTime={block.startsAt}>
+                            {calendarDateTime(
+                              new Date(block.startsAt),
+                              timezone,
+                            ).slice(11)}
+                          </time>
+                          <span>{block.title}</span>
+                          <span className={styles.visuallyHidden}>
+                            {calendarKinds[block.kind]}
                           </span>
                         </li>
                       ))}
@@ -541,59 +428,23 @@ export default function Today() {
                     <p className={styles.muted}>
                       {visibleAgenda
                         ? "No meetings or appointments."
-                        : "Loading selected date…"}
+                        : agendaError
+                          ? "Unable to load this date."
+                          : "Loading selected date…"}
                     </p>
                   )}
                 </div>
               </section>
-              <section
-                className={styles.card + " " + styles.taskCard}
-                aria-labelledby="home-todo"
-              >
-                <div className={styles.cardHeading}>
-                  <h2 id="home-todo">To-do</h2>
-                  <Expand name="To-do" onClick={() => setPanel("To-do")} />
-                </div>
-                <h3>Priorities</h3>
-                {lists.priorities.length ? (
-                  <TaskList items={lists.priorities} onComplete={todo} />
-                ) : (
-                  <p className={styles.muted}>No priorities for today.</p>
-                )}
-                <h3>Anytime today</h3>
-                {lists.anytime.length ? (
-                  <TaskList items={lists.anytime} onComplete={todo} />
-                ) : (
-                  <p className={styles.muted}>
-                    Add a task to plan it for today.
-                  </p>
-                )}
-                <AddTask onAdd={add} />
-              </section>
             </div>
-            <footer className={styles.footer}>
-              <Link
-                className={styles.quiet}
-                href={"/plan?day=" + shiftCalendarDay(current.day, 1)}
-              >
-                <Icon name="calendar" />
-                Plan tomorrow
-                <Icon name="next" size={18} />
-              </Link>
-              <button
-                className={styles.quiet}
-                type="button"
-                onClick={() => setPanel("Weekly review")}
-              >
-                <Icon name="chart" />
-                Weekly review
-                <Icon name="next" size={18} />
-              </button>
-            </footer>
+            <div className={styles.utilities}>
+              <FocusStrip owner={owner} />
+              <WaterStrip water={water} onOpen={() => setPanel("Water")} />
+            </div>
             {panel && (
               <PlannerDialog
                 title={panel}
                 wide={panel !== "Customize Today"}
+                workspace={panel !== "Customize Today"}
                 onClose={() => setPanel(undefined)}
               >
                 {panel === "Calendar" && (
@@ -613,57 +464,57 @@ export default function Today() {
                     onAdd={add}
                   />
                 )}
-                {panel === "Agenda" && (
-                  <div className={styles.details}>
-                    <section className={styles.card}>
-                      {agendaView(true)}
-                    </section>
-                    <section className={styles.card}>
-                      {blockDetails ? (
-                        <>
-                          <h3>{blockDetails.title}</h3>
-                          <p>
-                            <BlockTime
-                              block={blockDetails}
-                              timezone={timezone}
-                            />
-                          </p>
-                          <p>{calendarKinds[blockDetails.kind]}</p>
-                        </>
-                      ) : (
-                        <p>Select an agenda item to see its details.</p>
-                      )}
-                      <button
-                        type="button"
-                        className={styles.quiet}
-                        onClick={() => setPanel("Calendar")}
-                      >
-                        Open calendar
-                      </button>
-                    </section>
-                    {notice && <p role="status">{notice}</p>}
-                  </div>
+                {panel === "Habits" && (
+                  <HabitPlanner
+                    owner={owner}
+                    initialDay={current.day}
+                    onChanged={refresh}
+                  />
                 )}
-                {panel === "Weekly review" && (
-                  <AgendaHistoryView owner={owner} today={current.day} />
+                {panel === "Water" && (
+                  <WaterDashboard
+                    day={current.day}
+                    timezone={timezone}
+                    water={water}
+                  />
                 )}
                 {panel === "Customize Today" && (
-                  <label className={styles.inline}>
-                    <input
-                      type="checkbox"
-                      checked={quote}
-                      onChange={(event) => {
-                        setQuote(event.target.checked);
-                        try {
-                          localStorage.setItem(
-                            "almostflow.quote." + owner,
-                            event.target.checked ? "visible" : "hidden",
-                          );
-                        } catch {}
-                      }}
-                    />
-                    Show the quote
-                  </label>
+                  <div className={styles.waterForm}>
+                    <label className={styles.inline}>
+                      <input
+                        type="checkbox"
+                        checked={quote}
+                        onChange={(event) => {
+                          setQuote(event.target.checked);
+                          try {
+                            localStorage.setItem(
+                              "almostflow.quote." + owner,
+                              event.target.checked ? "visible" : "hidden",
+                            );
+                          } catch {}
+                        }}
+                      />
+                      Show the quote
+                    </label>
+                    <label>
+                      Pinned motivation
+                      <input
+                        className={styles.field}
+                        value={pinnedQuote}
+                        maxLength={100}
+                        placeholder="Make time for what matters."
+                        onChange={(event) => {
+                          setPinnedQuote(event.target.value);
+                          try {
+                            localStorage.setItem(
+                              "almostflow.quote-text." + owner,
+                              event.target.value,
+                            );
+                          } catch {}
+                        }}
+                      />
+                    </label>
+                  </div>
                 )}
               </PlannerDialog>
             )}
