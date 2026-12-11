@@ -28,12 +28,21 @@ export function Glyph({ name, size = 19 }: { name: IconName; size?: number }) {
       <Path
         d={iconPaths[name]}
         fill="none"
-        stroke={palette.text}
-        strokeWidth={1.8}
+        stroke={name === "brand" ? palette.accentText : palette.text}
+        strokeWidth={name === "brand" ? 2.8 : 1.8}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
     </Svg>
+  );
+}
+
+export function MobileBrand() {
+  return (
+    <View style={s.brand}>
+      <Glyph name="brand" size={28} />
+      <Text style={s.wordmark}>almostflow.</Text>
+    </View>
   );
 }
 
@@ -154,6 +163,14 @@ export function PlannerModal({
 }
 
 export const s = StyleSheet.create({
+  brand: { flexDirection: "row", alignItems: "center", gap: 9 },
+  wordmark: {
+    color: palette.text,
+    fontFamily: androidFontFamily,
+    fontSize: 25,
+    fontWeight: "800",
+    letterSpacing: -1.4,
+  },
   screen: { flex: 1, backgroundColor: palette.background },
   fill: { flex: 1 },
   content: { padding: 13, gap: 12 },

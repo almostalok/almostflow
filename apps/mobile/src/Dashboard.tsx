@@ -14,7 +14,6 @@ import { randomUUID } from "expo-crypto";
 import type {
   AgendaHistory,
   CalendarDayRecord,
-  CalendarEventRecord as Block,
   CalendarRangeRecord,
   TaskRecord,
   TodayRecord,
@@ -44,13 +43,13 @@ import {
 } from "./PlannerCalendar";
 import {
   Glyph,
+  MobileBrand,
   PlannerButton,
   PlannerCard,
   PlannerModal,
   s,
 } from "./PlannerUI";
 import {
-  CheckButton,
   MobileAddTask,
   MobileTaskPlanner,
   MobileTaskRows,
@@ -59,9 +58,18 @@ import {
 import { changeWorkspace, readWorkspace, workspaceScope } from "./task-store";
 import { MAX_PENDING_TASKS, type TaskChange } from "./task-model";
 import { replayNativeTasks } from "./task-queue";
+import { MobileGoals } from "./PlannerGoals";
+import { MobileHabitPlanner, MobileHabitsToday } from "./PlannerHabits";
+import {
+  MobileFocus,
+  MobileInsights,
+  MobileWater,
+  useMobileWater,
+} from "./PlannerWellbeing";
 
 type Panel =
-  | "Agenda"
+  | "Insights"
+  | "Water"
   | "Calendar"
   | "To-do"
   | "Quick capture"
@@ -82,9 +90,8 @@ const dateLabel = (day: string) => weekDay.format(new Date(day + "T00:00:00Z"));
 const tabs = [
   ["Today", "today"],
   ["Calendar", "calendar"],
-  ["Quick capture", "add"],
-  ["Tasks", "tasks"],
-  ["More", "more"],
+  ["Goals", "target"],
+  ["Insights", "chart"],
 ] as const;
 
 function Clock({ value }: { value: string }) {
@@ -235,110 +242,6 @@ function History({ owner, today }: { owner: string; today: string }) {
   );
 }
 
-function SupportingTool({
-  owner,
-  panel,
-}: {
-  owner: string;
-  panel: "Habits" | "Focus" | "Goals";
-}) {
-  const [attempt, setAttempt] = useState(0);
-  const [notice, setNotice] = useState("");
-  const [busy, setBusy] = useState(false);
-  const habits = useMobileRead<
-    { id: string; name: string; today: string; checkedToday: boolean }[]
-  >(owner, panel === "Habits" ? "/habits" : "", attempt);
-  const focus = useMobileRead<
-    { id: string; startedAt: string; endedAt: string | null }[]
-  >(owner, panel === "Focus" ? "/focus-sessions" : "", attempt);
-  const goals = useMobileRead<{
-    items: {
-      id: string;
-      title: string;
-      milestoneCount: number;
-      completedMilestoneCount: number;
-    }[];
-  }>(owner, panel === "Goals" ? "/goals?limit=50" : "", attempt);
-  async function save(path: string, method: string, body?: object) {
-    if (busy) return;
-    setBusy(true);
-    setNotice("");
-    try {
-      await authenticated(path, method, body, undefined, owner);
-      setAttempt(attempt + 1);
-    } catch {
-      setNotice("Couldn’t save. Try again.");
-    } finally {
-      setBusy(false);
-    }
-  }
-  const active = focus.data?.find((entry) => !entry.endedAt);
-  return (
-    <PlannerCard title={panel}>
-      {panel === "Habits" &&
-        (habits.data?.length ? (
-          habits.data.map((item) => (
-            <View style={s.row} key={item.id}>
-              <CheckButton
-                label={"Check in " + item.name}
-                checked={item.checkedToday}
-                disabled={busy || item.checkedToday}
-                onPress={() =>
-                  void save("/habits/" + item.id + "/check-in", "PUT", {
-                    day: item.today,
-                  })
-                }
-              />
-              <Text style={s.text}>{item.name}</Text>
-            </View>
-          ))
-        ) : (
-          <Text style={s.muted}>
-            {habits.data ? "No habits yet." : "Loading habits…"}
-          </Text>
-        ))}
-      {panel === "Focus" &&
-        (focus.data ? (
-          <PlannerButton
-            label={active ? "Stop focus" : "Start focus"}
-            primary
-            disabled={busy}
-            onPress={() =>
-              void save(
-                active
-                  ? "/focus-sessions/" + active.id + "/stop"
-                  : "/focus-sessions",
-                "POST",
-                active ? undefined : { id: randomUUID() },
-              )
-            }
-          />
-        ) : (
-          <Text style={s.muted}>Loading focus…</Text>
-        ))}
-      {panel === "Goals" &&
-        (goals.data?.items.length ? (
-          goals.data.items.map((goal) => (
-            <View key={goal.id} style={s.row}>
-              <Text style={[s.text, s.fill]}>{goal.title}</Text>
-              <Text style={s.muted}>
-                {goal.completedMilestoneCount} of {goal.milestoneCount}
-              </Text>
-            </View>
-          ))
-        ) : (
-          <Text style={s.muted}>
-            {goals.data ? "No goals yet." : "Loading goals…"}
-          </Text>
-        ))}
-      {(habits.error || focus.error || goals.error) && (
-        <PlannerButton label="Retry" onPress={() => setAttempt(attempt + 1)} />
-      )}
-      {notice && <Text style={s.error}>{notice}</Text>}
-    </PlannerCard>
-  );
-}
-
 export function Dashboard({
   profile,
   onBack,
@@ -358,13 +261,11 @@ export function Dashboard({
   const [attempt, setAttempt] = useState(0);
   const [notice, setNotice] = useState("");
   const [clock, setClock] = useState(Date.now);
-  const [selectedBlock, setSelectedBlock] = useState<Block>();
-  const [saving, setSaving] = useState<string>();
   const [captureText, setCaptureText] = useState("");
   const [captureKind, setCaptureKind] = useState<"Task" | "Note">("Task");
   const [captureBusy, setCaptureBusy] = useState(false);
   const noteId = useRef<string | undefined>(undefined);
-  const agendaTrigger = useRef<ComponentRef<typeof View>>(null);
+  const habitTrigger = useRef<ComponentRef<typeof View>>(null);
   const calendarTrigger = useRef<ComponentRef<typeof View>>(null);
   const todoTrigger = useRef<ComponentRef<typeof View>>(null);
   const returnFocus = useRef<ComponentRef<typeof View>>(null);
@@ -393,6 +294,9 @@ export function Dashboard({
     attempt,
   );
   const timezone = today?.timezone ?? zone;
+  const todayDay = today?.day ?? calendarDay(new Date(clock), timezone);
+  const water = useMobileWater(owner, todayDay, attempt);
+  const [focusDuration, setFocusDuration] = useState(25);
   useEffect(() => {
     const timer = setInterval(() => setClock(Date.now()), 15_000);
     const sync = setInterval(() => {
@@ -515,24 +419,6 @@ export function Dashboard({
       projectId: task.projectId,
     });
   }
-  async function check(block: Block) {
-    if (saving) return;
-    setSaving(blockKey(block));
-    try {
-      await authenticated(
-        "/events/" + block.id + "/completion",
-        "PUT",
-        { completed: !block.completed, occurrenceDay: block.recurrence?.day },
-        undefined,
-        owner,
-      );
-      refresh();
-    } catch {
-      setNotice("Couldn’t update the agenda. Check your connection and retry.");
-    } finally {
-      setSaving(undefined);
-    }
-  }
   async function capture() {
     const title = captureText.trim();
     if (!title || captureBusy) return;
@@ -564,68 +450,15 @@ export function Dashboard({
   const lists = displayed && todayTasks(displayed);
   const items = agenda.data?.items ?? [];
   const sessionTime = calendarDateTime(new Date(clock), timezone).slice(11);
-  const agendaView = (expanded = false) => (
-    <>
-      <Text style={s.muted}>
-        {dateLabel(day)} · {items.filter(({ completed }) => completed).length}{" "}
-        of {items.length} done
-      </Text>
-      {agenda.error ? (
-        <PlannerButton label="Retry agenda" onPress={refresh} />
-      ) : !agenda.data ? (
-        <Text style={s.muted}>Loading agenda…</Text>
-      ) : (
-        !items.length && (
-          <Text style={s.muted}>No time blocks for this day.</Text>
-        )
-      )}
-      {items.map((block) => (
-        <View
-          key={blockKey(block)}
-          style={[
-            s.row,
-            block.kind === "MEETING" && s.meeting,
-            block.kind === "APPOINTMENT" && s.appointment,
-          ]}
-        >
-          <Text style={s.muted}>{localTime(block.startsAt, timezone)}</Text>
-          <CheckButton
-            label={"Complete " + block.title}
-            checked={block.completed}
-            disabled={saving === blockKey(block)}
-            onPress={() => void check(block)}
-          />
-          <View style={s.fill}>
-            {expanded ? (
-              <Pressable
-                accessibilityRole="button"
-                style={{ minHeight: 44, justifyContent: "center" }}
-                onPress={() => setSelectedBlock(block)}
-              >
-                <Text style={s.text}>{block.title}</Text>
-              </Pressable>
-            ) : (
-              <Text style={[s.text, block.completed && s.strike]}>
-                {block.title}
-              </Text>
-            )}
-            {block.kind !== "BLOCK" && (
-              <Text style={s.muted}>{calendarKinds[block.kind]}</Text>
-            )}
-          </View>
-        </View>
-      ))}
-    </>
-  );
+  function selectDate(value: string) {
+    setSelected(value);
+    setMonthChoice(monthAt(value));
+  }
   const message = queue[0]?.blocked
     ? "A task change needs attention in Tasks and projects."
     : queue.length
       ? queue.length + " task changes waiting to sync."
       : notice;
-  function selectDate(value: string) {
-    setSelected(value);
-    setMonthChoice(monthAt(value));
-  }
   return (
     <View style={s.screen}>
       <StatusBar barStyle="light-content" />
@@ -635,12 +468,7 @@ export function Dashboard({
         keyboardShouldPersistTaps="handled"
       >
         <View style={s.between}>
-          <View style={s.wrap}>
-            <Glyph name="brand" />
-            <Text accessibilityRole="header" style={s.heading}>
-              almostflow.
-            </Text>
-          </View>
+          <MobileBrand />
           <PlannerButton label="Account" onPress={onBack} />
         </View>
         <View style={s.between}>
@@ -658,15 +486,38 @@ export function Dashboard({
           </Text>
         )}
         <PlannerCard
-          title="Agenda"
-          expandRef={agendaTrigger}
+          title="Habits"
+          expandRef={habitTrigger}
           onExpand={() => {
-            returnFocus.current = agendaTrigger.current;
-            setSelectedBlock(undefined);
-            setPanel("Agenda");
+            returnFocus.current = habitTrigger.current;
+            setPanel("Habits");
           }}
         >
-          {agendaView()}
+          <MobileHabitsToday day={todayDay} revision={attempt} owner={owner} />
+        </PlannerCard>
+        <PlannerCard
+          title="To-do"
+          expandRef={todoTrigger}
+          onExpand={() => {
+            returnFocus.current = todoTrigger.current;
+            setPanel("To-do");
+          }}
+        >
+          <Text style={s.title}>Priorities</Text>
+          <MobileTaskRows tasks={lists?.priorities ?? []} onCheck={complete} />
+          {!lists?.priorities.length && (
+            <Text style={s.muted}>No priorities for today.</Text>
+          )}
+          <Text style={s.title}>Anytime today</Text>
+          <MobileTaskRows tasks={lists?.anytime ?? []} onCheck={complete} />
+          {!lists?.anytime.length && (
+            <Text style={s.muted}>Add a task to plan it for today.</Text>
+          )}
+          <MobileAddTask onAdd={add} />
+          <PlannerButton
+            label="Plan tomorrow"
+            onPress={() => setPanel("Plan tomorrow")}
+          />
         </PlannerCard>
         <PlannerCard
           title="Calendar"
@@ -709,85 +560,64 @@ export function Dashboard({
             <Text style={s.muted}>No meetings or appointments.</Text>
           )}
         </PlannerCard>
-        <PlannerCard
-          title="To-do"
-          expandRef={todoTrigger}
-          onExpand={() => {
-            returnFocus.current = todoTrigger.current;
-            setPanel("To-do");
-          }}
-        >
-          <Text style={s.title}>Priorities</Text>
-          <MobileTaskRows tasks={lists?.priorities ?? []} onCheck={complete} />
-          {!lists?.priorities.length && (
-            <Text style={s.muted}>No priorities for today.</Text>
-          )}
-          <Text style={s.title}>Anytime today</Text>
-          <MobileTaskRows tasks={lists?.anytime ?? []} onCheck={complete} />
-          {!lists?.anytime.length && (
-            <Text style={s.muted}>Add a task to plan it for today.</Text>
-          )}
-          <MobileAddTask onAdd={add} />
+        <PlannerCard title="Focus mode">
+          <View style={s.wrap}>
+            <PlannerButton
+              label={focusDuration + " min"}
+              onPress={() =>
+                setFocusDuration((value) =>
+                  value === 25 ? 45 : value === 45 ? 60 : 25,
+                )
+              }
+            />
+            <PlannerButton
+              label="Start"
+              primary
+              onPress={() => setPanel("Focus")}
+            />
+          </View>
         </PlannerCard>
-        <View style={s.wrap}>
-          <PlannerButton
-            label="Plan tomorrow"
-            icon="calendar"
-            onPress={() => setPanel("Plan tomorrow")}
-          />
-          <PlannerButton
-            label="Weekly review"
-            icon="chart"
-            onPress={() => setPanel("Weekly review")}
-          />
-        </View>
+        <MobileWater
+          water={water}
+          timezone={timezone}
+          open={() => setPanel("Water")}
+        />
       </ScrollView>
       <View style={s.dock} accessibilityLabel="Workspace navigation">
         {tabs.map(([label, icon]) => {
-          const target =
-            label === "Today" ? undefined : label === "Tasks" ? "To-do" : label;
+          const target = label === "Today" ? undefined : label;
           return (
             <Pressable
               key={label}
-              accessibilityRole={label === "Quick capture" ? "button" : "tab"}
+              accessibilityRole="tab"
               accessibilityLabel={label}
               accessibilityState={{ selected: panel === target }}
-              style={
-                label === "Quick capture"
-                  ? s.dockCapture
-                  : [s.dockTab, panel === target && s.selected]
-              }
+              style={[s.dockTab, panel === target && s.selected]}
               onPress={() => setPanel(target)}
             >
-              <Glyph name={icon} size={label === "Quick capture" ? 24 : 18} />
-              {label !== "Quick capture" && (
-                <Text style={s.muted}>{label}</Text>
-              )}
+              <Glyph name={icon} size={22} />
+              <Text style={s.muted}>{label}</Text>
             </Pressable>
           );
         })}
       </View>
       {panel && (
         <PlannerModal title={panel} onClose={collapse}>
-          {panel === "Agenda" && (
-            <>
-              <PlannerCard title="Time blocks">{agendaView(true)}</PlannerCard>
-              {selectedBlock && (
-                <PlannerCard title={selectedBlock.title}>
-                  <Text style={s.text}>
-                    {localTime(selectedBlock.startsAt, timezone)}–
-                    {localTime(selectedBlock.endsAt, timezone)}
-                  </Text>
-                  <Text style={s.muted}>
-                    {calendarKinds[selectedBlock.kind]}
-                  </Text>
-                </PlannerCard>
-              )}
-              <PlannerButton
-                label="Open Calendar"
-                onPress={() => setPanel("Calendar")}
-              />
-            </>
+          {panel === "Habits" && (
+            <MobileHabitPlanner
+              owner={owner}
+              day={todayDay}
+              changed={refresh}
+            />
+          )}
+          {panel === "Focus" && (
+            <MobileFocus owner={owner} target={focusDuration} />
+          )}
+          {panel === "Water" && (
+            <MobileWater water={water} timezone={timezone} />
+          )}
+          {panel === "Insights" && (
+            <MobileInsights owner={owner} day={todayDay} openTool={setPanel} />
           )}
           {panel === "Calendar" && (
             <MobileCalendar
@@ -882,9 +712,7 @@ export function Dashboard({
               onExpired={onExpired}
             />
           )}
-          {(panel === "Habits" || panel === "Focus" || panel === "Goals") && (
-            <SupportingTool panel={panel} owner={owner} />
-          )}
+          {panel === "Goals" && <MobileGoals owner={owner} />}
           {message && (
             <Text style={s.muted} accessibilityLiveRegion="polite">
               {message}

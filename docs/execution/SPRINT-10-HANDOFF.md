@@ -65,6 +65,14 @@ Daily-plan approval sets each open task's planned day and estimate. Reservation 
 
 The loopback pilot passed the browser workflow, visual layout at 320–1672 pixels, and automated accessibility checks across 22 routes. Fresh PostgreSQL applied 33 migrations and passed 86 automated checks. Android type checking and bundle export passed. A USB-connected Android device is required for install, TalkBack, and device sync verification. Google Calendar setup remains deferred.
 
+## Nine-screen planner release
+
+The web pilot renders the approved Home, Habits, To-do, Calendar, Goals, Screen Time, Focus Mode, Water, and Weekly Reset layouts with the bundled Inter font. The Home geometry comparison uses the 1586 × 992 reference viewport. The Android client uses the same brand assets and a narrow-screen layout. The build exports an Android bundle. USB installation and on-device visual verification remain open.
+
+Fresh PostgreSQL applied 37 migrations and passed 86 automated checks. The browser walkthrough passed functional and accessibility checks across 23 routes. The visual fixture captured all nine planner views and passed Home layout and keyboard focus checks.
+
+Screen Time currently accepts device reports through the account-scoped API and web import. Automatic Windows and Android data collection remains open. Browser hydration reminders run when Today is open and notification permission is granted. Native background reminders remain open.
+
 ## Dependency review
 
 The Prisma CLI configuration path now resolves Effect 3.22.1 through a scoped override. The full workspace audit reports no high or critical advisories. Expo fingerprint tooling now resolves minimatch 11.0.9 through a scoped override. A frozen install, Expo fingerprint generation, Android and iOS bundle exports, and the workspace dependency audit passed. Native launch verification still uses the release gates below.

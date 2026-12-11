@@ -24,6 +24,7 @@ import {
 } from "./identity";
 import { Action } from "./Action";
 import { Dashboard } from "./Dashboard";
+import { MobileBrand } from "./PlannerUI";
 
 export default function App() {
   const [mode, setMode] = useState<LoginMode>("login");
@@ -128,7 +129,7 @@ export default function App() {
         contentContainerStyle={styles.content}
       >
         <View style={styles.brand}>
-          <Text style={styles.wordmark}>almostflow.</Text>
+          <MobileBrand />
         </View>
         <View style={styles.panel}>
           <>
@@ -327,26 +328,27 @@ export default function App() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: palette.background },
-  content: { flexGrow: 1 },
+  content: { flexGrow: 1, paddingBottom: 24 },
   brand: {
-    backgroundColor: palette.panel,
-    paddingHorizontal: 28,
-    paddingTop: 62,
-    paddingBottom: 30,
-  },
-  wordmark: {
-    fontFamily: androidFontFamily,
-    fontWeight: "700",
-    fontSize: 54,
-    letterSpacing: -3,
-    color: palette.text,
+    width: "92%",
+    maxWidth: 520,
+    alignSelf: "center",
+    paddingTop: 52,
+    paddingBottom: 16,
+    marginBottom: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: palette.border,
   },
   panel: {
     alignSelf: "center",
-    width: "100%",
+    width: "92%",
     maxWidth: 520,
-    padding: 28,
+    padding: 18,
     gap: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: palette.border,
+    backgroundColor: palette.panel,
   },
   title: {
     fontFamily: androidFontFamily,

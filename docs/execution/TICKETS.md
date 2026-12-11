@@ -302,6 +302,8 @@
 
 **Status** — Local workspace build passed. Staging deployment, signed artifacts, and operational approval remain open.
 
+The revised planner uses the nine [approved previews](../design/reference/planner-v2) as its design reference. The web pilot uses saved timetable habits, goal periods and links, timed focus sessions, hydration logs, weekly resets, and imported device usage reports. Android native bundle and physical-device checks are recorded in the [handoff](SPRINT-10-HANDOFF.md).
+
 ## Later tickets
 
 Define an ID, title, prerequisites and dependencies, specification references, implementation scope, database changes, API and client behavior, tests, acceptance, exclusions and completion report for each approved unit of work. The roadmap establishes their ordering.
