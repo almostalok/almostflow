@@ -103,3 +103,14 @@ The exported Hermes bundles had these SHA-256 hashes. Native application package
 | ------- | ------------------------------------------------------------------ |
 | Android | `8ebde43e0325d3a960da86926429f78d76560ef0c381a737dfb87fbaaf9f51ee` |
 | iOS     | `71d62128d5ddfa7c823f30d14d600abbbfa6ff71d3d20a83f076ef2fd2810f72` |
+
+## Planner UX audit
+
+The web pilot was checked with fresh signed-in fixture accounts at 320, 768, and 1280 CSS pixels across 23 routes. Populated planner fixtures also exercised desktop and phone dialogs, keyboard focus return, and the approved Home card positions. The browser scripts check overflow, accessible names, and automated WCAG 2.2 AA rules.
+
+- Calendar headings open the selected day, short events show their title, and event edits check the dates entered in the form across calendar months. Web and Android share the overlap check.
+- The habits timetable opens on the selected day. Web check-offs support concurrent writes to separate cells, with an independent rollback for a failed write.
+- To-do brings planning controls into view after a task is selected. Inbox and Upcoming follow the task queue and show task-sync feedback inside the expanded view.
+- Water logs offer a retry after a failed read. Web reminder delivery runs across the open workspace. Importing screen time confirms the device and date and shows the imported period.
+
+Android type checking and the Android bundle export passed. Physical device interaction and OS notification delivery still need device verification.

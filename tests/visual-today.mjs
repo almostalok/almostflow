@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
+import axe from "axe-core";
 import { chromium } from "playwright";
 
 const base = process.env.ALMOSTFLOW_VISUAL_ORIGIN ?? "http://127.0.0.1:3000";
@@ -206,10 +207,37 @@ try {
   });
   const pageErrors = [],
     unhandled = [];
+  const accessibility = [];
+  let failWater = false;
+  await page.addInitScript({ content: axe.source });
+  async function audit(label) {
+    const violations = await page.evaluate(async () => {
+      const result = await window.axe.run({
+        runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"],
+      });
+      return result.violations.map(({ id, nodes }) => ({
+        id,
+        targets: nodes.map(({ target, failureSummary }) => ({
+          target,
+          failureSummary,
+        })),
+      }));
+    });
+    if (violations.length) accessibility.push({ label, violations });
+  }
   page.on("pageerror", (error) => pageErrors.push(error.message));
   await page.clock.setFixedTime(new Date(instant("09:41")));
   await page.addInitScript(
     ({ owner }) => {
+      window.Notification = class {
+        static permission = "granted";
+        constructor(title) {
+          window.deliveredWaterReminders = [
+            ...(window.deliveredWaterReminders ?? []),
+            title,
+          ];
+        }
+      };
       localStorage.setItem(
         "almostflow.water." + owner,
         JSON.stringify({
@@ -233,6 +261,8 @@ try {
     };
     if (route.request().method() === "OPTIONS")
       return route.fulfill({ status: 204, headers });
+    if (failWater && path === "/health/water")
+      return route.fulfill({ status: 503, headers, json: {} });
     const data =
       path === "/events"
         ? url.searchParams.has("monthOf")
@@ -293,6 +323,7 @@ try {
     ),
   );
   await snapshot("planner-home-desktop");
+  await audit("Desktop Home");
 
   for (const name of ["Habits", "To-do", "Calendar", "Water"]) {
     const opener = page.getByRole("button", {
@@ -316,12 +347,74 @@ try {
     if (name === "Water")
       await dialog.getByText("700 ml", { exact: false }).waitFor();
     await snapshot("planner-" + name.toLowerCase() + "-expanded");
+    await audit("Desktop " + name);
     await dialog.getByRole("button", { name: "Collapse", exact: true }).click();
     assert.equal(
       await opener.evaluate((element) => element === document.activeElement),
       true,
     );
     await opener.blur();
+  }
+  await page.setViewportSize({ width: 390, height: 720 });
+  for (const name of ["Habits", "To-do", "Calendar", "Water"]) {
+    const opener = page.getByRole("button", {
+      name: name === "Water" ? "Log water" : "Expand " + name,
+    });
+    await opener.click();
+    const dialog = page.getByRole("dialog", { name, exact: true });
+    if (name === "Habits") {
+      await dialog.getByRole("table").waitFor();
+      const viewport = dialog.getByRole("region", {
+        name: "Weekly habit timetable",
+      });
+      await viewport
+        .getByRole("button", { name: "Fri 11", exact: true })
+        .waitFor();
+      assert.ok(await viewport.evaluate((element) => element.scrollLeft > 0));
+    }
+    if (name === "To-do") {
+      await dialog
+        .getByRole("button", { name: "Plan Draft launch post" })
+        .click();
+      const details = dialog.getByRole("heading", {
+        name: "Draft launch post",
+      });
+      await page.waitForFunction(
+        () => document.activeElement?.textContent === "Draft launch post",
+      );
+      const box = await details.boundingBox();
+      assert.ok(box.y >= 0 && box.y + box.height < 650);
+      const collapse = await dialog
+        .getByRole("button", { name: "Collapse" })
+        .boundingBox();
+      assert.ok(collapse.y >= 0 && collapse.y + collapse.height < 145);
+    }
+    if (name === "Calendar") {
+      const event = dialog.getByRole("button", { name: /Team sync/ });
+      await event.waitFor();
+      assert.ok(
+        await event.evaluate(
+          (button) =>
+            button.querySelector("strong").getBoundingClientRect().bottom <=
+            button.getBoundingClientRect().bottom,
+        ),
+        "Short calendar blocks must show the event title",
+      );
+    }
+    assert.equal(
+      await page.evaluate(
+        () => getComputedStyle(document.documentElement).overflow,
+      ),
+      "hidden",
+    );
+    await audit("Phone " + name);
+    await snapshot("planner-" + name.toLowerCase() + "-phone");
+    await page.keyboard.press("Escape");
+    assert.equal(await dialog.count(), 0);
+    assert.equal(
+      await opener.evaluate((element) => element === document.activeElement),
+      true,
+    );
   }
 
   for (const width of [320, 390, 620, 760, 900, 1024, 1440]) {
@@ -349,18 +442,43 @@ try {
     .getByRole("heading", { name: "Launch private pilot", exact: true })
     .waitFor();
   await snapshot("planner-goals");
+  await audit("Desktop Goals");
+  await page.clock.setFixedTime(new Date(instant("11:00")));
+  await page.reload();
+  await page.waitForFunction(
+    () => window.deliveredWaterReminders?.length === 1,
+  );
+  assert.deepEqual(await page.evaluate(() => window.deliveredWaterReminders), [
+    "Time for water",
+  ]);
+  await page.clock.setFixedTime(new Date(instant("09:41")));
+  failWater = true;
+  await page.goto(base + "/today");
+  await page.getByRole("button", { name: "Log water" }).click();
+  const water = page.getByRole("dialog", { name: "Water", exact: true });
+  await water
+    .getByText("Couldn’t load today’s log.", { exact: false })
+    .waitFor();
+  assert.equal(await water.getByText("Loading today’s log…").count(), 0);
+  failWater = false;
+  await water.getByRole("button", { name: "Try again", exact: true }).click();
+  await water.getByText("700 ml", { exact: false }).waitFor();
   await page.goto(base + "/insights");
   await page
     .getByRole("region", { name: "Laptop usage" })
     .getByText("Browser")
     .waitFor();
   await snapshot("planner-screen-time");
+  await audit("Desktop Insights");
   await page.getByRole("button", { name: "Weekly reset" }).click();
   await page.getByRole("heading", { name: "Plan next week" }).waitFor();
   await snapshot("planner-weekly-reset");
+  await audit("Desktop Weekly reset");
   await page.goto(base + "/focus");
   await page.getByRole("timer", { name: "Focus time remaining" }).waitFor();
   await snapshot("planner-focus");
+  await audit("Desktop active Focus");
+  assert.deepEqual(accessibility, [], JSON.stringify(accessibility));
   assert.deepEqual(pageErrors, []);
   assert.deepEqual(unhandled, []);
   console.log(

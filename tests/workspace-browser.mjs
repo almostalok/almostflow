@@ -69,7 +69,7 @@ try {
       const result = await window.axe.run({
         runOnly: {
           type: "tag",
-          values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"],
+          values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"],
         },
       });
       return result.violations.map(({ id, nodes }) => ({
@@ -273,6 +273,14 @@ try {
     new Date(day + "T20:00:00+05:30").toISOString(),
   );
   await dock().getByRole("link", { name: "Today", exact: true }).click();
+  const browse = button("Browse workspace");
+  await browse.click();
+  await menu.waitFor();
+  await page.keyboard.press("Escape");
+  assert.equal(
+    await browse.evaluate((node) => node === document.activeElement),
+    true,
+  );
   await page
     .getByRole("region", { name: "To-do" })
     .getByText("Scheduled from the task editor")
@@ -393,12 +401,41 @@ try {
     timeZone: "UTC",
   }).format(new Date(day + "T00:00:00Z"));
   await timetable
-    .getByRole("checkbox", {
-      name: "Complete Morning water " + when,
-      exact: true,
-    })
-    .check();
-  await timetable.getByText("1 of 1 done", { exact: true }).waitFor();
+    .getByRole("button", { name: "Add habit", exact: true })
+    .click();
+  await habitEditor.getByLabel("Name").fill("Evening review");
+  await habitEditor.getByLabel("Time").fill("21:00");
+  if (isoWeekday > 5)
+    await habitEditor.getByLabel(isoWeekday === 6 ? "Sat" : "Sun").check();
+  await habitEditor.getByRole("button", { name: "Create habit" }).click();
+  await habitEditor.waitFor({ state: "hidden" });
+  const overlappingWrites = [];
+  const habitWriteUrl = "**/v1/habits/*/completions/*";
+  await page.route(habitWriteUrl, async (route) => {
+    if (route.request().method() !== "PUT") return route.continue();
+    overlappingWrites.push(route);
+    if (overlappingWrites.length === 2)
+      await Promise.all(overlappingWrites.map((write) => write.continue()));
+  });
+  const morning = timetable.getByRole("checkbox", {
+    name: "Complete Morning water " + when,
+    exact: true,
+  });
+  const evening = timetable.getByRole("checkbox", {
+    name: "Complete Evening review " + when,
+    exact: true,
+  });
+  await morning.check();
+  const savedSecond = page.waitForResponse(
+    (response) =>
+      response.request().method() === "PUT" &&
+      response.url().includes("/completions/") &&
+      response.ok(),
+  );
+  await evening.check();
+  await savedSecond;
+  await page.unroute(habitWriteUrl);
+  await timetable.getByText("2 of 2 done", { exact: true }).waitFor();
   await timetable
     .getByRole("button", { name: "View habit history", exact: true })
     .click();
@@ -454,9 +491,64 @@ try {
   await calendar.getByRole("button", { name: /Work meeting/ }).waitFor();
   await calendar.getByRole("button", { name: "Week", exact: true }).click();
   await calendar.getByRole("button", { name: /Work meeting/ }).waitFor();
+  const outsideWeek = new Date(Date.parse(day + "T00:00:00Z") + 35 * 86400000)
+    .toISOString()
+    .slice(0, 10);
+  await calendar
+    .getByRole("button", { name: "Add block", exact: true })
+    .click();
+  await editor
+    .getByLabel("Title", { exact: true })
+    .fill("Confirmed calendar overlap");
+  await editor.getByLabel("Calendar", { exact: true }).selectOption("WORK");
+  await editor
+    .getByLabel("Start", { exact: true })
+    .fill(outsideWeek + "T15:35");
+  await editor.getByLabel("End", { exact: true }).fill(outsideWeek + "T15:55");
+  const saveBlock = editor.getByRole("button", {
+    name: "Add time block",
+    exact: true,
+  });
+  await saveBlock.click();
+  await editor
+    .getByText("Overlaps Pilot appointment. Save again to keep both blocks.")
+    .waitFor();
+  assert.ok(
+    !(await read("/events?day=" + outsideWeek)).items.some(
+      ({ title }) => title === "Confirmed calendar overlap",
+    ),
+  );
+  await saveBlock.click();
+  await editor.waitFor({ state: "hidden" });
+  await calendar
+    .getByRole("button", { name: /Confirmed calendar overlap/ })
+    .waitFor();
   await calendar.getByRole("button", { name: "Collapse", exact: true }).click();
   await button("Expand To-do").click();
   const todo = page.getByRole("dialog", { name: "To-do", exact: true });
+  const inboxTask = await write("/tasks", "POST", {
+    id: randomUUID(),
+    title: "Clear from Home Inbox",
+    projectId: null,
+    priority: "NORMAL",
+  });
+  await todo.getByRole("button", { name: "Inbox", exact: true }).click();
+  const inboxCheck = todo.getByRole("checkbox", {
+    name: inboxTask.title,
+    exact: true,
+  });
+  await inboxCheck.click();
+  await inboxCheck.waitFor({ state: "hidden" });
+  await page.waitForFunction(
+    async ({ apiOrigin, id }) => {
+      const response = await fetch(apiOrigin + "/v1/tasks/" + id, {
+        credentials: "include",
+      });
+      return response.ok && (await response.json()).data.status === "COMPLETED";
+    },
+    { apiOrigin, id: inboxTask.id },
+  );
+  await todo.getByRole("button", { name: "Today", exact: true }).click();
   await todo
     .getByRole("button", {
       name: "Plan Planned from Home offline",
@@ -524,7 +616,34 @@ try {
     .getByRole("region", { name: "Phone usage" })
     .getByText("Messages")
     .waitFor();
+  const importDay = new Date(Date.parse(day + "T00:00:00Z") - 14 * 86400000)
+    .toISOString()
+    .slice(0, 10);
+  await button("Import device report").click();
+  await field("Device report").setInputFiles({
+    name: "report.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify({
+        deviceId: randomUUID(),
+        kind: "PHONE",
+        day: importDay,
+        capturedAt: new Date().toISOString(),
+        apps: [{ name: "Imported mobile app", seconds: 180 }],
+      }),
+    ),
+  });
+  await button("Import").click();
+  await page
+    .getByText("Phone report imported for " + importDay + ".")
+    .waitFor();
+  await page
+    .getByRole("region", { name: "Phone usage" })
+    .getByText("Imported mobile app")
+    .waitFor();
   await button("Weekly reset").click();
+  await button("Next period").click();
+  await button("Next period").click();
   await field("Priority").fill("Finish pilot setup");
   await button("Save next week").click();
   await page.getByText("Next week saved.", { exact: true }).waitFor();
@@ -618,32 +737,34 @@ try {
           /^(Loading|Checking)\b/.test(node.textContent.trim()),
         ),
     );
-    await page.setViewportSize({ width: 320, height: 800 });
-    const overflow = await page.evaluate(() =>
-      document.documentElement.scrollWidth > window.innerWidth
-        ? Array.from(document.body.querySelectorAll("*"))
-            .filter(
-              (element) =>
-                element.getBoundingClientRect().right > window.innerWidth,
-            )
-            .slice(0, 5)
-            .map(
-              (element) =>
-                element.tagName +
-                " " +
-                (element.id || element.getAttribute("class") || ""),
-            )
-        : null,
-    );
-    if (overflow) findings.push({ route, overflow });
-    const violations = await checkAxe();
-    if (violations.length) findings.push({ route, violations });
+    for (const width of [320, 768, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      const overflow = await page.evaluate(() =>
+        document.documentElement.scrollWidth > window.innerWidth
+          ? Array.from(document.body.querySelectorAll("*"))
+              .filter(
+                (element) =>
+                  element.getBoundingClientRect().right > window.innerWidth,
+              )
+              .slice(0, 5)
+              .map(
+                (element) =>
+                  element.tagName +
+                  " " +
+                  (element.id || element.getAttribute("class") || ""),
+              )
+          : null,
+      );
+      if (overflow) findings.push({ route, width, overflow });
+      const violations = await checkAxe();
+      if (violations.length) findings.push({ route, width, violations });
+    }
   }
   if (findings.length) console.log(JSON.stringify(findings, null, 2));
   assert.deepEqual(findings, []);
   assert.deepEqual(errors, []);
   console.log(
-    "Passed signed-in navigation, 320px overflow and axe checks across " +
+    "Passed navigation, overflow and axe checks at 320px, 768px and 1280px across " +
       routes.length +
       " routes.",
   );
