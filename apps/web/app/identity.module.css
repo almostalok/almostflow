@@ -17,6 +17,11 @@
   gap: clamp(0.75rem, 2vw, 1.5rem);
   padding-block: clamp(1rem, 5vw, 4rem);
 }
+.layout[data-setup="true"] {
+  grid-template-columns: minmax(0, 35rem);
+  justify-content: center;
+  padding-block: clamp(0.9rem, 4vh, 2.75rem);
+}
 .brand {
   display: grid;
   min-height: 24rem;
@@ -51,6 +56,9 @@
   letter-spacing: -0.045em;
   overflow-wrap: anywhere;
 }
+.panel h1:focus {
+  outline: 0;
+}
 .description {
   color: var(--af-muted);
   line-height: 1.5;
@@ -65,7 +73,7 @@
   font-weight: 650;
   margin-top: 0.35rem;
 }
-.form input {
+.form :is(input, select) {
   box-sizing: border-box;
   width: 100%;
   min-height: 3rem;
@@ -75,6 +83,90 @@
   padding: 0.65rem 0.85rem;
   color: inherit;
   font: inherit;
+}
+.progress {
+  display: grid;
+  gap: 0.45rem;
+  margin-block-end: 1.35rem;
+}
+.progress p {
+  margin: 0;
+  font-weight: 650;
+}
+.progressTrack {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+.progressTrack i {
+  min-height: 0.22rem;
+  background: var(--af-track);
+  border-radius: 1rem;
+}
+.progressTrack [data-filled="true"] {
+  background: var(--af-coral);
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+.choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+  min-inline-size: 0;
+  margin: 0 0 0.35rem;
+  padding: 0;
+  border: 0;
+}
+.choice {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: start;
+  gap: 0.55rem;
+  padding: 0.85rem 0.65rem;
+  border: 1px solid var(--af-control-line);
+  background: var(--af-background);
+  border-radius: 0.6rem;
+  cursor: pointer;
+}
+.choice:has(:checked) {
+  background: var(--af-alert);
+  border-color: var(--af-focus);
+}
+.choice input {
+  width: 1.1rem;
+  height: 1.1rem;
+  min-height: auto;
+  margin: 0.1rem 0 0;
+  padding: 0;
+  accent-color: var(--af-coral);
+}
+.choice small {
+  display: block;
+  margin-block-start: 0.22rem;
+  color: var(--af-muted);
+  line-height: 1.35;
+  font-weight: 400;
+}
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.preset {
+  min-height: 2.25rem;
+  padding: 0.35rem 0.6rem;
+  color: inherit;
+  font: inherit;
+  background: var(--af-raised);
+  border: 1px solid var(--af-control-line);
+  border-radius: 0.5rem;
+  cursor: pointer;
 }
 .hint {
   color: var(--af-muted);
@@ -135,6 +227,14 @@
   }
   .brand {
     display: none;
+  }
+}
+@media (max-width: 470px) {
+  .layout[data-setup="true"] .description {
+    margin-block: 0.65rem 1rem;
+  }
+  .choices {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

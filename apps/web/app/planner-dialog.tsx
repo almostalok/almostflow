@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { Icon } from "./ui-icon";
 import { Brand } from "./brand";
 import { WorkspaceLinks } from "./workspace-dock";
@@ -12,18 +18,20 @@ export function PlannerDialog({
   wide = true,
   children,
   workspace = false,
+  returnFocus,
 }: {
   title: string;
   onClose: () => void;
   wide?: boolean;
   children: ReactNode;
   workspace?: boolean;
+  returnFocus?: RefObject<HTMLElement | null>;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const heading = useId();
   useEffect(() => {
-    const opener = document.activeElement;
+    const opener = returnFocus?.current ?? document.activeElement;
     const element = ref.current;
     if (element && !element.open) element.showModal();
     closeButton.current?.focus();
@@ -32,7 +40,7 @@ export function PlannerDialog({
       if (opener instanceof HTMLElement && opener.isConnected)
         opener.focus({ preventScroll: true });
     };
-  }, []);
+  }, [returnFocus]);
   return (
     <dialog
       ref={ref}

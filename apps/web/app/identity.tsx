@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Brand } from "./brand";
 import { api, readAccount, session, type Account } from "./identity-api";
+import { SetupProgress, StarterSetup } from "./starter-setup";
 import styles from "./identity.module.css";
 
 type Mode = "login" | "register";
@@ -20,6 +22,13 @@ const platformNames = {
   DESKTOP: "Desktop",
   MOBILE: "Mobile",
 };
+const starterKey = (owner: string) => "almostflow.starter." + owner;
+function resumeStarter(account: Account | null) {
+  if (!account?.onboardingCompletedAt) return;
+  try {
+    if (sessionStorage.getItem(starterKey(account.id))) return account.id;
+  } catch {}
+}
 
 function DeviceSessions() {
   const [devices, setDevices] = useState<DeviceSession[] | null>(null);
@@ -121,6 +130,21 @@ export default function Identity() {
   const [editing, setEditing] = useState<"name" | "timezone" | null>(null);
   const editName = editing ? editing === "name" : !account?.displayName;
   const [notice, setNotice] = useState("");
+  const [starterOwner, setStarterOwner] = useState<string>();
+  const showingStarter = !!account && starterOwner === account.id && !editing;
+  const router = useRouter();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const step =
+    account && !account.onboardingCompletedAt
+      ? editName
+        ? 1
+        : 2
+      : showingStarter
+        ? 3
+        : undefined;
+  useEffect(() => {
+    if (step) heading.current?.focus({ preventScroll: true });
+  }, [step]);
   const googleEnabled =
     process.env.NEXT_PUBLIC_ALMOSTFLOW_GOOGLE_SIGN_IN === "true";
 
@@ -132,6 +156,7 @@ export default function Identity() {
       .then((user) => {
         if (!active) return;
         setAccount(user);
+        setStarterOwner(resumeStarter(user));
         if (failedGoogle)
           setNotice("Google sign-in didn’t complete. You can try again.");
       })
@@ -161,8 +186,11 @@ export default function Identity() {
           device: { platform: "WEB", name: "Web browser" },
         }),
       });
-      if (response.ok) setAccount(await readAccount(response));
-      else if (response.status === 429)
+      if (response.ok) {
+        const user = await readAccount(response);
+        setAccount(user);
+        setStarterOwner(resumeStarter(user));
+      } else if (response.status === 429)
         setNotice("Too many attempts. Wait a minute and try again.");
       else
         setNotice(
@@ -187,15 +215,28 @@ export default function Identity() {
     setNotice("");
     setPending(true);
     try {
-      await session();
+      const current = await session();
+      if (current?.id !== account.id) {
+        setEditing(null);
+        setAccount(current);
+        setNotice("Your session changed. Sign in to continue.");
+        return;
+      }
       const response = await api("/me", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
       if (response.ok) {
-        setAccount(await readAccount(response));
+        const updated = await readAccount(response);
+        setAccount(updated);
         setEditing(null);
+        if (!account.onboardingCompletedAt && updated.onboardingCompletedAt) {
+          setStarterOwner(updated.id);
+          try {
+            sessionStorage.setItem(starterKey(updated.id), "pending");
+          } catch {}
+        }
       } else if (response.status === 401) {
         setEditing(null);
         setAccount(null);
@@ -206,6 +247,16 @@ export default function Identity() {
     } finally {
       setPending(false);
     }
+  }
+
+  function leaveStarter(destination = "/today") {
+    if (starterOwner) {
+      try {
+        sessionStorage.removeItem(starterKey(starterOwner));
+      } catch {}
+    }
+    setStarterOwner(undefined);
+    router.replace(destination);
   }
 
   async function signOut() {
@@ -248,21 +299,41 @@ export default function Identity() {
       <header className={styles.header}>
         <Brand />
       </header>
-      <main className={styles.layout}>
-        <aside className={styles.brand}>
-          <p>Make time for what matters.</p>
-        </aside>
+      <main className={styles.layout} data-setup={!!step}>
+        {!step && (
+          <aside className={styles.brand}>
+            <p>Make time for what matters.</p>
+          </aside>
+        )}
         <section
           className={styles.panel}
           aria-labelledby="identity-title"
           aria-busy={pending}
         >
-          {account && (!account.onboardingCompletedAt || editing) ? (
+          {showingStarter && account ? (
             <>
-              {!editing && (
-                <p className={styles.hint}>Step {editName ? 1 : 2} of 2</p>
-              )}
-              <h1 id="identity-title">
+              <SetupProgress step={3} />
+              <h1 id="identity-title" ref={heading} tabIndex={-1}>
+                Start your planner
+              </h1>
+              <p className={styles.description}>
+                Add one thing you want to get done or repeat.
+              </p>
+              <StarterSetup
+                key={account.id}
+                owner={account.id}
+                timezone={account.timezone ?? "UTC"}
+                onDone={leaveStarter}
+                onExpired={() => {
+                  setAccount(null);
+                  setNotice("Your session expired. Sign in to continue.");
+                }}
+              />
+            </>
+          ) : account && (!account.onboardingCompletedAt || editing) ? (
+            <>
+              {step && <SetupProgress step={step} />}
+              <h1 id="identity-title" ref={heading} tabIndex={-1}>
                 {!editName ? "Set your time zone" : "What should we call you?"}
               </h1>
               <p className={styles.description}>
@@ -286,9 +357,24 @@ export default function Identity() {
                         Intl.DateTimeFormat().resolvedOptions().timeZone
                       }
                       maxLength={100}
+                      list="setup-time-zones"
                       aria-describedby="timezone-help"
+                      disabled={pending}
                       required
                     />
+                    <datalist id="setup-time-zones">
+                      {[
+                        "UTC",
+                        ...(Intl.supportedValuesOf?.("timeZone") ?? [
+                          "Asia/Kolkata",
+                          "Europe/London",
+                          "America/New_York",
+                          "America/Los_Angeles",
+                        ]),
+                      ].map((zone) => (
+                        <option value={zone} key={zone} />
+                      ))}
+                    </datalist>
                     <p id="timezone-help" className={styles.hint}>
                       Use a time zone such as Asia/Kolkata or UTC.
                     </p>
@@ -302,6 +388,7 @@ export default function Identity() {
                       defaultValue={account.displayName ?? ""}
                       autoComplete="nickname"
                       maxLength={80}
+                      disabled={pending}
                       required
                     />
                   </>
@@ -311,13 +398,22 @@ export default function Identity() {
                   className={styles.primary}
                   disabled={pending}
                 >
-                  {editing
-                    ? "Save changes"
-                    : editName
-                      ? "Continue"
-                      : "Finish setup"}
+                  {editing && !step ? "Save changes" : "Continue"}
                 </button>
               </form>
+              {step === 2 && !editing && (
+                <button
+                  className={styles.toggle}
+                  type="button"
+                  disabled={pending}
+                  onClick={() => {
+                    setEditing("name");
+                    setNotice("");
+                  }}
+                >
+                  Back
+                </button>
+              )}
               <button
                 type="button"
                 className={styles.toggle}

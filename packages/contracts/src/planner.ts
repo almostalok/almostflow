@@ -38,6 +38,40 @@ export function shiftCalendarDay(day: string, offset: number) {
   return date.toISOString().split("T")[0];
 }
 
+export const starterHabits = [
+  { name: "Drink water", time: "07:00" },
+  { name: "Go for a walk", time: "08:00" },
+  { name: "Plan tomorrow", time: "20:30" },
+] as const;
+
+export function starterRequest(
+  draft:
+    | { kind: "task"; title: string; tomorrow: boolean }
+    | { kind: "habit"; name: string; time: string },
+  timezone: string,
+) {
+  if (draft.kind === "habit")
+    return {
+      path: "/habits",
+      body: {
+        name: draft.name.trim(),
+        schedule: { time: draft.time, weekdays: [1, 2, 3, 4, 5, 6, 7] },
+      },
+    };
+  return {
+    path: "/tasks",
+    body: {
+      title: draft.title.trim(),
+      plannedDay: shiftCalendarDay(
+        calendarDay(new Date(), timezone),
+        draft.tomorrow ? 1 : 0,
+      ),
+      projectId: null,
+      priority: "NORMAL",
+    },
+  };
+}
+
 export function calendarWeek(day: string) {
   const weekday = new Date(day + "T00:00:00Z").getUTCDay();
   const mondayOffset = (weekday + 6) % 7;

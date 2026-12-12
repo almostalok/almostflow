@@ -246,15 +246,20 @@ export function Dashboard({
   profile,
   onBack,
   onExpired,
+  openUpcoming = false,
 }: {
   profile: Profile;
   onBack: () => void;
   onExpired: () => void;
+  openUpcoming?: boolean;
 }) {
   const owner = profile.id;
   const zone = profile.timezone ?? "UTC";
   const [today, setToday] = useState<TodayRecord>();
-  const [panel, setPanel] = useState<Panel>();
+  const [panel, setPanel] = useState<Panel | undefined>(
+    openUpcoming ? "To-do" : undefined,
+  );
+  const [startInAllTasks, setStartInAllTasks] = useState(openUpcoming);
   const [selected, setSelected] = useState("");
   const [monthChoice, setMonthChoice] = useState("");
   const [queue, setQueue] = useState<TaskChange[]>([]);
@@ -271,6 +276,7 @@ export function Dashboard({
   const returnFocus = useRef<ComponentRef<typeof View>>(null);
   function collapse() {
     setPanel(undefined);
+    setStartInAllTasks(false);
     const trigger = returnFocus.current;
     returnFocus.current = null;
     if (trigger)
@@ -632,6 +638,7 @@ export function Dashboard({
               <MobileTaskPlanner
                 owner={owner}
                 today={displayed}
+                startInAllTasks={startInAllTasks}
                 onChange={refresh}
                 onCheck={complete}
                 onAdd={add}

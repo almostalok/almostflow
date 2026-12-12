@@ -25,6 +25,7 @@ import {
 import { Action } from "./Action";
 import { Dashboard } from "./Dashboard";
 import { MobileBrand } from "./PlannerUI";
+import { MobileStarterSetup } from "./StarterSetup";
 
 export default function App() {
   const [mode, setMode] = useState<LoginMode>("login");
@@ -39,6 +40,8 @@ export default function App() {
   const [restoring, setRestoring] = useState(true);
   const [notice, setNotice] = useState("");
   const [editing, setEditing] = useState<"name" | "timezone" | null>(null);
+  const [starterOwner, setStarterOwner] = useState<string>();
+  const [openTomorrow, setOpenTomorrow] = useState(false);
 
   const [workspaceOpen, setWorkspaceOpen] = useState(false);
   const expireWorkspaceSession = useCallback(() => {
@@ -96,24 +99,39 @@ export default function App() {
 
   const settingUp = profile && (!profile.onboardingCompletedAt || editing);
   const needsName = editing ? editing === "name" : !profile?.displayName;
+  const showingStarter = !!profile && starterOwner === profile.id && !editing;
+  const step =
+    profile && !profile.onboardingCompletedAt
+      ? needsName
+        ? 1
+        : 2
+      : showingStarter
+        ? 3
+        : undefined;
   const title = restoring
     ? "Restoring session…"
     : settingUp
       ? needsName
         ? "What should we call you?"
         : "Set your time zone"
-      : profile
-        ? `Welcome, ${profile.displayName ?? profile.email}`
-        : mode === "login"
-          ? "Sign in"
-          : "Create your account";
+      : showingStarter
+        ? "Start your planner"
+        : profile
+          ? `Welcome, ${profile.displayName ?? profile.email}`
+          : mode === "login"
+            ? "Sign in"
+            : "Create your account";
 
   if (profile?.onboardingCompletedAt && workspaceOpen) {
     return (
       <Dashboard
         key={profile.id}
         profile={profile}
-        onBack={() => setWorkspaceOpen(false)}
+        openUpcoming={openTomorrow}
+        onBack={() => {
+          setOpenTomorrow(false);
+          setWorkspaceOpen(false);
+        }}
         onExpired={expireWorkspaceSession}
       />
     );
@@ -133,10 +151,27 @@ export default function App() {
         </View>
         <View style={styles.panel}>
           <>
-            {settingUp && !editing && (
-              <Text style={styles.muted}>Step {needsName ? 1 : 2} of 2</Text>
+            {step && (
+              <>
+                <Text style={styles.muted}>Step {step} of 3</Text>
+                <View style={styles.progress} accessible={false}>
+                  {[1, 2, 3].map((value) => (
+                    <View
+                      key={value}
+                      style={[
+                        styles.progressSegment,
+                        value <= step && styles.progressFilled,
+                      ]}
+                    />
+                  ))}
+                </View>
+              </>
             )}
-            <Text accessibilityRole="header" style={styles.title}>
+            <Text
+              accessibilityRole="header"
+              accessibilityLiveRegion="polite"
+              style={styles.title}
+            >
               {title}
             </Text>
             {restoring ? <ActivityIndicator color={palette.accent} /> : null}
@@ -212,6 +247,19 @@ export default function App() {
                 />
               </>
             )}
+            {showingStarter && profile && (
+              <MobileStarterSetup
+                key={profile.id}
+                owner={profile.id}
+                timezone={profile.timezone ?? "UTC"}
+                onDone={(tomorrow) => {
+                  setStarterOwner(undefined);
+                  setOpenTomorrow(!!tomorrow);
+                  setWorkspaceOpen(true);
+                }}
+                onExpired={expireWorkspaceSession}
+              />
+            )}
             {settingUp && (
               <>
                 <Text style={styles.label}>
@@ -234,13 +282,7 @@ export default function App() {
                   </Text>
                 )}
                 <Action
-                  label={
-                    editing
-                      ? "Save changes"
-                      : needsName
-                        ? "Continue"
-                        : "Finish setup"
-                  }
+                  label={editing && !step ? "Save changes" : "Continue"}
                   disabled={busy || !(needsName ? name : timezone).trim()}
                   onPress={() =>
                     void run(
@@ -251,6 +293,11 @@ export default function App() {
                             : { step: "timezone", timezone },
                         );
                         setEditing(null);
+                        if (
+                          !profile.onboardingCompletedAt &&
+                          updated.onboardingCompletedAt
+                        )
+                          setStarterOwner(updated.id);
                         return updated;
                       },
                       "Check the entered value and try again.",
@@ -258,9 +305,21 @@ export default function App() {
                     )
                   }
                 />
+                {step === 2 && !editing && (
+                  <Action
+                    label="Back"
+                    secondary
+                    disabled={busy}
+                    onPress={() => {
+                      setName(profile.displayName ?? "");
+                      setEditing("name");
+                      setNotice("");
+                    }}
+                  />
+                )}
               </>
             )}
-            {profile && (
+            {profile && !showingStarter && (
               <>
                 {profile.onboardingCompletedAt && !editing && (
                   <>
@@ -365,6 +424,14 @@ const styles = StyleSheet.create({
     color: palette.text,
   },
   muted: { fontFamily: androidFontFamily, fontSize: 15, color: palette.muted },
+  progress: { flexDirection: "row", gap: 6 },
+  progressSegment: {
+    flex: 1,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: palette.border,
+  },
+  progressFilled: { backgroundColor: palette.coral },
   input: {
     fontFamily: androidFontFamily,
     fontSize: 16,

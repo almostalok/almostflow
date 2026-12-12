@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type MouseEventHandler } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type MouseEventHandler,
+  type Ref,
+} from "react";
 import Link from "next/link";
 import type {
   CalendarDayRecord,
@@ -49,13 +55,16 @@ const dayDate = (day: string) => new Date(day + "T00:00:00Z");
 function Expand({
   name,
   onClick,
+  buttonRef,
 }: {
   name: string;
   onClick: MouseEventHandler<HTMLButtonElement>;
+  buttonRef?: Ref<HTMLButtonElement>;
 }) {
   return (
     <button
       className={styles.iconButton}
+      ref={buttonRef}
       type="button"
       aria-label={"Expand " + name}
       onClick={onClick}
@@ -120,6 +129,8 @@ export default function Today() {
     Awaited<ReturnType<typeof queuedTasks>>
   >([]);
   const [panel, setPanel] = useState<Panel>();
+  const [openUpcoming, setOpenUpcoming] = useState(false);
+  const todoOpener = useRef<HTMLButtonElement>(null);
   const [attempt, setAttempt] = useState(0);
   const [notice, setNotice] = useState("");
   const [accountError, setAccountError] = useState(false);
@@ -152,7 +163,12 @@ export default function Today() {
           setAgenda(undefined);
           setMonthData(undefined);
           setPending([]);
-          setPanel(undefined);
+          const upcoming =
+            !!id &&
+            new URLSearchParams(window.location.search).get("todo") ===
+              "upcoming";
+          setOpenUpcoming(upcoming);
+          setPanel(upcoming ? "To-do" : undefined);
         }
         setAccount(value);
         window.dispatchEvent(
@@ -304,6 +320,7 @@ export default function Today() {
     (name: Panel): MouseEventHandler<HTMLButtonElement> =>
     (event) => {
       event.currentTarget.focus({ preventScroll: true });
+      if (name === "To-do") setOpenUpcoming(false);
       setPanel(name);
     };
   const water = useWater(owner, today?.day, timezone);
@@ -376,7 +393,11 @@ export default function Today() {
               >
                 <div className={styles.cardHeading}>
                   <h2 id="home-todo">To-do</h2>
-                  <Expand name="To-do" onClick={openPanel("To-do")} />
+                  <Expand
+                    name="To-do"
+                    onClick={openPanel("To-do")}
+                    buttonRef={todoOpener}
+                  />
                 </div>
                 <h3>Priorities</h3>
                 {lists.priorities.length ? (
@@ -466,6 +487,9 @@ export default function Today() {
                 title={panel}
                 wide={panel !== "Customize Today"}
                 workspace={panel !== "Customize Today"}
+                returnFocus={
+                  panel === "To-do" && openUpcoming ? todoOpener : undefined
+                }
                 onClose={() => setPanel(undefined)}
               >
                 {panel === "Calendar" && (
@@ -481,6 +505,7 @@ export default function Today() {
                     owner={owner}
                     today={current}
                     revision={attempt}
+                    openUpcoming={openUpcoming}
                     pendingCompletions={pending
                       .filter((entry) => !entry.body && !entry.blocked)
                       .map((entry) => entry.taskId)}

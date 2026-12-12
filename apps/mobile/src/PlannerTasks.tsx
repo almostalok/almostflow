@@ -115,6 +115,7 @@ export function MobileTaskPlanner({
   onCheck,
   onAdd,
   manage,
+  startInAllTasks = false,
 }: {
   owner: string;
   today: TodayRecord;
@@ -122,8 +123,11 @@ export function MobileTaskPlanner({
   onCheck: (task: TaskRecord) => void;
   onAdd: (title: string) => Promise<boolean>;
   manage: () => void;
+  startInAllTasks?: boolean;
 }) {
-  const [tab, setTab] = useState<"Today" | "Inbox" | "All tasks">("Today");
+  const [tab, setTab] = useState<"Today" | "Inbox" | "All tasks">(
+    startInAllTasks ? "All tasks" : "Today",
+  );
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<TaskRecord>();
   const [day, setDay] = useState("");

@@ -127,16 +127,64 @@ try {
   await button("Create account").click();
   await field("Display name").fill("Workspace QA");
   await button("Continue").click();
+  await button("Back").click();
+  assert.equal(await field("Display name").inputValue(), "Workspace QA");
+  await button("Continue").click();
   await field("Time zone").fill("Asia/Kolkata");
-  await button("Finish setup").click();
-  await link("Open workspace").click();
+  await button("Continue").click();
+  await heading("Start your planner").waitFor();
+  await page.reload();
+  await heading("Start your planner").waitFor();
+  assert.deepEqual(await checkAxe(), [], "Starter onboarding accessibility");
+  const firstTask = "Onboarding task for tomorrow";
+  await field("Task name").fill(firstTask);
+  await field("Planned for").selectOption("tomorrow");
+  let acceptedStarterId;
+  const starterRequest = async (route) => {
+    if (route.request().method() !== "POST" || acceptedStarterId)
+      return route.continue();
+    const saved = await route.fetch();
+    if (saved.ok()) {
+      acceptedStarterId = route.request().postDataJSON().id;
+      await route.fulfill({ response: saved, status: 503 });
+    } else await route.fulfill({ response: saved });
+  };
+  await page.route("**/v1/tasks", starterRequest);
+  await button("Add task and continue").click();
+  await page
+    .getByRole("alert")
+    .getByText("Couldn’t save your task. Your draft is still here.")
+    .waitFor();
+  assert.equal(await field("Task name").inputValue(), firstTask);
+  await button("Add task and continue").click();
+  const starterTodo = page.getByRole("dialog", { name: "To-do", exact: true });
+  await starterTodo
+    .getByRole("checkbox", { name: firstTask, exact: true })
+    .waitFor();
+  assert.equal(
+    await starterTodo
+      .getByRole("button", { name: "Upcoming" })
+      .getAttribute("aria-pressed"),
+    "true",
+  );
+  const created = (await read("/tasks")).items.filter(
+    ({ title }) => title === firstTask,
+  );
+  assert.deepEqual(
+    created.map(({ id }) => id),
+    [acceptedStarterId],
+  );
+  await page.unroute("**/v1/tasks", starterRequest);
+  await starterTodo
+    .getByRole("button", { name: "Collapse", exact: true })
+    .click();
   await heading("To-do").waitFor();
   assert.equal(
     await link("Almostflow today").locator("svg path").getAttribute("d"),
     homeMark,
   );
   console.log(
-    "Landing preview, sign-in navigation, and shared workspace logo passed.",
+    "Landing, sign-in, editable profile setup, and idempotent first task passed.",
   );
 
   await page.keyboard.press("Control+k");
@@ -739,12 +787,17 @@ try {
     );
     for (const width of [320, 768, 1280]) {
       await page.setViewportSize({ width, height: 800 });
-      const overflow = await page.evaluate(() =>
-        document.documentElement.scrollWidth > window.innerWidth
-          ? Array.from(document.body.querySelectorAll("*"))
+      const overflow = await page.evaluate(() => {
+        const scrollArea =
+          document.querySelector("[data-workspace-scroll]") ??
+          document.documentElement;
+        return scrollArea.scrollWidth > scrollArea.clientWidth
+          ? Array.from(scrollArea.querySelectorAll("*"))
               .filter(
                 (element) =>
-                  element.getBoundingClientRect().right > window.innerWidth,
+                  element.getBoundingClientRect().right >
+                  scrollArea.getBoundingClientRect().left +
+                    scrollArea.clientWidth,
               )
               .slice(0, 5)
               .map(
@@ -753,8 +806,8 @@ try {
                   " " +
                   (element.id || element.getAttribute("class") || ""),
               )
-          : null,
-      );
+          : null;
+      });
       if (overflow) findings.push({ route, width, overflow });
       const violations = await checkAxe();
       if (violations.length) findings.push({ route, width, violations });
@@ -768,6 +821,56 @@ try {
       routes.length +
       " routes.",
   );
+  for (const choice of ["habit", "skip"]) {
+    await go("/signin");
+    await button("Sign out").click();
+    await button("Create an account").click();
+    await field("Email").fill("onboarding-" + randomUUID() + "@example.com");
+    await field("Password").fill(randomUUID());
+    await button("Create account").click();
+    await field("Display name").fill("Starter QA");
+    await button("Continue").click();
+    await field("Time zone").fill("Asia/Kolkata");
+    await button("Continue").click();
+    await heading("Start your planner").waitFor();
+    if (choice === "habit") {
+      await page.setViewportSize({ width: 320, height: 640 });
+      await page.getByRole("radio", { name: /Schedule a habit/ }).check();
+      await button("Drink water").click();
+      assert.equal(await field("Daily time").inputValue(), "07:00");
+      await field("Habit name").fill("Hydrate before work");
+      await field("Daily time").fill("06:30");
+      assert.deepEqual(await checkAxe(), [], "Phone onboarding accessibility");
+      assert.equal(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+        true,
+      );
+      if (output)
+        await page.screenshot({
+          path: join(output, "onboarding-habit-phone.png"),
+          fullPage: true,
+        });
+      await button("Add habit and continue").click();
+      await page
+        .getByRole("region", { name: "Habits", exact: true })
+        .getByRole("checkbox", { name: "Complete Hydrate before work" })
+        .waitFor();
+      await page.setViewportSize({ width: 1280, height: 800 });
+    } else {
+      await button("Skip for now").click();
+      await page.waitForURL("**/today");
+      assert.equal((await read("/tasks")).items.length, 0);
+      const { day } = await read("/home/today");
+      assert.equal(
+        (await read("/habits/timetable?from=" + day + "&to=" + day)).items
+          .length,
+        0,
+      );
+    }
+  }
+  console.log("First habit, responsive onboarding, and skipping setup passed.");
 } finally {
   await browser.close();
 }

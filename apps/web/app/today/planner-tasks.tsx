@@ -108,6 +108,7 @@ export function TaskPlanner({
   revision,
   pendingCompletions,
   syncStatus,
+  openUpcoming,
   onChange,
   onComplete,
   onAdd,
@@ -118,11 +119,14 @@ export function TaskPlanner({
   revision: number;
   pendingCompletions: string[];
   syncStatus: string;
+  openUpcoming: boolean;
   onChange: () => void;
   onComplete: (task: TaskRecord) => void;
   onAdd: (title: string) => Promise<boolean>;
 }) {
-  const [tab, setTab] = useState<"Today" | "Inbox" | "Upcoming">("Today");
+  const [tab, setTab] = useState<"Today" | "Inbox" | "Upcoming">(
+    openUpcoming ? "Upcoming" : "Today",
+  );
   const [selected, setSelected] = useState(initial);
   const [query, setQuery] = useState("");
   const [remote, setRemote] = useState<{ tab: string; items: TaskRecord[] }>();

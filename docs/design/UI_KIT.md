@@ -27,11 +27,13 @@ Inter 4.1 is bundled for web, Tauri, and Android under the [SIL Open Font Licens
 - Habits has a weekly timetable, one checkbox per scheduled day, and weekly and monthly completion views. Keep Plan tomorrow inside To-do and put Focus and Water below the three Home cards.
 - Goals can link across adjacent periods. Insights separates Laptop and Phone usage and provides a weekly reset with task carry-forward. Focus mode hides the navigation during the active session.
 - A browser sign-in screen and an Android account screen use the same palette and control hierarchy as the dashboard. Keep native task outbox and session behavior intact.
+- Keep the dock outside the scroll area on workspace routes and expanded cards. Use the compact dashboard spacing when desktop height is limited. Longer content should scroll so the final control can clear the dock on phones, landscape windows, and zoomed pages.
+- After display name and time zone, offer an optional first task or daily habit. Habit suggestions fill editable fields. Save a real record only when the user confirms. Skipping opens Today, and existing account settings remain available separately. The first-task prompt and editable suggestions draw on [Todoist’s getting-started guide](https://www.todoist.com/help/todoist/get-started/get-started-with-todoist-OgNNJR) and [Notion’s first-page guide](https://www.notion.com/help/create-your-first-page).
 
 Verify the live dashboard at desktop and phone widths. Exercise the dock, capture, focus, and widget controls with a fixture account. Record the exact build and target device when running the Android install and offline replay checks.
 
 ## Reference comparison
 
-Run `node tests/visual-today.mjs` from the repository root against the running web pilot. The check uses Edge by default and captures nine screens at 1586 × 992. It verifies Home card positions and sizes within 4 CSS pixels of the reference, responsive layout from 320 pixels, independent expansion, and keyboard focus return. Set `ALMOSTFLOW_VISUAL_OUTPUT` to save the captures. Set `ALMOSTFLOW_VISUAL_BROWSER` to use another installed Chromium channel.
+Run `node tests/visual-today.mjs` from the repository root against the running web pilot. The check uses Edge by default and captures nine screens at 1586 × 992. It verifies the Home reference geometry, short desktop fit, scroll access to the last action, independent expansion, and keyboard focus return. Set `ALMOSTFLOW_VISUAL_OUTPUT` to save the captures. Use `ALMOSTFLOW_VISUAL_BROWSER` for another Chromium channel, `ALMOSTFLOW_VISUAL_EXECUTABLE` for an installed Chromium binary such as Opera GX, or `ALMOSTFLOW_VISUAL_ENGINE` for Firefox or WebKit.
 
 The reference is a raster image. The layout check verifies geometry and interaction. The native Android display requires its own device capture.
