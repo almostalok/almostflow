@@ -370,9 +370,25 @@
 }
 .waterProgress progress,
 .waterDetails progress {
+  appearance: none;
   display: block;
   width: 100%;
-  accent-color: var(--af-coral);
+  border: 0;
+  border-radius: 0.35rem;
+  background: var(--af-track);
+  overflow: hidden;
+}
+.waterProgress progress {
+  height: 0.65rem;
+}
+:is(.waterProgress, .waterDetails) progress::-webkit-progress-bar {
+  background: var(--af-track);
+}
+:is(.waterProgress, .waterDetails) progress::-webkit-progress-value {
+  background: var(--af-coral);
+}
+:is(.waterProgress, .waterDetails) progress::-moz-progress-bar {
+  background: var(--af-coral);
 }
 .reminderLabel {
   display: grid;

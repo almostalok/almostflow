@@ -378,6 +378,18 @@ try {
       element.scrollTop = 0;
     });
   }
+  await page.setViewportSize({ width: 390, height: 720 });
+  await page.getByRole("link", { name: "Skip to content" }).focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("PageDown");
+  await page.waitForFunction(
+    () => document.querySelector("[data-workspace-scroll]").scrollTop > 0,
+    undefined,
+    { timeout: 3500 },
+  );
+  await workspace.evaluate((element) => {
+    element.scrollTop = 0;
+  });
   await page.setViewportSize({ width: 1586, height: 992 });
 
   for (const name of ["Habits", "To-do", "Calendar", "Water"]) {

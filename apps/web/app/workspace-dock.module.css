@@ -5,6 +5,7 @@
   block-size: 100dvh;
 }
 .frame > .page {
+  position: relative;
   min-inline-size: 0;
   overflow: auto;
   scroll-padding-block: 0.75rem;
