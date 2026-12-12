@@ -2,7 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { Icon } from "./ui-icon";
 import { WorkspaceMenu } from "./workspace-menu";
 import { workspaceGroups } from "./workspace-pages";
@@ -307,8 +313,18 @@ export function WorkspaceLinks({
   );
 }
 
-export function WorkspaceDock() {
+export function WorkspaceFrame({ children }: { children: ReactNode }) {
   const path = usePathname();
-  if (path === "/" || path === "/signin") return null;
-  return <Dock path={path} />;
+  const workspace = path !== "/" && path !== "/signin";
+  return (
+    <div className={workspace ? styles.frame : undefined}>
+      <div
+        className={styles.page}
+        data-workspace-scroll={workspace || undefined}
+      >
+        {children}
+      </div>
+      {workspace && <Dock path={path} />}
+    </div>
+  );
 }

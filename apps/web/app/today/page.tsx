@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEventHandler } from "react";
 import Link from "next/link";
 import type {
   CalendarDayRecord,
@@ -46,7 +46,13 @@ const dayLabel = new Intl.DateTimeFormat(undefined, {
 });
 const dayDate = (day: string) => new Date(day + "T00:00:00Z");
 
-function Expand({ name, onClick }: { name: string; onClick: () => void }) {
+function Expand({
+  name,
+  onClick,
+}: {
+  name: string;
+  onClick: MouseEventHandler<HTMLButtonElement>;
+}) {
   return (
     <button
       className={styles.iconButton}
@@ -294,14 +300,23 @@ export default function Today() {
     void queue(undefined, task);
   };
   const add = (title: string) => queue(title);
+  const openPanel =
+    (name: Panel): MouseEventHandler<HTMLButtonElement> =>
+    (event) => {
+      event.currentTarget.focus({ preventScroll: true });
+      setPanel(name);
+    };
   const water = useWater(owner, today?.day, timezone);
   return (
-    <main className={styles.shell}>
+    <main className={styles.shell + " " + styles.today}>
       <WorkspaceHeader contentId="today-content" quiet>
         <button
           className={styles.quiet}
           type="button"
-          onClick={() => window.dispatchEvent(new Event(workspaceMenuEvent))}
+          onClick={(event) => {
+            event.currentTarget.focus({ preventScroll: true });
+            window.dispatchEvent(new Event(workspaceMenuEvent));
+          }}
         >
           <Icon name="search" size={17} /> Browse workspace
         </button>
@@ -346,13 +361,13 @@ export default function Today() {
               <section className={styles.card} aria-labelledby="home-habits">
                 <div className={styles.cardHeading}>
                   <h2 id="home-habits">Habits</h2>
-                  <Expand name="Habits" onClick={() => setPanel("Habits")} />
+                  <Expand name="Habits" onClick={openPanel("Habits")} />
                 </div>
                 <HomeHabits
                   owner={owner}
                   day={current.day}
                   revision={attempt}
-                  onOpen={() => setPanel("Habits")}
+                  onOpen={openPanel("Habits")}
                 />
               </section>
               <section
@@ -361,7 +376,7 @@ export default function Today() {
               >
                 <div className={styles.cardHeading}>
                   <h2 id="home-todo">To-do</h2>
-                  <Expand name="To-do" onClick={() => setPanel("To-do")} />
+                  <Expand name="To-do" onClick={openPanel("To-do")} />
                 </div>
                 <h3>Priorities</h3>
                 {lists.priorities.length ? (
@@ -386,10 +401,7 @@ export default function Today() {
               <section className={styles.card} aria-labelledby="home-calendar">
                 <div className={styles.cardHeading}>
                   <h2 id="home-calendar">Calendar</h2>
-                  <Expand
-                    name="Calendar"
-                    onClick={() => setPanel("Calendar")}
-                  />
+                  <Expand name="Calendar" onClick={openPanel("Calendar")} />
                 </div>
                 <MonthPicker
                   month={month}
@@ -447,7 +459,7 @@ export default function Today() {
             </div>
             <div className={styles.utilities}>
               <FocusStrip owner={owner} />
-              <WaterStrip water={water} onOpen={() => setPanel("Water")} />
+              <WaterStrip water={water} onOpen={openPanel("Water")} />
             </div>
             {panel && (
               <PlannerDialog

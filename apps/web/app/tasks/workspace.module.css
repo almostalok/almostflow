@@ -1,9 +1,9 @@
 .shell {
   box-sizing: border-box;
   width: min(var(--af-frame), calc(100% - 2 * var(--af-gutter)));
-  min-height: calc(100dvh - 2 * var(--af-gutter));
   margin: var(--af-gutter) auto;
-  padding: 0 clamp(0.8rem, 2vw, 1.45rem) 7rem;
+  padding-inline: clamp(0.8rem, 2vw, 1.45rem);
+  padding-block-end: 1rem;
   border: 1px solid var(--af-line);
   border-radius: 1.05rem;
   color: var(--af-text);

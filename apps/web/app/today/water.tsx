@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type MouseEventHandler,
+} from "react";
 import type { WaterDayRecord } from "@almostflow/contracts/health";
 import { calendarDateTime } from "@almostflow/contracts/planner";
 import { plannerRequest } from "../planner-client";
@@ -210,7 +216,7 @@ export function WaterStrip({
   onOpen,
 }: {
   water: WaterState;
-  onOpen: () => void;
+  onOpen: MouseEventHandler<HTMLButtonElement>;
 }) {
   return (
     <section

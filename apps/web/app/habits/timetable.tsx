@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type MouseEventHandler,
+} from "react";
 import type { HabitTimetable } from "@almostflow/contracts/execution";
 import {
   calendarWeek,
@@ -148,7 +154,7 @@ export function HomeHabits({
   owner: string;
   day: string;
   revision: number;
-  onOpen: () => void;
+  onOpen: MouseEventHandler<HTMLButtonElement>;
 }) {
   const state = useTimetable(owner, day, day, revision);
   const scheduled =
@@ -433,7 +439,8 @@ export function HabitPlanner({
         <button
           type="button"
           className={ui.primary + " " + styles.add}
-          onClick={() => {
+          onClick={(event) => {
+            event.currentTarget.focus({ preventScroll: true });
             createId.current = null;
             setError("");
             setEditor("new");
@@ -519,7 +526,10 @@ export function HabitPlanner({
                                     aria-label={
                                       "Edit " + habit.name + " schedule"
                                     }
-                                    onClick={() => {
+                                    onClick={(event) => {
+                                      event.currentTarget.focus({
+                                        preventScroll: true,
+                                      });
                                       setError("");
                                       setEditor(habit);
                                     }}
@@ -593,7 +603,8 @@ export function HabitPlanner({
                     <span>{habit.name}</span>
                     <button
                       type="button"
-                      onClick={() => {
+                      onClick={(event) => {
+                        event.currentTarget.focus({ preventScroll: true });
                         setError("");
                         setEditor(habit);
                       }}

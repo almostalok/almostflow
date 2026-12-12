@@ -188,7 +188,10 @@ function ScrollGrid({
                       left: (lane / lanes) * 100 + "%",
                       width: 100 / lanes + "%",
                     }}
-                    onClick={() => onOpen(day, block)}
+                    onClick={(event) => {
+                      event.currentTarget.focus({ preventScroll: true });
+                      onOpen(day, block);
+                    }}
                   >
                     <strong>{block.title}</strong>
                     <small>
@@ -359,7 +362,10 @@ export function CalendarView({
           <button
             type="button"
             className={styles.primary}
-            onClick={() => open(selected, "09:00")}
+            onClick={(event) => {
+              event.currentTarget.focus({ preventScroll: true });
+              open(selected, "09:00");
+            }}
           >
             Add block
           </button>
@@ -455,7 +461,10 @@ export function CalendarView({
                         data-kind={block.kind}
                         key={blockKey(block)}
                         className={calendar.scheduleRow}
-                        onClick={() => open(day, "09:00", block)}
+                        onClick={(event) => {
+                          event.currentTarget.focus({ preventScroll: true });
+                          open(day, "09:00", block);
+                        }}
                       >
                         <span>
                           <BlockTime block={block} timezone={timezone} />

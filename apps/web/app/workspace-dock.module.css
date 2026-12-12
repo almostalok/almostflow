@@ -1,10 +1,19 @@
-.area {
-  position: fixed;
-  z-index: 3;
-  bottom: 0;
-  inset-inline: 0;
+.frame {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  block-size: 100vh;
+  block-size: 100dvh;
 }
-body:has(main[data-focus-active="true"]) .area {
+.frame > .page {
+  min-inline-size: 0;
+  overflow: auto;
+  scroll-padding-block: 0.75rem;
+}
+.area {
+  position: relative;
+  z-index: 3;
+}
+.frame:has(main[data-focus-active="true"]) .area {
   display: none;
 }
 .dock {
@@ -12,8 +21,9 @@ body:has(main[data-focus-active="true"]) .area {
   grid-template-columns: repeat(4, minmax(0, 9.6rem));
   justify-content: center;
   align-items: center;
-  padding: 0.62rem max(0.3rem, env(safe-area-inset-left))
-    max(0.55rem, env(safe-area-inset-bottom));
+  padding: 0.62rem max(0.3rem, env(safe-area-inset-right, 0px))
+    calc(0.55rem + env(safe-area-inset-bottom, 0px))
+    max(0.3rem, env(safe-area-inset-left, 0px));
   border-top: 1px solid var(--af-line);
   background: var(--af-background);
 }
@@ -151,7 +161,9 @@ body:has(main[data-focus-active="true"]) .area {
 
 @media (max-width: 520px) {
   .dock {
-    padding: 0.35rem 0.15rem;
+    padding: 0.35rem max(0.15rem, env(safe-area-inset-right, 0px))
+      calc(0.35rem + env(safe-area-inset-bottom, 0px))
+      max(0.15rem, env(safe-area-inset-left, 0px));
     border-radius: 1.2rem;
   }
   .dock :is(a, button) {
@@ -161,5 +173,11 @@ body:has(main[data-focus-active="true"]) .area {
   .dock .add {
     width: 2.95rem;
     min-height: 2.95rem;
+  }
+}
+@media (max-height: 480px) and (min-width: 521px) {
+  .dock {
+    padding-block-start: 0.25rem;
+    padding-block-end: calc(0.25rem + env(safe-area-inset-bottom, 0px));
   }
 }

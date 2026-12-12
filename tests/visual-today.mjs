@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import axe from "axe-core";
-import { chromium } from "playwright";
+import { chromium, firefox, webkit } from "playwright";
 
 const base = process.env.ALMOSTFLOW_VISUAL_ORIGIN ?? "http://127.0.0.1:3000";
 const output = process.env.ALMOSTFLOW_VISUAL_OUTPUT;
@@ -194,10 +194,18 @@ const fixtures = {
   ],
 };
 
-const browser = await chromium.launch({
-  channel: process.env.ALMOSTFLOW_VISUAL_BROWSER ?? "msedge",
-  args: ["--disable-lcd-text"],
-});
+const engine = process.env.ALMOSTFLOW_VISUAL_ENGINE ?? "chromium";
+const executablePath = process.env.ALMOSTFLOW_VISUAL_EXECUTABLE;
+const browser = await { chromium, firefox, webkit }[engine].launch(
+  engine === "chromium"
+    ? {
+        ...(executablePath
+          ? { executablePath }
+          : { channel: process.env.ALMOSTFLOW_VISUAL_BROWSER ?? "msedge" }),
+        args: ["--disable-lcd-text"],
+      }
+    : {},
+);
 try {
   const page = await browser.newPage({
     viewport: { width: 1586, height: 992 },
@@ -208,9 +216,11 @@ try {
   const pageErrors = [],
     unhandled = [];
   const accessibility = [];
+  const runAxe = process.env.ALMOSTFLOW_VISUAL_SKIP_AXE !== "1";
   let failWater = false;
-  await page.addInitScript({ content: axe.source });
+  if (runAxe) await page.addInitScript({ content: axe.source });
   async function audit(label) {
+    if (!runAxe) return;
     const violations = await page.evaluate(async () => {
       const result = await window.axe.run({
         runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"],
@@ -325,6 +335,51 @@ try {
   await snapshot("planner-home-desktop");
   await audit("Desktop Home");
 
+  const workspace = page.locator("[data-workspace-scroll]");
+  const focusStrip = page.getByRole("region", { name: "Focus mode" });
+  const waterStrip = page.getByRole("region", { name: "Water", exact: true });
+  for (const [width, height] of [
+    [1476, 786],
+    [1280, 720],
+  ]) {
+    await page.setViewportSize({ width, height });
+    const [focus, water, navigation] = await Promise.all(
+      [focusStrip, waterStrip, dock].map((element) => element.boundingBox()),
+    );
+    assert.ok(
+      Math.max(focus.y + focus.height, water.y + water.height) <= navigation.y,
+      `Home utilities must fit above the dock at ${width} × ${height}`,
+    );
+    assert.ok(navigation.y + navigation.height <= height);
+    if (width === 1476) await snapshot("planner-home-short-desktop");
+  }
+  for (const [width, height] of [
+    [1024, 600],
+    [900, 460],
+    [768, 800],
+    [390, 720],
+    [320, 360],
+  ]) {
+    await page.setViewportSize({ width, height });
+    const lastAction = waterStrip.getByRole("button", { name: "Log water" });
+    await lastAction.scrollIntoViewIfNeeded();
+    const [button, navigation, scrollArea] = await Promise.all(
+      [lastAction, dock, workspace].map((element) => element.boundingBox()),
+    );
+    assert.ok(button.y >= 0 && button.y + button.height <= navigation.y);
+    assert.ok(navigation.y + navigation.height <= height);
+    assert.ok(scrollArea.y + scrollArea.height <= navigation.y);
+    assert.ok(
+      await workspace.evaluate(
+        (element) => element.scrollWidth <= element.clientWidth,
+      ),
+    );
+    await workspace.evaluate((element) => {
+      element.scrollTop = 0;
+    });
+  }
+  await page.setViewportSize({ width: 1586, height: 992 });
+
   for (const name of ["Habits", "To-do", "Calendar", "Water"]) {
     const opener = page.getByRole("button", {
       name: name === "Water" ? "Log water" : "Expand " + name,
@@ -426,6 +481,11 @@ try {
       "Home overflow at " + width + "px",
     );
     assert.ok(await dock.isVisible());
+    assert.ok(
+      await workspace.evaluate(
+        (element) => element.scrollWidth <= element.clientWidth,
+      ),
+    );
     if (width <= 620) {
       const [habits, todo, calendar] = await Promise.all(
         panels.map((panel) => panel.boundingBox()),
@@ -482,7 +542,8 @@ try {
   assert.deepEqual(pageErrors, []);
   assert.deepEqual(unhandled, []);
   console.log(
-    "Nine planner screens, responsive Home, and focus restoration passed.",
+    "Nine planner screens, short-viewport dock, and focus restoration passed." +
+      (runAxe ? " Automated accessibility checks passed." : ""),
   );
 } finally {
   await browser.close();

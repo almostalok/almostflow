@@ -592,7 +592,10 @@ export default function Goals() {
           <button
             type="button"
             className={ui.coral}
-            onClick={() => setCreating(true)}
+            onClick={(event) => {
+              event.currentTarget.focus({ preventScroll: true });
+              setCreating(true);
+            }}
           >
             <Icon name="add" size={19} /> New goal
           </button>

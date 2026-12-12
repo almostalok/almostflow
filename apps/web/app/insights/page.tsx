@@ -338,7 +338,8 @@ function ScreenTime({
       <button
         type="button"
         className={ui.quiet}
-        onClick={() => {
+        onClick={(event) => {
+          event.currentTarget.focus({ preventScroll: true });
           setNotice("");
           setImported("");
           setEditing(true);
@@ -627,7 +628,10 @@ export default function Insights() {
         <button
           className={ui.quiet}
           type="button"
-          onClick={() => window.dispatchEvent(new Event(workspaceMenuEvent))}
+          onClick={(event) => {
+            event.currentTarget.focus({ preventScroll: true });
+            window.dispatchEvent(new Event(workspaceMenuEvent));
+          }}
         >
           <Icon name="search" size={17} /> Browse workspace
         </button>
