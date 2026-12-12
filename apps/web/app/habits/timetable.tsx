@@ -49,7 +49,8 @@ function useTimetable(
   }>();
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
-  const [pending, setPending] = useState<string>();
+  const [pending, setPending] = useState<Record<string, boolean>>({});
+  const saving = useRef(new Set<string>());
   const request = useRef<AbortController | null>(null);
   const current =
     loaded?.owner === owner && loaded.path === path ? loaded : undefined;
@@ -72,41 +73,67 @@ function useTimetable(
   }, [owner, path, refresh, attempt]);
 
   async function check(habit: Habit, day: string, completed: boolean) {
-    if (!current || pending) return;
-    setPending(habit.id + day);
+    const key = habit.id + day;
+    if (!current || saving.current.has(key)) return false;
+    saving.current.add(key);
+    setPending((value) => ({ ...value, [key]: completed }));
     setError("");
-    request.current?.abort();
-    setLoaded({
-      ...current,
-      data: {
-        ...current.data,
-        items: current.data.items.map((item) => {
-          if (item.id !== habit.id) return item;
-          const checkedDays = item.checkedDays.filter((value) => value !== day);
-          if (completed) checkedDays.push(day);
-          return { ...item, checkedDays };
-        }),
-      },
-    });
     try {
       await plannerRequest(
         owner,
         "/habits/" + habit.id + "/completions/" + day,
         { method: "PUT", body: { completed } },
       );
-    } catch {
+      request.current?.abort();
       setLoaded((value) =>
-        value?.owner === owner && value.path === path ? current : value,
+        value?.owner === owner
+          ? {
+              ...value,
+              data: {
+                ...value.data,
+                items: value.data.items.map((item) => {
+                  if (item.id !== habit.id) return item;
+                  const checkedDays = item.checkedDays.filter(
+                    (entry) => entry !== day,
+                  );
+                  if (completed) checkedDays.push(day);
+                  return { ...item, checkedDays };
+                }),
+              },
+            }
+          : value,
       );
+      setAttempt((value) => value + 1);
+      return true;
+    } catch {
       setError("Couldn’t save that check-off. Try again.");
+      return false;
     } finally {
-      setPending(undefined);
+      saving.current.delete(key);
+      setPending((value) => {
+        const next = { ...value };
+        delete next[key];
+        return next;
+      });
     }
   }
+  const data = current && {
+    ...current.data,
+    items: current.data.items.map((habit) => ({
+      ...habit,
+      checkedDays: [
+        ...habit.checkedDays.filter((day) => pending[habit.id + day] !== false),
+        ...Object.keys(pending)
+          .filter((key) => key.startsWith(habit.id) && pending[key])
+          .map((key) => key.slice(habit.id.length))
+          .filter((day) => !habit.checkedDays.includes(day)),
+      ],
+    })),
+  };
   return {
-    data: current?.data,
+    data,
     check,
-    pending,
+    pending: (habit: Habit, day: string) => habit.id + day in pending,
     error,
     reload: () => setAttempt((value) => value + 1),
   };
@@ -153,8 +180,7 @@ export function HomeHabits({
                     aria-label={"Complete " + habit.name}
                     checked={habit.checkedDays.includes(day)}
                     disabled={
-                      state.pending === habit.id + day ||
-                      day > state.data!.today
+                      state.pending(habit, day) || day > state.data!.today
                     }
                     onChange={(event) =>
                       void state.check(habit, day, event.target.checked)
@@ -289,6 +315,7 @@ export function HabitPlanner({
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const createId = useRef<string | null>(null);
+  const timetable = useRef<HTMLDivElement>(null);
   const days = month
     ? monthCells(selected).filter((day): day is string => !!day)
     : calendarWeek(selected);
@@ -310,6 +337,16 @@ export function HabitPlanner({
         ? monthAt(selected, offset)
         : shiftCalendarDay(selected, 7 * offset),
     );
+  const loaded = Boolean(state.data);
+  useEffect(() => {
+    const viewport = timetable.current;
+    const heading = viewport?.querySelector<HTMLElement>(
+      'thead [data-selected="true"]',
+    );
+    const timeColumn = viewport?.querySelector<HTMLElement>("thead th");
+    if (viewport && heading && timeColumn)
+      viewport.scrollLeft = heading.offsetLeft - timeColumn.offsetWidth;
+  }, [loaded, month, selected]);
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -351,7 +388,9 @@ export function HabitPlanner({
   }
 
   function toggle(habit: Habit, day: string, checked: boolean) {
-    void state.check(habit, day, checked).then(() => onChanged?.());
+    void state.check(habit, day, checked).then((saved) => {
+      if (saved) onChanged?.();
+    });
   }
   return (
     <div className={styles.planner}>
@@ -419,6 +458,7 @@ export function HabitPlanner({
             {!month ? (
               <div
                 className={styles.scroll}
+                ref={timetable}
                 tabIndex={0}
                 role="region"
                 aria-label="Weekly habit timetable"
@@ -467,7 +507,7 @@ export function HabitPlanner({
                                     }
                                     disabled={
                                       day > state.data!.today ||
-                                      state.pending === habit.id + day
+                                      state.pending(habit, day)
                                     }
                                     checked={habit.checkedDays.includes(day)}
                                     onChange={(event) =>
@@ -543,6 +583,7 @@ export function HabitPlanner({
                       checked={habit.checkedDays.includes(selected)}
                       disabled={
                         selected > state.data!.today ||
+                        state.pending(habit, selected) ||
                         !inSchedule(habit, selected)
                       }
                       onChange={(event) =>

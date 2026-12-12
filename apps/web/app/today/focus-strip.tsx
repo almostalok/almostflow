@@ -10,13 +10,14 @@ export function FocusStrip({ owner }: { owner: string }) {
   const [minutes, setMinutes] = useState(25);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const draft = useRef<string | null>(null);
+  const draft = useRef<{ id: string; minutes: number }>(undefined);
   const router = useRouter();
   async function start() {
     if (busy) return;
     setBusy(true);
     setError("");
-    draft.current ??= crypto.randomUUID();
+    if (draft.current?.minutes !== minutes)
+      draft.current = { id: crypto.randomUUID(), minutes };
     try {
       const existing = await plannerRequest<
         { id: string; endedAt: string | null }[]
@@ -25,7 +26,7 @@ export function FocusStrip({ owner }: { owner: string }) {
       if (!active) {
         await plannerRequest(owner, "/focus-sessions", {
           method: "POST",
-          body: { id: draft.current, targetMinutes: minutes },
+          body: { id: draft.current.id, targetMinutes: minutes },
         });
       }
       router.push("/focus");
@@ -44,6 +45,7 @@ export function FocusStrip({ owner }: { owner: string }) {
       <select
         className={styles.field}
         aria-label="Focus duration"
+        disabled={busy}
         value={minutes}
         onChange={(event) => setMinutes(Number(event.target.value))}
       >

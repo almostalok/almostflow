@@ -8,6 +8,7 @@ import { WorkspaceMenu } from "./workspace-menu";
 import { workspaceGroups } from "./workspace-pages";
 import { api, session } from "./identity-api";
 import { enqueueTask } from "./tasks/task-outbox";
+import { useWaterReminderDelivery } from "./today/water";
 import styles from "./workspace-dock.module.css";
 
 export const captureSavedEvent = "almostflow:capture-saved";
@@ -21,12 +22,28 @@ function Dock({ path }: { path: string }) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [signedOut, setSignedOut] = useState(false);
+  const [account, setAccount] = useState<Awaited<ReturnType<typeof session>>>();
   const attempt = useRef<{ id: string; owner: string } | null>(null);
   const captureOwner = useRef<string | null>(null);
   const verifiedOwner = useRef<string | null>(null);
   const ownerLookup = useRef<Promise<void> | null>(null);
   const opener = useRef<HTMLElement | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  useWaterReminderDelivery(account?.id, account?.timezone ?? "UTC");
+
+  useEffect(() => {
+    let current = true;
+    void session()
+      .then((value) => {
+        if (current) setAccount(value);
+      })
+      .catch(() => {
+        if (current) setAccount(null);
+      });
+    return () => {
+      current = false;
+    };
+  }, [path]);
 
   useEffect(() => {
     const openMenu = () => {

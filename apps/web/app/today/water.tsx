@@ -22,6 +22,7 @@ const defaults: Reminders = {
   target: 2000,
 };
 const timeFormat = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+const settingsEvent = "almostflow:water-settings";
 const liters = (ml: number) =>
   new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(
     ml / 1000,
@@ -32,72 +33,52 @@ function quiet(time: string, settings: Reminders) {
   return from > to ? time >= from || time < to : time >= from && time < to;
 }
 
-export function useWater(
-  owner: string | undefined,
-  day: string | undefined,
-  timezone: string,
-) {
+function useWaterSettings(owner: string | undefined, timezone: string) {
   const key = owner ? "almostflow.water." + owner : "";
-  const [loaded, setLoaded] = useState<{
-    owner: string;
-    data: WaterDayRecord;
-  }>();
-  const [settings, setSettings] = useState<Reminders>(defaults);
+  const [loaded, setLoaded] = useState<{ key: string; value: Reminders }>();
+  const settings = loaded?.key === key ? loaded.value : defaults;
   const [clock, setClock] = useState<number>();
-  const [notice, setNotice] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const draft = useRef<{
-    owner: string;
-    milliliters: number;
-    id: string;
-    loggedAt: string;
-  }>(undefined);
-  const data =
-    loaded?.owner === owner && loaded?.data.day === day
-      ? loaded?.data
-      : undefined;
 
   useEffect(() => {
     if (!key) return;
     function sync() {
       try {
         const cached = localStorage.getItem(key);
-        setSettings(cached ? { ...defaults, ...JSON.parse(cached) } : defaults);
+        setLoaded({
+          key,
+          value: cached ? { ...defaults, ...JSON.parse(cached) } : defaults,
+        });
       } catch {
-        setSettings(defaults);
+        setLoaded({ key, value: defaults });
       }
     }
     sync();
     window.addEventListener("storage", sync);
-    return () => window.removeEventListener("storage", sync);
+    window.addEventListener(settingsEvent, sync);
+    return () => {
+      window.removeEventListener("storage", sync);
+      window.removeEventListener(settingsEvent, sync);
+    };
   }, [key]);
   useEffect(() => {
-    if (!owner || !day) return;
-    const controller = new AbortController();
-    void plannerRequest<WaterDayRecord>(owner, "/health/water?day=" + day, {
-      signal: controller.signal,
-    })
-      .then((data) => {
-        if (!controller.signal.aborted) setLoaded({ owner, data });
-      })
-      .catch(() => {
-        if (!controller.signal.aborted)
-          setNotice("Couldn’t load the water log.");
-      });
-    return () => controller.abort();
-  }, [owner, day, attempt]);
-  useEffect(() => {
-    if (!owner) return;
+    if (!owner || !settings.enabled) return;
     const tick = () => setClock(Date.now());
     tick();
     const id = window.setInterval(tick, 15_000);
     return () => window.clearInterval(id);
-  }, [owner]);
+  }, [owner, settings.enabled]);
   const local =
     clock !== undefined
       ? calendarDateTime(new Date(clock), timezone)
       : undefined;
+  return { key, settings, local };
+}
+
+export function useWaterReminderDelivery(
+  owner: string | undefined,
+  timezone: string,
+) {
+  const { key, local, settings } = useWaterSettings(owner, timezone);
   useEffect(() => {
     if (
       !key ||
@@ -119,6 +100,49 @@ export function useWater(
       });
     } catch {}
   }, [key, local, settings]);
+}
+
+export function useWater(
+  owner: string | undefined,
+  day: string | undefined,
+  timezone: string,
+) {
+  const { key, settings, local } = useWaterSettings(owner, timezone);
+  const [loaded, setLoaded] = useState<{
+    owner: string;
+    data: WaterDayRecord;
+  }>();
+  const [notice, setNotice] = useState("");
+  const [loadError, setLoadError] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const draft = useRef<{
+    owner: string;
+    milliliters: number;
+    id: string;
+    loggedAt: string;
+  }>(undefined);
+  const data =
+    loaded?.owner === owner && loaded?.data.day === day
+      ? loaded?.data
+      : undefined;
+  const reload = () => setAttempt((value) => value + 1);
+
+  useEffect(() => {
+    if (!owner || !day) return;
+    const controller = new AbortController();
+    setLoadError(false);
+    void plannerRequest<WaterDayRecord>(owner, "/health/water?day=" + day, {
+      signal: controller.signal,
+    })
+      .then((data) => {
+        if (!controller.signal.aborted) setLoaded({ owner, data });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setLoadError(true);
+      });
+    return () => controller.abort();
+  }, [owner, day, attempt]);
 
   async function log(milliliters: number) {
     if (!owner || !day || busy) return;
@@ -141,7 +165,7 @@ export function useWater(
         body: { id, milliliters, loggedAt },
       });
       draft.current = undefined;
-      setAttempt((value) => value + 1);
+      reload();
       setNotice("Water logged.");
     } catch {
       setNotice("Couldn’t log water. Try again.");
@@ -151,20 +175,33 @@ export function useWater(
   }
   function save(value: Reminders) {
     try {
-      if (!key) return;
+      if (!key) return false;
       localStorage.setItem(key, JSON.stringify(value));
-      setSettings(value);
+      window.dispatchEvent(new Event(settingsEvent));
       setNotice("Water settings saved.");
+      return true;
     } catch {
       setNotice("Couldn’t save water settings on this device.");
+      return false;
     }
   }
-  const next = settings.enabled
-    ? settings.times.find(
-        (time) => time >= (local?.slice(11) ?? "") && !quiet(time, settings),
-      )
-    : undefined;
-  return { data, settings, busy, notice, next, save, log, inform: setNotice };
+  const schedule = settings.enabled
+    ? settings.times.filter((time) => !quiet(time, settings))
+    : [];
+  const next = schedule.find((time) => time >= (local?.slice(11) ?? ""));
+  return {
+    data,
+    settings,
+    busy,
+    notice,
+    next,
+    tomorrow: next ? undefined : schedule[0],
+    save,
+    log,
+    inform: setNotice,
+    loadError,
+    reload,
+  };
 }
 
 type WaterState = ReturnType<typeof useWater>;
@@ -201,7 +238,12 @@ export function WaterStrip({
       <div className={styles.reminderLabel}>
         <small>{water.settings.enabled ? "Next reminder" : "Reminders"}</small>
         <span>
-          {water.next ?? (water.settings.enabled ? "Tomorrow" : "Off")}
+          {water.next ??
+            (water.tomorrow
+              ? "Tomorrow " + water.tomorrow
+              : water.settings.enabled
+                ? "None scheduled"
+                : "Off")}
         </span>
       </div>
       <button type="button" className={styles.outlineCoral} onClick={onOpen}>
@@ -268,8 +310,13 @@ export function WaterDashboard({
     }
     const quietFrom = String(fields.get("quietFrom"));
     const quietTo = String(fields.get("quietTo"));
-    water.save({ ...settings, times, target, quietFrom, quietTo });
-    setEditing(false);
+    const value = { ...settings, times, target, quietFrom, quietTo };
+    if (times.every((time) => quiet(time, value))) {
+      setError("Add a reminder time outside quiet hours.");
+      return;
+    }
+    setError("");
+    if (water.save(value)) setEditing(false);
   }
   return (
     <>
@@ -315,7 +362,23 @@ export function WaterDashboard({
             </ul>
           ) : (
             <p className={styles.muted}>
-              {data ? "No water logged yet." : "Loading today’s log…"}
+              {data
+                ? "No water logged yet."
+                : water.loadError
+                  ? null
+                  : "Loading today’s log…"}
+            </p>
+          )}
+          {water.loadError && (
+            <p role="alert">
+              Couldn’t load today’s log.{" "}
+              <button
+                className={styles.quiet}
+                type="button"
+                onClick={water.reload}
+              >
+                Try again
+              </button>
             </p>
           )}
         </section>
@@ -337,9 +400,11 @@ export function WaterDashboard({
             <p className={styles.muted}>
               {water.next
                 ? "Next at " + water.next
-                : settings.enabled
-                  ? "Next reminder tomorrow"
-                  : "Enable reminders for this browser."}
+                : water.tomorrow
+                  ? "Next tomorrow at " + water.tomorrow
+                  : settings.enabled
+                    ? "All reminders fall within quiet hours."
+                    : "Enable reminders while Almostflow is open in this browser."}
             </p>
             <ul className={styles.rows}>
               {settings.times.map((time) => (

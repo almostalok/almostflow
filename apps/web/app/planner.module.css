@@ -570,6 +570,11 @@
   background: var(--af-background);
   border: 1px solid var(--af-line);
   border-radius: 0.9rem;
+  overscroll-behavior: contain;
+  scroll-padding-block-start: 4rem;
+}
+:global(html):has(.dialog[open]) {
+  overflow: hidden;
 }
 .dialog[data-wide="true"] {
   width: 100%;
@@ -597,6 +602,7 @@
 .dialog[data-workspace="true"][open] {
   display: flex;
   flex-direction: column;
+  scroll-padding-block: 5.5rem 4.5rem;
 }
 .dialogBrand {
   flex: none;
@@ -607,9 +613,8 @@
   padding-inline: clamp(0.75rem, 2vw, 1.65rem);
 }
 .dialog[data-workspace="true"] .dialogHeader {
-  position: static;
   border: 0;
-  padding-block: clamp(1rem, 3.3vh, 2.65rem) 0;
+  padding-block: clamp(1rem, 3.3vh, 2.65rem) 0.15rem;
 }
 .dialog[data-workspace="true"] .dialogHeader h2 {
   font-size: clamp(2.2rem, 3.45vw, 3.2rem);
@@ -693,6 +698,9 @@
   .board,
   .details {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .taskDetails h3 {
+    scroll-margin-block-start: 1rem;
   }
   .board > :first-child {
     grid-column: auto;

@@ -20,10 +20,12 @@ export function TaskList({
   items,
   onComplete,
   onOpen,
+  planning = false,
 }: {
   items: TaskRecord[];
   onComplete: (task: TaskRecord) => void;
   onOpen?: (task: TaskRecord) => void;
+  planning?: boolean;
 }) {
   return (
     <ul className={styles.rows}>
@@ -37,7 +39,7 @@ export function TaskList({
             <input
               type="checkbox"
               checked={task.status === "COMPLETED"}
-              disabled={task.status === "COMPLETED"}
+              disabled={planning || task.status === "COMPLETED"}
               onChange={() => onComplete(task)}
             />
             <span>{task.title}</span>
@@ -46,6 +48,7 @@ export function TaskList({
             <button
               type="button"
               className={styles.quiet}
+              disabled={planning}
               aria-label={"Plan " + task.title}
               onClick={() => onOpen(task)}
             >
@@ -102,6 +105,9 @@ export function TaskPlanner({
   owner,
   today,
   initial,
+  revision,
+  pendingCompletions,
+  syncStatus,
   onChange,
   onComplete,
   onAdd,
@@ -109,6 +115,9 @@ export function TaskPlanner({
   owner: string;
   today: TodayRecord;
   initial?: TaskRecord;
+  revision: number;
+  pendingCompletions: string[];
+  syncStatus: string;
   onChange: () => void;
   onComplete: (task: TaskRecord) => void;
   onAdd: (title: string) => Promise<boolean>;
@@ -117,6 +126,7 @@ export function TaskPlanner({
   const [selected, setSelected] = useState(initial);
   const [query, setQuery] = useState("");
   const [remote, setRemote] = useState<{ tab: string; items: TaskRecord[] }>();
+  const [loadError, setLoadError] = useState(false);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [date, setDate] = useState("");
@@ -126,10 +136,14 @@ export function TaskPlanner({
     endsAt: string;
   } | null>();
   const reservation = useRef<string | undefined>(undefined);
+  const details = useRef<HTMLHeadingElement>(null);
+  const focusDetails = useRef(false);
   const [refresh, setRefresh] = useState(0);
+  const completionKey = pendingCompletions.join(",");
   useEffect(() => {
     if (tab === "Today") return;
     const controller = new AbortController();
+    setLoadError(false);
     void (async () => {
       const items: TaskRecord[] = [];
       let cursor: string | null = null;
@@ -151,21 +165,27 @@ export function TaskPlanner({
           items:
             tab === "Upcoming"
               ? items.filter(
-                  ({ plannedDay }) => plannedDay && plannedDay > today.day,
+                  ({ plannedDay, status }) =>
+                    status === "OPEN" && plannedDay && plannedDay > today.day,
                 )
               : items,
         });
     })().catch(() => {
-      if (!controller.signal.aborted)
-        setNotice("Couldn’t load tasks. Try again.");
+      if (!controller.signal.aborted) setLoadError(true);
     });
     return () => controller.abort();
-  }, [owner, tab, refresh, today.day]);
+  }, [owner, tab, refresh, today.day, revision, completionKey]);
   const { priorities, anytime } = todayTasks(today);
   const matching = (items: TaskRecord[]) =>
     items.filter(({ title }) =>
       title.toLowerCase().includes(query.trim().toLowerCase()),
     );
+  const remoteMatches =
+    remote?.tab === tab
+      ? matching(
+          remote.items.filter(({ id }) => !pendingCompletions.includes(id)),
+        )
+      : undefined;
   const current =
     selected &&
     [...priorities, ...anytime, ...(remote?.items ?? [])].find(
@@ -175,16 +195,34 @@ export function TaskPlanner({
     current && selected && BigInt(current.version) > BigInt(selected.version)
       ? current
       : selected;
+  useEffect(() => {
+    if (focusDetails.current && details.current) {
+      focusDetails.current = false;
+      details.current.focus({ preventScroll: true });
+      if (window.matchMedia("(max-width: 620px)").matches)
+        details.current.scrollIntoView({ block: "start", inline: "nearest" });
+    }
+  }, [selected]);
   const resetSlot = () => {
     reservation.current = undefined;
     setSlot(undefined);
   };
   function choose(item: TaskRecord) {
+    if (busy) return;
+    if (item === selected) details.current?.focus();
+    else focusDetails.current = true;
     setSelected(item);
     setDate(item.plannedDay ?? today.day);
     resetSlot();
     setNotice("");
     setEstimate(String(item.estimatedMinutes ?? 30));
+  }
+  function complete(item: TaskRecord) {
+    onComplete(item);
+    if (item.id === selected?.id) {
+      setSelected(undefined);
+      resetSlot();
+    }
   }
   async function act(operation: () => Promise<void>) {
     if (busy) return;
@@ -292,7 +330,6 @@ export function TaskPlanner({
               onClick={() => {
                 setTab(value);
                 setQuery("");
-                setNotice("");
               }}
             >
               {value}
@@ -314,55 +351,60 @@ export function TaskPlanner({
             <h3>Priorities</h3>
             <TaskList
               items={matching(priorities)}
-              onComplete={onComplete}
+              onComplete={complete}
               onOpen={choose}
+              planning={busy}
             />
             <h3>Anytime today</h3>
             <TaskList
               items={matching(anytime)}
-              onComplete={onComplete}
+              onComplete={complete}
               onOpen={choose}
+              planning={busy}
             />
             {!priorities.length && !anytime.length && (
               <p className={styles.muted}>Nothing planned for today yet.</p>
             )}
           </>
-        ) : remote?.tab === tab ? (
-          <>
+        ) : remoteMatches ? (
+          remoteMatches.length ? (
             <TaskList
-              items={matching(remote.items)}
-              onComplete={(item) => {
-                onComplete(item);
-                setRemote({
-                  ...remote,
-                  items: remote.items.map((entry) =>
-                    entry.id === item.id
-                      ? { ...entry, status: "COMPLETED" }
-                      : entry,
-                  ),
-                });
-              }}
+              items={remoteMatches}
+              onComplete={complete}
               onOpen={choose}
+              planning={busy}
             />
-            {!matching(remote.items).length && <p>No matching tasks.</p>}
-          </>
-        ) : notice ? (
-          <button
-            type="button"
-            className={styles.quiet}
-            onClick={() => setRefresh((value) => value + 1)}
-          >
-            Retry tasks
-          </button>
+          ) : (
+            <p>
+              {query.trim()
+                ? "No matching tasks."
+                : "No " + tab.toLowerCase() + " tasks."}
+            </p>
+          )
         ) : (
-          <p role="status">Loading tasks…</p>
+          !loadError && <p role="status">Loading tasks…</p>
+        )}
+        {loadError && tab !== "Today" && (
+          <p role="alert">
+            Couldn’t load tasks.{" "}
+            <button
+              type="button"
+              className={styles.quiet}
+              onClick={() => setRefresh((value) => value + 1)}
+            >
+              Retry tasks
+            </button>
+          </p>
         )}
         <AddTask onAdd={onAdd} />
+        {syncStatus && <p role="status">{syncStatus}</p>}
       </section>
       <section className={styles.card + " " + styles.taskDetails}>
         {task ? (
           <>
-            <h3>{task.title}</h3>
+            <h3 ref={details} tabIndex={-1}>
+              {task.title}
+            </h3>
             <p className={styles.muted}>
               {task.plannedDay ? "Planned " + task.plannedDay : "Unplanned"}
               {task.dueAt &&

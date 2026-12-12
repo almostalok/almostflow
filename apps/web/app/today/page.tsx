@@ -26,6 +26,7 @@ import { Icon } from "../ui-icon";
 import {
   captureSavedEvent,
   workspaceAccountEvent,
+  workspaceMenuEvent,
   type CaptureRecord,
 } from "../workspace-dock";
 import { WorkspaceHeader } from "../workspace-header";
@@ -296,7 +297,15 @@ export default function Today() {
   const water = useWater(owner, today?.day, timezone);
   return (
     <main className={styles.shell}>
-      <WorkspaceHeader contentId="today-content" quiet />
+      <WorkspaceHeader contentId="today-content" quiet>
+        <button
+          className={styles.quiet}
+          type="button"
+          onClick={() => window.dispatchEvent(new Event(workspaceMenuEvent))}
+        >
+          <Icon name="search" size={17} /> Browse workspace
+        </button>
+      </WorkspaceHeader>
       <div id="today-content" tabIndex={-1} className={styles.skipContent}>
         <h1 className={styles.visuallyHidden}>Today</h1>
         <div className={styles.hero}>
@@ -459,9 +468,14 @@ export default function Today() {
                   <TaskPlanner
                     owner={owner}
                     today={current}
+                    revision={attempt}
+                    pendingCompletions={pending
+                      .filter((entry) => !entry.body && !entry.blocked)
+                      .map((entry) => entry.taskId)}
                     onChange={refresh}
                     onComplete={todo}
                     onAdd={add}
+                    syncStatus={status}
                   />
                 )}
                 {panel === "Habits" && (

@@ -63,7 +63,9 @@
   align-items: start;
 }
 .scroll {
+  position: relative;
   overflow: auto;
+  scroll-padding-inline-start: 6.25rem;
   border: 1px solid var(--af-line);
   border-radius: 0.72rem;
 }
@@ -92,6 +94,11 @@
   left: 0;
   z-index: 1;
   background: var(--af-panel);
+}
+@media (max-width: 620px) {
+  .timetable {
+    min-width: 59rem;
+  }
 }
 .timetable th button,
 .slot button {

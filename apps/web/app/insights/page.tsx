@@ -172,10 +172,12 @@ function ScreenTime({
   owner,
   days,
   week,
+  onSelectDay,
 }: {
   owner: string;
   days: string[];
   week: boolean;
+  onSelectDay: (day: string) => void;
 }) {
   const from = days[0],
     to = days.at(-1)!;
@@ -186,6 +188,7 @@ function ScreenTime({
   }>();
   const [attempt, setAttempt] = useState(0);
   const [notice, setNotice] = useState("");
+  const [imported, setImported] = useState("");
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [targetEdit, setTargetEdit] = useState(false);
@@ -232,6 +235,13 @@ function ScreenTime({
         method: "PUT",
         body: data,
       });
+      setImported(
+        (data.kind === "PHONE" ? "Phone" : "Laptop") +
+          " report imported for " +
+          data.day +
+          ".",
+      );
+      if (data.day < from || data.day > to) onSelectDay(data.day);
       setEditing(false);
       setAttempt((value) => value + 1);
     } catch {
@@ -330,6 +340,7 @@ function ScreenTime({
         className={ui.quiet}
         onClick={() => {
           setNotice("");
+          setImported("");
           setEditing(true);
         }}
       >
@@ -347,6 +358,7 @@ function ScreenTime({
           </button>
         </p>
       )}
+      {imported && <p role="status">{imported}</p>}
       {editing && (
         <PlannerDialog
           title="Import device report"
@@ -700,6 +712,7 @@ export default function Insights() {
               owner={profile.id}
               days={days}
               week={week}
+              onSelectDay={setDay}
             />
           )
         ) : profile === null ? (
