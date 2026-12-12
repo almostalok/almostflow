@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState, type ComponentRef } from "react";
 import {
   Pressable,
   ScrollView,
@@ -23,6 +23,7 @@ import { PlannerButton, PlannerCard, s } from "./PlannerUI";
 
 type Habit = HabitTimetable["items"][number];
 const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const cellWidth = 119;
 const date = (day: string) => new Date(day + "T00:00:00Z");
 const dateLabel = new Intl.DateTimeFormat(undefined, {
   weekday: "short",
@@ -151,6 +152,7 @@ export function MobileHabitPlanner({
   const [repeat, setRepeat] = useState<number[]>([1, 2, 3, 4, 5]);
   const [validation, setValidation] = useState("");
   const draftId = useRef<string | undefined>(undefined);
+  const timetable = useRef<ComponentRef<typeof ScrollView>>(null);
   const days = monthly
     ? monthCells(selected).filter((day): day is string => !!day)
     : calendarWeek(selected);
@@ -165,6 +167,14 @@ export function MobileHabitPlanner({
   );
   const max = Math.max(1, ...counts);
   const current = items.filter((item) => scheduled(item, selected));
+  const selectedColumn = days.indexOf(selected);
+  useEffect(() => {
+    if (!monthly)
+      timetable.current?.scrollTo({
+        x: Math.max(0, selectedColumn - 1) * cellWidth,
+        animated: false,
+      });
+  }, [monthly, selectedColumn]);
   function open(habit: Habit | "new") {
     setEditor(habit);
     setName("");
@@ -298,7 +308,12 @@ export function MobileHabitPlanner({
       )}
       {!monthly && (
         <ScrollView
+          ref={timetable}
           horizontal
+          contentOffset={{
+            x: Math.max(0, selectedColumn - 1) * cellWidth,
+            y: 0,
+          }}
           keyboardShouldPersistTaps="handled"
           showsHorizontalScrollIndicator
         >
@@ -434,7 +449,7 @@ const layout = StyleSheet.create({
   },
   time: { width: 52, padding: 5, paddingTop: 14 },
   cell: {
-    width: 119,
+    width: cellWidth,
     padding: 4,
     justifyContent: "center",
     borderLeftWidth: 1,

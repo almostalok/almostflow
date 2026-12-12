@@ -22,6 +22,7 @@ import {
   calendarDay,
   calendarInstant,
   calendarKinds,
+  calendarOverlaps,
   calendarSources,
   monthAt,
   monthCells,
@@ -53,7 +54,11 @@ type Mode = "Day" | "Week" | "Schedule";
 type Editor = { day: string; time: string; block?: Block };
 
 export function useMobileRead<T>(owner: string, path: string, refresh: number) {
-  const [value, setValue] = useState<{ path: string; data: T }>();
+  const [value, setValue] = useState<{
+    owner: string;
+    path: string;
+    data: T;
+  }>();
   const [error, setError] = useState<"offline" | "expired">();
   useEffect(() => {
     if (!path) return;
@@ -61,7 +66,7 @@ export function useMobileRead<T>(owner: string, path: string, refresh: number) {
     setError(undefined);
     void authenticated<T>(path, "GET", undefined, controller.signal, owner)
       .then((data) => {
-        if (!controller.signal.aborted) setValue({ path, data });
+        if (!controller.signal.aborted) setValue({ owner, path, data });
       })
       .catch((cause: unknown) => {
         if (!controller.signal.aborted)
@@ -74,7 +79,11 @@ export function useMobileRead<T>(owner: string, path: string, refresh: number) {
       });
     return () => controller.abort();
   }, [owner, path, refresh]);
-  return { data: value?.path === path ? value?.data : undefined, error };
+  return {
+    data:
+      value?.owner === owner && value.path === path ? value.data : undefined,
+    error,
+  };
 }
 
 export function MobileMonth({
@@ -159,16 +168,14 @@ function BlockEditor({
   owner,
   timezone,
   selection,
-  blocks,
   onClose,
   onSaved,
 }: {
   owner: string;
   timezone: string;
   selection: Editor;
-  blocks: Block[];
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (day?: string) => void;
 }) {
   const block = selection.block;
   const suggestedStart = selection.day + "T" + selection.time;
@@ -219,26 +226,35 @@ function BlockEditor({
       setNotice("Enter a title and valid start and end times.");
       return;
     }
-    const conflicts = blocks.filter(
-      (other) =>
-        (!block || blockKey(block) !== blockKey(other)) &&
-        from &&
-        to &&
-        other.startsAt < to &&
-        other.endsAt > from,
-    );
-    const marker = JSON.stringify([from, to, conflicts.map(blockKey)]);
-    if (!remove && conflicts.length && overlap.current !== marker) {
-      overlap.current = marker;
-      setNotice(
-        "Overlaps " +
-          conflicts.map((item) => item.title).join(", ") +
-          ". Save again to keep both.",
-      );
-      return;
-    }
     setBusy(true);
+    setNotice("");
     try {
+      if (!remove && from && to) {
+        const conflicts = await calendarOverlaps(
+          from,
+          to,
+          timezone,
+          block,
+          (query) =>
+            authenticated(
+              "/events?" + query,
+              "GET",
+              undefined,
+              undefined,
+              owner,
+            ),
+        );
+        const marker = JSON.stringify([from, to, [...conflicts]]);
+        if (conflicts.size && overlap.current !== marker) {
+          overlap.current = marker;
+          setNotice(
+            "Overlaps " +
+              [...conflicts.values()].join(", ") +
+              ". Save again to keep both.",
+          );
+          return;
+        }
+      }
       const body = {
         title: title.trim(),
         startsAt: from,
@@ -264,7 +280,9 @@ function BlockEditor({
         owner,
         block ? { "If-Match": '"' + block.version + '"' } : undefined,
       );
-      onSaved();
+      onSaved(
+        remove || !from ? undefined : calendarDay(new Date(from), timezone),
+      );
     } catch (error) {
       setNotice(
         error instanceof IdentityError && error.status === 409
@@ -276,7 +294,12 @@ function BlockEditor({
     }
   }
   return (
-    <PlannerModal title={block ? "Edit block" : "Add block"} onClose={onClose}>
+    <PlannerModal
+      title={block ? "Edit block" : "Add block"}
+      onClose={() => {
+        if (!busy) onClose();
+      }}
+    >
       {notice && (
         <Text style={s.error} accessibilityLiveRegion="polite">
           {notice}
@@ -670,6 +693,7 @@ export function MobileCalendar({
                               }
                               style={[
                                 grid.event,
+                                end - start < 48 && grid.compact,
                                 block.kind === "MEETING" && s.meeting,
                                 block.kind === "APPOINTMENT" && s.appointment,
                                 {
@@ -686,9 +710,11 @@ export function MobileCalendar({
                               <Text style={s.text} numberOfLines={1}>
                                 {block.title}
                               </Text>
-                              <Text style={s.muted} numberOfLines={1}>
-                                {localTime(block.startsAt, timezone)}
-                              </Text>
+                              {end - start >= 48 && (
+                                <Text style={s.muted} numberOfLines={1}>
+                                  {localTime(block.startsAt, timezone)}
+                                </Text>
+                              )}
                             </Pressable>
                           ),
                         )}
@@ -706,9 +732,9 @@ export function MobileCalendar({
           owner={owner}
           timezone={timezone}
           selection={editor}
-          blocks={week.data?.days.flatMap(({ items }) => items) ?? []}
           onClose={() => setEditor(undefined)}
-          onSaved={() => {
+          onSaved={(savedDay) => {
+            if (savedDay) select(savedDay);
             setEditor(undefined);
             setRefresh(refresh + 1);
             onChanged();
@@ -751,6 +777,7 @@ const grid = StyleSheet.create({
     borderRadius: 5,
     overflow: "hidden",
   },
+  compact: { justifyContent: "center" },
   now: {
     position: "absolute",
     width: "100%",

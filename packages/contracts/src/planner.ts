@@ -1,5 +1,7 @@
 import type {
+  CalendarDayRecord,
   CalendarEventRecord,
+  CalendarRangeRecord,
   TaskRecord,
   TodayRecord,
 } from "./execution.js";
@@ -76,6 +78,43 @@ export function monthAt(day: string, offset = 0) {
   const value = new Date(day.slice(0, 7) + "-01T00:00:00Z");
   value.setUTCMonth(value.getUTCMonth() + offset);
   return value.toISOString().slice(0, 10);
+}
+
+export async function calendarOverlaps(
+  startsAt: string,
+  endsAt: string,
+  timezone: string,
+  edited: CalendarEventRecord | undefined,
+  read: (query: string) => Promise<CalendarDayRecord | CalendarRangeRecord>,
+) {
+  const startDay = calendarDay(new Date(startsAt), timezone);
+  const endDay = calendarDay(new Date(Date.parse(endsAt) - 1), timezone);
+  const editedKey = edited && blockKey(edited);
+  const conflicts = new Map<string, string>();
+  const lastMonth = monthAt(endDay);
+  for (
+    let month = monthAt(startDay);
+    month <= lastMonth;
+    month = monthAt(month, 1)
+  ) {
+    const schedule = await read(
+      startDay === endDay ? "day=" + startDay : "monthOf=" + month,
+    );
+    for (const { items } of "days" in schedule ? schedule.days : [schedule]) {
+      for (const block of items) {
+        const key = blockKey(block);
+        if (
+          key !== editedKey &&
+          block.startsAt < endsAt &&
+          block.endsAt > startsAt
+        ) {
+          conflicts.set(key, block.title);
+        }
+      }
+    }
+    if (conflicts.size || month === lastMonth) break;
+  }
+  return conflicts;
 }
 
 export function monthCells(day: string) {

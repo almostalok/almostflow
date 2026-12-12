@@ -1,7 +1,6 @@
 "use client";
 import type {
   CalendarEventRecord as Block,
-  CalendarDayRecord as Schedule,
   ExecutionPage,
   TaskRecord,
 } from "@almostflow/contracts/execution";
@@ -11,6 +10,7 @@ import {
   blockKey,
   calendarSources,
   calendarKinds,
+  calendarOverlaps,
 } from "@almostflow/contracts/planner";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "../identity-api";
@@ -38,7 +38,7 @@ export async function taskOptions(owner: string, signal: AbortSignal) {
 
 export function CalendarEditor({
   owner,
-  schedule,
+  timezone,
   tasks,
   onSaved,
   initialBlock,
@@ -46,28 +46,30 @@ export function CalendarEditor({
   onClose,
 }: {
   owner: string;
-  schedule: Schedule;
+  timezone: string;
   tasks: TaskOption[];
-  onSaved: (message: string) => void;
+  onSaved: (message: string, selectedDay?: string) => void;
   initialBlock?: Block;
   initialStart: string;
   onClose: () => void;
 }) {
   const [editing, setEditing] = useState<Block | null>(initialBlock ?? null);
   const [pendingRemoval, setPendingRemoval] = useState<Block | null>(null);
-  const [draftId, setDraftId] = useState<string>();
+  const draft = useRef<{ fingerprint: string; id: string }>(undefined);
   const [frequency, setFrequency] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const overlapConfirmation = useRef("");
+  const overlapRequest = useRef<AbortController>(undefined);
   const editorHeading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (editing) editorHeading.current?.focus();
   }, [editing]);
+  useEffect(() => () => overlapRequest.current?.abort(), []);
   const label = new Intl.DateTimeFormat(undefined, {
     dateStyle: "medium",
     timeStyle: "short",
-    timeZone: schedule.timezone,
+    timeZone: timezone,
   });
   const titles = new Map(tasks.map(({ id, title }) => [id, title]));
 
@@ -82,6 +84,7 @@ export function CalendarEditor({
     method: "POST" | "PATCH" | "DELETE",
     body?: object,
     wholeSeries = false,
+    selectedDay?: string,
   ) {
     setBusy(true);
     setError("");
@@ -121,7 +124,7 @@ export function CalendarEditor({
         );
         return;
       }
-      if (method !== "DELETE") onSaved("Time block saved.");
+      if (method !== "DELETE") onSaved("Time block saved.", selectedDay);
       else if (wholeSeries) onSaved("Series deleted.");
       else if (occurrence) onSaved("Occurrence cancelled.");
       else onSaved("Time block deleted.");
@@ -132,8 +135,9 @@ export function CalendarEditor({
     }
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
     const form = new FormData(event.currentTarget);
     const title = String(form.get("title") ?? "").trim();
     const start = String(form.get("startsAt") ?? "");
@@ -142,12 +146,9 @@ export function CalendarEditor({
     const source = form.get("source");
     const kind = form.get("kind");
     const toInstant = (value: string, existing?: string) => {
-      if (
-        existing &&
-        calendarDateTime(new Date(existing), schedule.timezone) === value
-      )
+      if (existing && calendarDateTime(new Date(existing), timezone) === value)
         return existing;
-      return calendarInstant(value, schedule.timezone);
+      return calendarInstant(value, timezone);
     };
     const startsAt = toInstant(start, editing?.startsAt);
     const endsAt = toInstant(end, editing?.endsAt);
@@ -169,56 +170,74 @@ export function CalendarEditor({
       setError("A recurring block can last up to 24 hours.");
       return;
     }
-    const conflicts = schedule.items.filter(
-      (block) =>
-        (!editing || blockKey(block) !== blockKey(editing)) &&
-        block.startsAt < endsAt &&
-        block.endsAt > startsAt,
-    );
-    const fingerprint = JSON.stringify([
-      startsAt,
-      endsAt,
-      conflicts.map(blockKey),
-    ]);
-    if (conflicts.length && overlapConfirmation.current !== fingerprint) {
-      overlapConfirmation.current = fingerprint;
-      setError(
-        "Overlaps " +
-          conflicts.map(({ title }) => title).join(", ") +
-          ". Save again to keep both blocks.",
-      );
-      return;
-    }
-    if (editing) {
-      const changes = { title, taskId, startsAt, endsAt, source, kind };
-      if (taskId === editing.taskId && taskId && !titles.has(taskId))
-        void mutate(editing, "PATCH", {
-          title,
-          startsAt,
-          endsAt,
-          source,
-          kind,
-        });
-      else void mutate(editing, "PATCH", changes);
-      return;
-    }
-    const id = draftId ?? crypto.randomUUID();
-    setDraftId(id);
     const until = String(form.get("repeatUntil") ?? "") || null;
     if (frequency && until && until < start.slice(0, 10)) {
       setError("The last date must be on or after the first start date.");
       return;
     }
-    void mutate(null, "POST", {
-      id,
-      title,
-      taskId,
-      startsAt,
-      endsAt,
-      source,
-      kind,
-      ...(frequency && { repeat: { frequency, until } }),
-    });
+    setBusy(true);
+    setError("");
+    const controller = new AbortController();
+    overlapRequest.current = controller;
+    try {
+      const conflicts = await calendarOverlaps(
+        startsAt,
+        endsAt,
+        timezone,
+        editing ?? undefined,
+        (query) =>
+          plannerRequest(owner, "/events?" + query, {
+            signal: controller.signal,
+          }),
+      );
+      if (controller.signal.aborted) return;
+      const fingerprint = JSON.stringify([startsAt, endsAt, [...conflicts]]);
+      if (conflicts.size && overlapConfirmation.current !== fingerprint) {
+        overlapConfirmation.current = fingerprint;
+        setError(
+          "Overlaps " +
+            [...conflicts.values()].join(", ") +
+            ". Save again to keep both blocks.",
+        );
+        return;
+      }
+      const changes = { title, startsAt, endsAt, source, kind };
+      if (editing) {
+        await mutate(
+          editing,
+          "PATCH",
+          taskId === editing.taskId && taskId && !titles.has(taskId)
+            ? changes
+            : { ...changes, taskId },
+          false,
+          start.slice(0, 10),
+        );
+        return;
+      }
+      const body = {
+        ...changes,
+        taskId,
+        ...(frequency && { repeat: { frequency, until } }),
+      };
+      const bodyFingerprint = JSON.stringify(body);
+      if (draft.current?.fingerprint !== bodyFingerprint)
+        draft.current = {
+          fingerprint: bodyFingerprint,
+          id: crypto.randomUUID(),
+        };
+      await mutate(
+        null,
+        "POST",
+        { id: draft.current.id, ...body },
+        false,
+        start.slice(0, 10),
+      );
+    } catch {
+      if (!controller.signal.aborted)
+        setError("Couldn’t check for overlapping blocks. Try again.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -395,10 +414,7 @@ export function CalendarEditor({
             disabled={busy}
             defaultValue={
               editing
-                ? calendarDateTime(
-                    new Date(editing.startsAt),
-                    schedule.timezone,
-                  )
+                ? calendarDateTime(new Date(editing.startsAt), timezone)
                 : initialStart
             }
           />
@@ -412,16 +428,13 @@ export function CalendarEditor({
             disabled={busy}
             defaultValue={
               editing
-                ? calendarDateTime(new Date(editing.endsAt), schedule.timezone)
+                ? calendarDateTime(new Date(editing.endsAt), timezone)
                 : (() => {
-                    const start = calendarInstant(
-                      initialStart,
-                      schedule.timezone,
-                    );
+                    const start = calendarInstant(initialStart, timezone);
                     return start
                       ? calendarDateTime(
                           new Date(Date.parse(start) + 30 * 60_000),
-                          schedule.timezone,
+                          timezone,
                         )
                       : "";
                   })()

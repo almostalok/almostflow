@@ -26,7 +26,7 @@ import styles from "../planner.module.css";
 import calendar from "./calendar.module.css";
 
 type Mode = "Day" | "Week" | "Schedule";
-type Editor = { day: string; start: string; block?: Block };
+type Editor = { start: string; block?: Block };
 const hours = Array.from({ length: 24 }, (_, hour) =>
   String(hour).padStart(2, "0"),
 );
@@ -59,13 +59,14 @@ export function BlockTime({
 }) {
   const from = calendarDateTime(new Date(block.startsAt), timezone);
   const to = calendarDateTime(new Date(block.endsAt), timezone);
+  const nextDay = to.slice(0, 10) !== from.slice(0, 10);
   return (
     <>
       <time dateTime={block.startsAt}>{from.slice(11)}</time>
       {"–"}
       <time dateTime={block.endsAt}>
+        {nextDay ? dayLabel.format(date(to.slice(0, 10))) + " " : ""}
         {to.slice(11)}
-        {to.slice(0, 10) !== from.slice(0, 10) && " · next day"}
       </time>
     </>
   );
@@ -78,6 +79,7 @@ function ScrollGrid({
   timezone,
   onOpen,
   onAdd,
+  onSelectDay,
 }: {
   days: CalendarDayRecord[];
   selected: string;
@@ -85,6 +87,7 @@ function ScrollGrid({
   timezone: string;
   onOpen: (day: string, block: Block) => void;
   onAdd: (day: string, time: string) => void;
+  onSelectDay?: (day: string) => void;
 }) {
   const viewport = useRef<HTMLDivElement>(null);
   const [now, setNow] = useState(Date.now);
@@ -134,11 +137,22 @@ function ScrollGrid({
             aria-label={dayLabel.format(date(day))}
           >
             <header className={calendar.gridHeading}>
-              {shortLabel.format(date(day))}
+              {onSelectDay ? (
+                <button
+                  type="button"
+                  aria-label={shortLabel.format(date(day)) + ", open day view"}
+                  aria-current={day === today ? "date" : undefined}
+                  onClick={() => onSelectDay(day)}
+                >
+                  {shortLabel.format(date(day))}
+                </button>
+              ) : (
+                shortLabel.format(date(day))
+              )}
             </header>
             <div className={calendar.gridDay}>
               {hours.map((hour) => (
-                <div key={hour} className={calendar.slots}>
+                <div key={hour} className={calendar.slots} aria-hidden="true">
                   {["00", "30"].map((minute) => (
                     <button
                       key={minute}
@@ -147,6 +161,7 @@ function ScrollGrid({
                       aria-label={
                         "Add block " + day + " " + hour + ":" + minute
                       }
+                      onMouseDown={(event) => event.preventDefault()}
                       onClick={() => onAdd(day, hour + ":" + minute)}
                     />
                   ))}
@@ -165,6 +180,7 @@ function ScrollGrid({
                     type="button"
                     className={calendar.event}
                     data-kind={block.kind}
+                    data-compact={end - start < 55}
                     key={blockKey(block)}
                     style={{
                       top: (start / 1440) * 100 + "%",
@@ -273,13 +289,6 @@ export function CalendarView({
     : [];
   const selectedVisible =
     mode === "Day" ? days.filter(({ day }) => day === selected) : days;
-  const editingDay =
-    editor &&
-    (week?.days.find(({ day }) => day === editor.day) ?? {
-      day: editor.day,
-      timezone,
-      items: [],
-    });
   function select(day: string) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < "0001-01-01") return;
     setSelected(day);
@@ -288,7 +297,7 @@ export function CalendarView({
   }
   function open(day: string, time: string, block?: Block) {
     setEditorError(false);
-    setEditor({ day, start: day + "T" + time, block });
+    setEditor({ start: day + "T" + time, block });
   }
 
   return (
@@ -470,11 +479,19 @@ export function CalendarView({
               timezone={timezone}
               onOpen={(day, block) => open(day, "09:00", block)}
               onAdd={open}
+              onSelectDay={
+                mode === "Week"
+                  ? (day) => {
+                      select(day);
+                      setMode("Day");
+                    }
+                  : undefined
+              }
             />
           )}
         </div>
       </div>
-      {editor && editingDay && (
+      {editor && (
         <PlannerDialog
           title={editor.block ? editor.block.title : "New time block"}
           wide={false}
@@ -490,23 +507,13 @@ export function CalendarView({
               <p className={styles.muted}>Times in {timezone}</p>
               <CalendarEditor
                 owner={owner}
-                schedule={{
-                  ...editingDay,
-                  items:
-                    week?.days
-                      .flatMap(({ items }) => items)
-                      .filter(
-                        (block, index, all) =>
-                          all.findIndex(
-                            (entry) => blockKey(entry) === blockKey(block),
-                          ) === index,
-                      ) ?? [],
-                }}
+                timezone={timezone}
                 tasks={tasks ?? []}
                 initialBlock={editor.block}
                 initialStart={editor.start}
                 onClose={() => setEditor(undefined)}
-                onSaved={(message) => {
+                onSaved={(message, savedDay) => {
+                  if (savedDay) select(savedDay);
                   setNotice(message);
                   setEditor(undefined);
                   setAttempt(attempt + 1);
