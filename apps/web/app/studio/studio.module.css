@@ -251,3 +251,106 @@
   border-radius: 1.45rem;
   box-shadow: var(--shadow);
 }
+
+.content .banner {
+  background:
+    radial-gradient(ellipse at 92% 120%, #b7e4da, transparent 58%), var(--glass);
+  border: 1px solid #ffffffb5;
+  padding: clamp(1.15rem, 2.45vw, 2.55rem);
+  box-shadow: var(--glass-shadow);
+}
+.content .banner h2 {
+  font: 400 clamp(2rem, 3.6vw, 3.8rem)/1.05 var(--editorial);
+  letter-spacing: -0.03em;
+  max-width: 34ch;
+}
+.content .banner small {
+  font-weight: 560;
+  display: inline-block;
+  background: white;
+  padding: 0.4rem 0.75rem;
+  border-radius: 2rem;
+}
+.content .stats {
+  border: none;
+  background: var(--sun);
+  color: #111820;
+  min-width: min(100%, 13rem);
+  box-sizing: border-box;
+  border-radius: 1.3rem;
+}
+.content .stats strong {
+  font-size: 2.15rem;
+  letter-spacing: -0.055em;
+  font-weight: 550;
+}
+.content .stats progress {
+  accent-color: #101820;
+}
+.content .tabs {
+  background: #ffffff92;
+  border-radius: 1.65rem;
+  padding: 0.24rem;
+  gap: 0.15rem;
+  width: fit-content;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.content .tabs button[aria-pressed] {
+  border: 0;
+  background: transparent;
+  color: #112331;
+  border-radius: 2rem;
+  font-weight: 530;
+  box-shadow: none;
+}
+.content .tabs button[aria-pressed]:hover {
+  background: white;
+}
+.content .tabs button[aria-pressed="true"] {
+  background: #101820;
+  color: white;
+}
+.content .row {
+  background: #ffffffa3;
+  border: 1px solid #ffffffa8;
+  border-radius: 1.1rem;
+  padding: 0.7rem 1rem;
+}
+.editor .output {
+  background: #ffffffbe;
+  border: 1px solid white;
+  border-radius: 1.25rem;
+}
+
+.content .tabs.tabs button[aria-pressed="true"]:not(:disabled) {
+  background: #101820;
+  color: white;
+}
+@media (max-width: 550px) {
+  .content .tabs {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.studioHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.studioHeading a {
+  border-radius: 2rem;
+  padding: 0.67rem 0.9rem;
+  background: #ffffffaa;
+  color: var(--af-text);
+  text-decoration: none;
+  font-size: 0.85rem;
+  font-weight: 520;
+}
+.studioHeading a:hover {
+  background: white;
+}

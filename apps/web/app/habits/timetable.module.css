@@ -389,3 +389,93 @@ button[aria-pressed="true"] .bar {
   box-shadow: var(--glass-shadow);
   border-color: #ffffff85;
 }
+
+.planner .toolbar {
+  gap: 0.8rem;
+  justify-content: space-between;
+  align-items: center;
+}
+.planner .period {
+  margin: 0;
+  border: none;
+  background: #ffffff83;
+  gap: 0.4rem;
+  padding: 0.24rem 0.85rem 0.24rem 0.24rem;
+  border-radius: 2rem;
+  flex-wrap: wrap;
+}
+.period strong {
+  font-weight: 580;
+  font-size: 0.91rem;
+}
+.planner .add {
+  margin: 0;
+  border-radius: 2rem;
+}
+.planner .timetable {
+  background: #ffffff90;
+}
+.planner .timetable td {
+  background: #ffffff51;
+}
+.planner .timetable th {
+  background: #f6fbff;
+}
+.planner .timetable td[data-selected="true"] {
+  background: color-mix(in srgb, var(--sun) 12%, #ffffffa6);
+}
+.planner .slot {
+  padding: 0.42rem;
+  border-radius: 0.92rem;
+  border: 1px solid #b9d3e5;
+  background: #ffffffeb;
+}
+.planner .slot:has(input:checked) {
+  background: #cbf5df;
+  border-color: #86d4aa;
+}
+.planner .history h3 {
+  font: 400 2rem/1.05 var(--editorial);
+  letter-spacing: -0.03em;
+}
+.planner .history h4 {
+  font-size: 1rem;
+  font-weight: 590;
+}
+.planner .monthGrid button[aria-pressed] {
+  border-radius: 0.95rem;
+  border: 1px solid #ffffff98;
+  background: #ffffffc9;
+}
+.planner .monthGrid button[aria-pressed="true"] {
+  background: var(--sun);
+  color: #101820;
+}
+.editor fieldset {
+  background: #ffffff87;
+  border: 1px solid white;
+  border-radius: 1.3rem;
+  padding: 0.8rem;
+}
+.editor .weekdays label {
+  background: white;
+  border-radius: 1.2rem;
+  padding: 0.5rem 0.8rem;
+}
+.editor .weekdays label:has(input:checked) {
+  background: #cbf5df;
+}
+@media (max-width: 700px) {
+  .planner .period {
+    order: 3;
+    justify-content: center;
+    flex: 1 0 90%;
+    padding-inline: 0.22rem;
+  }
+  .planner .period strong {
+    font-size: 0.78rem;
+  }
+  .planner .toolbar {
+    gap: 0.6rem;
+  }
+}

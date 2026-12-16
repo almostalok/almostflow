@@ -596,22 +596,23 @@ export default function Goals() {
 
   return (
     <main className={ui.shell}>
-      <WorkspaceHeader quiet>
-        {view.status === "ready" && (
-          <button
-            type="button"
-            className={ui.coral}
-            onClick={(event) => {
-              event.currentTarget.focus({ preventScroll: true });
-              setCreating(true);
-            }}
-          >
-            <Icon name="add" size={19} /> New goal
-          </button>
-        )}
-      </WorkspaceHeader>
+      <WorkspaceHeader quiet />
       <div className={ui.content} id="workspace-content" tabIndex={-1}>
-        <h1 className={ui.pageTitle}>Goals</h1>
+        <div className={goalsUi.goalHeading}>
+          <h1 className={ui.pageTitle}>Goals</h1>
+          {view.status === "ready" && (
+            <button
+              type="button"
+              className={ui.coral}
+              onClick={(event) => {
+                event.currentTarget.focus({ preventScroll: true });
+                setCreating(true);
+              }}
+            >
+              <Icon name="add" size={19} /> New goal
+            </button>
+          )}
+        </div>
         <div
           className={ui.segmented + " " + goalsUi.tabs}
           role="group"

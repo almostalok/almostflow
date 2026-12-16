@@ -949,3 +949,21 @@
 .shell .pageTitle + * {
   clear: both;
 }
+
+.dialog[open] .dialogHeader {
+  background: #f5fbff;
+  border-bottom: 1px solid #ffffffbf;
+}
+.dialog[open] .dialogHeader h2 {
+  font: 400 clamp(1.9rem, 3.5vw, 3rem)/1.12 var(--editorial);
+  letter-spacing: -0.025em;
+}
+.dialog[open] .dialogHeader button {
+  border-radius: 2rem;
+  background: white;
+  color: #17283a;
+}
+.dialog[open] .dialogDock {
+  background: #ffffffbf;
+  padding-bottom: env(safe-area-inset-bottom);
+}

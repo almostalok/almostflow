@@ -469,11 +469,12 @@ export default function Studio() {
   );
   return (
     <main className={ui.shell}>
-      <WorkspaceHeader>
-        <Link href="/plan">Plan tomorrow</Link>
-      </WorkspaceHeader>
+      <WorkspaceHeader />
       <div id="workspace-content" tabIndex={-1} className={s.content}>
-        <h1>Creator Studio</h1>
+        <div className={s.studioHeading}>
+          <h1>Creator Studio</h1>
+          <Link href="/plan">Plan tomorrow</Link>
+        </div>
         {!editing && error && <p role="alert">{error}</p>}
         {account === null ? (
           <p>
