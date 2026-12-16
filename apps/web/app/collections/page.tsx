@@ -144,7 +144,10 @@ function CollectionsWorkspace({
                     type="button"
                     disabled={busy}
                     aria-pressed={collection.id === current?.id}
-                    aria-label={"View " + collection.title}
+                    aria-label={
+                      (collection.id === current?.id ? "Viewing " : "View ") +
+                      collection.title
+                    }
                     onClick={() => {
                       if (collection.id !== current?.id) open(collection.id);
                     }}

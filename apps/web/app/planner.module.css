@@ -854,3 +854,46 @@
   background: var(--af-alert);
   color: var(--af-accent-text);
 }
+
+.waterForm label.inline {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.25rem;
+}
+.waterForm label.inline:has(input:checked) {
+  color: var(--af-accent-text);
+}
+.waterForm label.inline input {
+  margin: 0;
+}
+.dialog .quiet[role="switch"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font: 520 0.82rem var(--mono);
+  border-color: var(--af-control-line);
+}
+.dialog .quiet[role="switch"]::before {
+  content: "";
+  width: 1.82rem;
+  height: 1rem;
+  border-radius: 1rem;
+  background:
+    radial-gradient(circle at 0.5rem center, #fff 0.33rem, transparent 0.37rem),
+    #575b5f;
+}
+.dialog .quiet[role="switch"][aria-checked="true"] {
+  color: var(--af-accent-text);
+  background: var(--af-alert);
+  border-color: #98522f;
+}
+.dialog .quiet[role="switch"][aria-checked="true"]::before {
+  background:
+    radial-gradient(
+      circle at 1.32rem center,
+      #28180f 0.33rem,
+      transparent 0.37rem
+    ),
+    var(--af-coral);
+}

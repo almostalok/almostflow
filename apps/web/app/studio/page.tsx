@@ -722,6 +722,7 @@ export default function Studio() {
             )}
             {editing && (
               <PlannerDialog
+                wide={editing.payload.kind === "idea"}
                 title={labels[editing.payload.kind]}
                 onClose={() => {
                   if (!busy) {

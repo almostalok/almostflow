@@ -340,3 +340,14 @@ button[aria-pressed="true"] .bar {
 .slot:hover {
   background: #ffffff05;
 }
+
+.timetable th button {
+  min-height: 2.2rem;
+  width: 100%;
+}
+.timetable th button:hover {
+  background: var(--af-raised);
+}
+.slot button {
+  min-height: 1.75rem;
+}

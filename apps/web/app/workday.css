@@ -298,3 +298,101 @@ body main[class] :is(input[type="checkbox"], input[type="radio"]) {
 body dialog[open]:not([data-wide="true"]) {
   border-radius: 0.45rem;
 }
+
+body
+  main
+  :where(
+    button,
+    textarea,
+    select,
+    input:not([type="radio"], [type="checkbox"])
+  ) {
+  background-color: var(--af-field);
+  color: var(--af-text);
+  border: 1px solid var(--af-control-line);
+}
+body main :where(button:enabled):active {
+  transition-duration: 0ms;
+}
+body main details > summary:focus-visible,
+body main [role="switch"]:focus-visible {
+  outline: 2px solid var(--af-focus);
+  outline-offset: 2px;
+}
+body main summary::marker {
+  color: var(--af-muted);
+  font-size: 0.8em;
+}
+body main details[open] > summary::marker,
+body main details > summary:hover {
+  color: var(--af-accent-text);
+}
+body main input[type="checkbox"]:enabled {
+  cursor: pointer;
+}
+body main :where(progress) {
+  accent-color: var(--af-coral);
+}
+body main input[type="search"]::-webkit-search-cancel-button {
+  cursor: pointer;
+}
+@media (forced-colors: none) {
+  body main :where(input[type="checkbox"]) {
+    width: 1.1rem;
+    height: 1.1rem;
+    vertical-align: middle;
+    margin: 0.1rem 0.35rem 0.1rem 0;
+  }
+}
+
+@media (forced-colors: none) {
+  body
+    main
+    :where(form label, dialog label, details label)
+    > input[type="checkbox"]:not([class]) {
+    appearance: none;
+    display: inline-grid;
+    place-items: center;
+    box-sizing: border-box;
+    flex: none;
+    border: 1px solid #838a90;
+    background-color: var(--af-field);
+    border-radius: 4px;
+    width: 1.1rem;
+    height: 1.1rem;
+    padding: 0;
+    vertical-align: middle;
+  }
+  body
+    main
+    :where(form label, dialog label, details label)
+    > input[type="checkbox"]:not([class]):enabled:hover {
+    border-color: #ff9f69;
+    box-shadow: 0 0 0 3px #ff8c461c;
+  }
+  body
+    main
+    :where(form label, dialog label, details label)
+    > input[type="checkbox"]:not([class]):checked {
+    background: var(--af-coral);
+    border-color: var(--af-coral);
+  }
+  body
+    main
+    :where(form label, dialog label, details label)
+    > input[type="checkbox"]:not([class]):checked::before {
+    content: "";
+    display: block;
+    width: 0.52rem;
+    height: 0.24rem;
+    border: solid #21170f;
+    border-width: 0 0 2px 2px;
+    transform: translateY(-1px) rotate(-45deg);
+  }
+  body
+    main
+    :where(form label, dialog label, details label)
+    > input[type="checkbox"]:not([class]):disabled {
+    opacity: 0.58;
+  }
+}

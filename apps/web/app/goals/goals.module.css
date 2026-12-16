@@ -140,3 +140,71 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.parent {
+  min-height: 2.2rem;
+  color: var(--af-accent-text);
+  font-size: 0.91rem;
+}
+.detail button:not([class]),
+.detail details button:not([class]) {
+  min-height: 2.45rem;
+  background: var(--af-raised);
+  border: 1px solid #464b50;
+  padding: 0.45rem 0.7rem;
+  color: var(--af-text);
+  font-size: 0.85rem;
+  font-weight: 550;
+}
+.detail button:not([class]):enabled:hover {
+  background: #313539;
+  border-color: #797f83;
+}
+.detail summary {
+  min-height: 2.3rem;
+  align-content: center;
+  font-size: 0.9rem;
+}
+.detail .milestones {
+  border-radius: 6px;
+}
+.detail :is(select, input:not([type="checkbox"]), textarea) {
+  max-width: 100%;
+  box-sizing: border-box;
+  background-color: var(--af-field);
+  color: var(--af-text);
+  border: 1px solid var(--af-control-line);
+  padding: 0.55rem 0.75rem;
+  min-height: 2.6rem;
+}
+
+.list button small {
+  display: block;
+  margin: 0.45rem 0;
+  color: var(--af-muted);
+  font: 450 0.76rem var(--mono);
+}
+.list strong {
+  font-size: clamp(1rem, 1.48vw, 1.18rem);
+}
+.detail h2 {
+  font-size: clamp(1.55rem, 2.36vw, 2rem);
+}
+.list progress,
+.detail progress {
+  height: 0.36rem;
+  border: 0;
+  border-radius: 4px;
+  appearance: none;
+  overflow: hidden;
+  background: var(--af-track);
+}
+:is(.list, .detail) progress::-webkit-progress-bar {
+  background: var(--af-track);
+}
+:is(.list, .detail) progress::-webkit-progress-value {
+  background: var(--af-coral);
+}
+:is(.list, .detail) progress::-moz-progress-bar {
+  background: var(--af-coral);
+}

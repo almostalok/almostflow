@@ -112,8 +112,14 @@ function ScrollGrid({
     const selectedCell = el?.querySelector<HTMLElement>(
       '[data-day="' + selected + '"]',
     );
-    if (el && selectedCell)
+    if (!el || !selectedCell) return;
+    const align = () => {
       el.scrollLeft = Math.max(0, selectedCell.offsetLeft - 60);
+    };
+    align();
+    const observer = new ResizeObserver(align);
+    observer.observe(el);
+    return () => observer.disconnect();
   }, [columns, selected]);
   return (
     <div

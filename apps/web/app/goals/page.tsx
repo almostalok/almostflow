@@ -355,6 +355,7 @@ function Details({
               <p className={styles.muted}>
                 <time dateTime={selected.targetDate}>
                   {new Intl.DateTimeFormat("en-GB", {
+                    day: "numeric",
                     month: "long",
                     year: "numeric",
                     timeZone: "UTC",

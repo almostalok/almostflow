@@ -267,3 +267,37 @@
   color: var(--af-accent-text);
   border-color: #9e532f;
 }
+
+@media (max-width: 740px) {
+  .header:has(> nav) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.6rem;
+    padding-top: 0.9rem;
+  }
+  .header > nav.controls {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 0.35rem;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: thin;
+    padding-block: 0.18rem 0.32rem;
+    scroll-padding-inline: 0.3rem;
+  }
+  .shell .header > nav.controls a {
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    box-sizing: border-box;
+    min-height: 2.35rem;
+    background: var(--af-panel);
+    border: 1px solid var(--af-line);
+    border-radius: 4px;
+    padding: 0.45rem 0.7rem;
+    font: 520 0.815rem var(--af-font);
+  }
+  .header > nav.controls a:focus-visible {
+    outline-offset: -2px;
+  }
+}

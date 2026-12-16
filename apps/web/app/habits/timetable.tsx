@@ -273,8 +273,17 @@ export function HabitPlanner({
       'thead [data-selected="true"]',
     );
     const timeColumn = viewport?.querySelector<HTMLElement>("thead th");
-    if (viewport && heading && timeColumn)
-      viewport.scrollLeft = heading.offsetLeft - timeColumn.offsetWidth;
+    if (!viewport || !heading || !timeColumn) return;
+    const align = () => {
+      viewport.scrollLeft = Math.max(
+        0,
+        heading.offsetLeft - timeColumn.offsetWidth,
+      );
+    };
+    align();
+    const observer = new ResizeObserver(align);
+    observer.observe(viewport);
+    return () => observer.disconnect();
   }, [loaded, month, selected]);
 
   async function save(event: FormEvent<HTMLFormElement>) {
