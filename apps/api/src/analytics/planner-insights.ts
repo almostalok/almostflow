@@ -14,6 +14,7 @@ import {
 import type { IncomingMessage } from "node:http";
 import type { Pool } from "pg";
 import {
+  studioWriteSchema,
   screenKindSchema,
   screenUploadSchema,
   weeklyResetSchema,
@@ -46,6 +47,50 @@ export class PlannerInsightsController {
     @Inject(DATABASE_POOL) private readonly pool: Pool,
   ) {
     this.auth = new AuthenticatedRequests(config, store);
+  }
+
+  @Get("studio")
+  @Header("Cache-Control", "no-store")
+  async studio(
+    @Req() request: IncomingMessage,
+    @Query("scope") scope?: string,
+  ) {
+    const { user } = await this.auth.authenticated(request);
+    requireExpectedOwner(request, user.id);
+    const { rows } = await this.pool.query(
+      `SELECT id,version,payload FROM "StudioEntry" WHERE "userId"=$1 AND (NOT $2::boolean OR payload->>'kind' IN ('mission','reminder')) ORDER BY id`,
+      [user.id, scope === "reminders"],
+    );
+    return { data: rows };
+  }
+
+  @Put("studio")
+  @Header("Cache-Control", "no-store")
+  async writeStudio(@Req() request: IncomingMessage, @Body() body: unknown) {
+    const { user } = await this.auth.authenticated(request, true);
+    requireExpectedOwner(request, user.id);
+    requireJson(request);
+    const input = studioWriteSchema.safeParse(body);
+    if (!input.success) throw invalidRequest();
+    const { id, version, payload } = input.data;
+    const key = [user.id, id];
+    const result = !payload
+      ? await this.pool.query(
+          'DELETE FROM "StudioEntry" WHERE "userId"=$1 AND id=$2 AND version=$3',
+          [...key, version],
+        )
+      : version === 0
+        ? await this.pool.query(
+            'INSERT INTO "StudioEntry" ("userId",id,payload) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING id,version,payload',
+            [...key, JSON.stringify(payload)],
+          )
+        : await this.pool.query(
+            'UPDATE "StudioEntry" SET payload=$4, version=version+1 WHERE "userId"=$1 AND id=$2 AND version=$3 AND payload->>\'kind\'=$5 RETURNING id,version,payload',
+            [...key, version, JSON.stringify(payload), payload.kind],
+          );
+    if (!result.rowCount)
+      throw authError(409, "VERSION_CONFLICT", "Refresh before saving.");
+    return { data: result.rows[0] ?? null };
   }
 
   @Get("screen-time")

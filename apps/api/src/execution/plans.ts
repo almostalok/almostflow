@@ -197,6 +197,37 @@ export class DailyPlanController {
     });
   }
 
+  @Post(":day/reopen")
+  @HttpCode(200)
+  @Header("Cache-Control", "no-store")
+  async reopen(
+    @Req() request: IncomingMessage,
+    @Param("day") day: string,
+    @Body() body: unknown,
+  ) {
+    const { user } = await this.auth.authenticated(request, true);
+    requireExpectedOwner(request, user.id);
+    const input = planApprovalSchema.safeParse(body);
+    if (!input.success) throw invalidRequest();
+    const key: [string, string] = [user.id, planDate(day)];
+    return transaction(this.pool, async (client) => {
+      const result = await client.query<PlanRow>(
+        `UPDATE "DailyPlan" SET "approvedAt"=NULL, "version"="version"+1
+         WHERE "userId"=$1 AND "day"=$2 AND "version"=$3 AND "approvedAt" IS NOT NULL RETURNING ${fields}`,
+        [...key, input.data.version],
+      );
+      if (!result.rowCount) throw conflict();
+      // Keep the tasks in the inbox while the user rebuilds this plan.
+      await client.query(
+        `UPDATE "Task" t SET "plannedDay"=NULL,"version"=t."version"+1,"updatedAt"=CURRENT_TIMESTAMP
+        FROM "DailyPlanItem" i WHERE i."userId"=$1 AND i."day"=$2 AND t."userId"=i."userId"
+        AND t.id=i."taskId" AND t."plannedDay"=i."day" AND t.status='OPEN' AND t."deletedAt" IS NULL`,
+        key,
+      );
+      return { data: { ...result.rows[0], items: await items(client, key) } };
+    });
+  }
+
   @Post(":day/approve")
   @HttpCode(200)
   @Header("Cache-Control", "no-store")

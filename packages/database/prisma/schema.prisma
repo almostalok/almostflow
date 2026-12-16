@@ -12,7 +12,18 @@ enum DevicePlatform {
   MOBILE
 }
 
+model StudioEntry {
+  userId  String @db.Uuid
+  id      String
+  version Int    @default(1)
+  payload Json
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, id])
+}
+
 model User {
+  studioEntries         StudioEntry[]
   screenUsageDays       ScreenUsageDay[]
   weeklyResets          WeeklyReset[]
   emailSendConsent      EmailSendConsent?

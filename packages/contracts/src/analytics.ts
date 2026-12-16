@@ -74,3 +74,70 @@ export const weeklyResetSchema = z.strictObject({
     .refine((ids) => new Set(ids).size === ids.length),
 });
 export type WeeklyReset = z.output<typeof weeklyResetSchema>;
+
+export const creationStages = [
+  "Idea",
+  "Research",
+  "Script",
+  "Create",
+  "Edit",
+  "Scheduled",
+  "Published",
+] as const;
+const shortText = z.string().trim().min(1).max(160);
+const timeOfDay = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+export const publicationSchema = z
+  .strictObject({
+    platform: shortText,
+    stage: z.enum(creationStages),
+    deadline: planDateSchema,
+    published: planDateSchema.nullable(),
+    link: z.union([z.literal(""), z.url({ protocol: /^https?$/ }).max(1500)]),
+    views: count,
+    followers: count,
+  })
+  .refine((p) => (p.stage === "Published") === !!p.published);
+export const studioDataSchema = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("mission"),
+    title: shortText,
+    why: z.string().trim().max(600),
+    start: planDateSchema,
+    weeklyTarget: z.int().min(1).max(100),
+    evening: timeOfDay,
+    nudge: z.boolean(),
+  }),
+  z.strictObject({
+    kind: z.literal("idea"),
+    title: shortText,
+    script: z.string().max(12000),
+    outputs: z.array(publicationSchema).min(1).max(12),
+  }),
+  z.strictObject({
+    kind: z.literal("reminder"),
+    title: shortText,
+    day: planDateSchema,
+    time: timeOfDay,
+    daily: z.boolean(),
+    sound: z.boolean(),
+  }),
+  z.strictObject({
+    kind: z.literal("reflection"),
+    day: planDateSchema,
+    win: shortText,
+    change: shortText,
+  }),
+]);
+export const studioWriteSchema = z
+  .strictObject({
+    id: z.union([z.uuid(), z.literal("mission")]),
+    version: count,
+    payload: studioDataSchema.nullable(),
+  })
+  .refine(({ id, payload, version }) =>
+    payload
+      ? (id === "mission") === (payload.kind === "mission")
+      : version > 0 && id !== "mission",
+  );
+export type StudioData = z.output<typeof studioDataSchema>;
+export type StudioEntry = { id: string; version: number; payload: StudioData };
