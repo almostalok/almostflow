@@ -1,68 +1,181 @@
 "use client";
-
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useState, useEffect, useRef } from "react";
+import type {
+  CalendarDayRecord,
+  TaskRecord,
+} from "@almostflow/contracts/execution";
 import { plannerRequest } from "../planner-client";
 import { Icon } from "../ui-icon";
-import styles from "../planner.module.css";
+import s from "./day.module.css";
 
-export function FocusStrip({ owner }: { owner: string }) {
-  const [minutes, setMinutes] = useState(25);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const draft = useRef<{ id: string; minutes: number }>(undefined);
+type Session = {
+  id: string;
+  taskId: string | null;
+  endedAt: string | null;
+  targetMinutes?: number;
+  pausedAt?: string | null;
+};
+export function FocusCard({
+  owner,
+  task,
+  events,
+  now,
+  revision,
+  onAdd,
+  onSwitch,
+  canSwitch,
+}: {
+  owner: string;
+  task?: TaskRecord;
+  events?: CalendarDayRecord["items"];
+  now: number;
+  revision: number;
+  onAdd: () => void;
+  onSwitch: () => void;
+  canSwitch: boolean;
+}) {
   const router = useRouter();
+  const [duration, setDuration] = useState<number>();
+  const [busy, setBusy] = useState(false);
+  const [active, setActive] = useState<Session>();
+  const [error, setError] = useState("");
+  const draft = useRef<{ id: string; taskId?: string; targetMinutes: number }>(
+    undefined,
+  );
+  useEffect(() => {
+    const controller = new AbortController();
+    void plannerRequest<Session[]>(owner, "/focus-sessions", {
+      signal: controller.signal,
+    })
+      .then((sessions) => {
+        if (!controller.signal.aborted)
+          setActive(sessions.find((s) => !s.endedAt));
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [owner, revision]);
+  const booking = events
+    ?.filter((e) => !e.completed && Date.parse(e.endsAt) > now)
+    .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))[0];
+  const free = booking
+    ? Math.max(0, Math.floor((Date.parse(booking.startsAt) - now) / 60000))
+    : undefined;
+  const minutes =
+    duration ??
+    (task?.estimatedMinutes &&
+    [15, 25, 30, 45, 60, 90].includes(task.estimatedMinutes)
+      ? task.estimatedMinutes
+      : 25);
+  const overlap = free !== undefined && free < minutes;
   async function start() {
+    if (active) {
+      router.push("/focus");
+      return;
+    }
     if (busy) return;
     setBusy(true);
     setError("");
-    if (draft.current?.minutes !== minutes)
-      draft.current = { id: crypto.randomUUID(), minutes };
     try {
-      const existing = await plannerRequest<
-        { id: string; endedAt: string | null }[]
-      >(owner, "/focus-sessions");
-      const active = existing.find(({ endedAt }) => endedAt === null);
-      if (!active) {
+      const existing = await plannerRequest<Session[]>(
+        owner,
+        "/focus-sessions",
+      );
+      if (!existing.some((s) => !s.endedAt)) {
+        if (
+          draft.current?.taskId !== task?.id ||
+          draft.current?.targetMinutes !== minutes
+        )
+          draft.current = {
+            id: crypto.randomUUID(),
+            taskId: task?.id,
+            targetMinutes: minutes,
+          };
         await plannerRequest(owner, "/focus-sessions", {
           method: "POST",
-          body: { id: draft.current.id, targetMinutes: minutes },
+          body: draft.current,
         });
       }
       router.push("/focus");
     } catch {
-      setError("Couldn’t start focus. Try again.");
+      setError("Couldn’t start focus. Check your connection and try again.");
     } finally {
       setBusy(false);
     }
   }
+  const subject = active && active.taskId !== task?.id ? undefined : task;
   return (
-    <section className={styles.utilityCard} aria-label="Focus mode">
+    <section className={s.hero} aria-label="Focus mode">
+      <div className={s.kicker}>
+        <Icon name="target" size={16} />
+        {active
+          ? active.pausedAt
+            ? "Focus paused"
+            : "In focus"
+          : "Current focus"}
+      </div>
       <h2>
-        <Icon name="target" size={32} />
-        Focus mode
+        {subject?.title ?? (active ? "Focus session" : "What matters most?")}
       </h2>
-      <select
-        className={styles.field}
-        aria-label="Focus duration"
-        disabled={busy}
-        value={minutes}
-        onChange={(event) => setMinutes(Number(event.target.value))}
-      >
-        {[15, 25, 45, 60].map((value) => (
-          <option value={value} key={value}>
-            {value} min
-          </option>
-        ))}
-      </select>
-      <button
-        className={styles.coral}
-        type="button"
-        disabled={busy}
-        onClick={() => void start()}
-      >
-        <Icon name="play" size={16} /> Start
-      </button>
+      <p>
+        {active
+          ? "Your session is waiting for you."
+          : !events
+            ? "Calendar availability unknown."
+            : booking
+              ? free === 0
+                ? "In progress · " + booking.title
+                : overlap
+                  ? "Only " + free + " min before " + booking.title
+                  : free !== undefined && free < 120
+                    ? (free >= 60
+                        ? Math.floor(free / 60) +
+                          "h " +
+                          (free % 60 ? (free % 60) + "m" : "")
+                        : free + " min") +
+                      " until " +
+                      booking.title
+                    : "Next on your calendar · " + booking.title
+              : task
+                ? "Your calendar is clear for the rest of the day."
+                : "Choose one task or start a free focus session."}
+      </p>
+      <div className={s.actions}>
+        <div className={s.launch}>
+          <button type="button" disabled={busy} onClick={() => void start()}>
+            <Icon name="play" size={16} />
+            {busy ? "Opening…" : active ? "Return to focus" : "Start focus"}
+          </button>
+          {!active && (
+            <label>
+              <select
+                aria-label="Focus duration"
+                disabled={busy}
+                value={minutes}
+                onChange={(e) => setDuration(Number(e.target.value))}
+              >
+                {[5, 10, 15, 25, 30, 45, 60, 90].map((n) => (
+                  <option value={n} key={n}>
+                    {n} min
+                  </option>
+                ))}
+              </select>
+              <Icon name="down" size={14} />
+            </label>
+          )}
+        </div>
+        {!active && canSwitch && (
+          <button type="button" className={s.translucent} onClick={onSwitch}>
+            <Icon name="swap" size={16} />
+            Switch task
+          </button>
+        )}
+        {!active && !task && (
+          <button type="button" className={s.translucent} onClick={onAdd}>
+            Add task
+          </button>
+        )}
+      </div>
       {error && <p role="alert">{error}</p>}
     </section>
   );

@@ -88,6 +88,7 @@ export function AddTask({
         value={title}
         maxLength={200}
         required
+        id={compact ? "today-input" : undefined}
         aria-label="Add a task"
         placeholder={compact ? "Add task" : "Add a task"}
         onChange={(event) => setTitle(event.target.value)}

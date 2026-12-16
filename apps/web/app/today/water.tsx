@@ -10,6 +10,7 @@ import {
 import type { WaterDayRecord } from "@almostflow/contracts/health";
 import { calendarDateTime } from "@almostflow/contracts/planner";
 import { plannerRequest } from "../planner-client";
+import dayStyles from "./day.module.css";
 import { Icon } from "../ui-icon";
 import styles from "../planner.module.css";
 
@@ -219,40 +220,23 @@ export function WaterStrip({
   onOpen: MouseEventHandler<HTMLButtonElement>;
 }) {
   return (
-    <section
-      className={styles.utilityCard + " " + styles.waterStrip}
-      aria-label="Water"
-    >
-      <Icon name="drop" size={32} />
-      <div className={styles.waterProgress}>
-        <div>
-          <h2>Water</h2>
-          <span>
-            {water.data ? liters(water.data.totalMilliliters) : "–"} /{" "}
-            {liters(water.settings.target)} L
-          </span>
-        </div>
-        <progress
-          aria-label="Water logged"
-          value={Math.min(
-            water.data?.totalMilliliters ?? 0,
-            water.settings.target,
-          )}
-          max={water.settings.target}
-        />
-      </div>
-      <div className={styles.reminderLabel}>
-        <small>{water.settings.enabled ? "Next reminder" : "Reminders"}</small>
-        <span>
-          {water.next ??
-            (water.tomorrow
-              ? "Tomorrow " + water.tomorrow
-              : water.settings.enabled
-                ? "None scheduled"
-                : "Off")}
-        </span>
-      </div>
-      <button type="button" className={styles.outlineCoral} onClick={onOpen}>
+    <section aria-label="Water" className={dayStyles.water}>
+      <Icon name="drop" size={20} />
+      <h2>Water</h2>
+      <progress
+        aria-label="Water logged"
+        value={Math.min(
+          water.data?.totalMilliliters ?? 0,
+          water.settings.target,
+        )}
+        max={water.settings.target}
+      />
+      <span>
+        {water.data ? liters(water.data.totalMilliliters) : "–"} /{" "}
+        {liters(water.settings.target)} L
+      </span>
+      <button aria-label="Log water" onClick={onOpen}>
+        <Icon name="add" size={16} />
         Log water
       </button>
     </section>

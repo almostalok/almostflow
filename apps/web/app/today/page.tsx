@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  useEffect,
-  useRef,
-  useState,
-  type MouseEventHandler,
-  type Ref,
-} from "react";
+import { useEffect, useRef, useState, type MouseEventHandler } from "react";
 import Link from "next/link";
 import type {
   CalendarDayRecord,
@@ -15,11 +9,8 @@ import type {
   TodayRecord,
 } from "@almostflow/contracts/execution";
 import {
-  blockKey,
   calendarDateTime,
-  calendarKinds,
   monthAt,
-  shiftCalendarDay,
   todayTasks,
 } from "@almostflow/contracts/planner";
 import { CalendarView } from "../calendar/calendar-view";
@@ -35,45 +26,26 @@ import {
   workspaceMenuEvent,
   type CaptureRecord,
 } from "../workspace-dock";
-import { WorkspaceHeader } from "../workspace-header";
-import { HabitPlanner, HomeHabits } from "../habits/timetable";
+import { Brand } from "../brand";
+import { Timeline } from "./timeline";
+import { Publishing } from "./publishing";
+import s from "./day.module.css";
+import common from "../tasks/workspace.module.css";
+import { HabitPlanner } from "../habits/timetable";
 import { WaterStrip, WaterDashboard, useWater } from "./water";
-import { FocusStrip } from "./focus-strip";
+import { FocusCard } from "./focus-strip";
 import { dailyPrompt } from "../studio/motivation";
-import { MatrixClock } from "./matrix-clock";
-import { AddTask, TaskList, TaskPlanner } from "./planner-tasks";
+
+import { AddTask, TaskPlanner } from "./planner-tasks";
 import styles from "../planner.module.css";
 
 type Panel = "Habits" | "Calendar" | "To-do" | "Water" | "Customize Today";
-const dayLabel = new Intl.DateTimeFormat(undefined, {
-  weekday: "short",
-  month: "short",
+const dateLabel = new Intl.DateTimeFormat("en-US", {
+  weekday: "long",
+  month: "long",
   day: "numeric",
   timeZone: "UTC",
 });
-const dayDate = (day: string) => new Date(day + "T00:00:00Z");
-
-function Expand({
-  name,
-  onClick,
-  buttonRef,
-}: {
-  name: string;
-  onClick: MouseEventHandler<HTMLButtonElement>;
-  buttonRef?: Ref<HTMLButtonElement>;
-}) {
-  return (
-    <button
-      className={styles.iconButton}
-      ref={buttonRef}
-      type="button"
-      aria-label={"Expand " + name}
-      onClick={onClick}
-    >
-      <Icon name="expand" size={19} />
-    </button>
-  );
-}
 
 function projectQueue(
   today: TodayRecord,
@@ -122,8 +94,12 @@ function projectQueue(
 export default function Today() {
   const [account, setAccount] = useState<Account | null>();
   const [today, setToday] = useState<TodayRecord>();
+  const [pick, updatePick] = useState("");
+  const [completed, showCompleted] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [selected, setSelected] = useState("");
   const [monthChoice, setMonthChoice] = useState("");
+  const [todayAgenda, setTodayAgenda] = useState<CalendarDayRecord>();
   const [agenda, setAgenda] = useState<CalendarDayRecord>();
   const [monthData, setMonthData] = useState<CalendarRangeRecord>();
   const [pending, setPending] = useState<
@@ -147,6 +123,21 @@ export default function Today() {
   const day = selected || today?.day || "";
   const month = monthChoice || (day ? monthAt(day) : "");
   const timezone = today?.timezone ?? account?.timezone ?? "UTC";
+  const selectionKey =
+    owner && today?.day ? "almostflow.priority." + owner + "." + today.day : "";
+  useEffect(() => {
+    try {
+      updatePick(
+        selectionKey ? (localStorage.getItem(selectionKey) ?? "") : "",
+      );
+    } catch {}
+  }, [selectionKey]);
+  function setPick(id: string) {
+    updatePick(id);
+    try {
+      if (selectionKey) localStorage.setItem(selectionKey, id);
+    } catch {}
+  }
   const refresh = () => setAttempt((value) => value + 1);
 
   useEffect(() => {
@@ -162,6 +153,7 @@ export default function Today() {
           setSelected("");
           setMonthChoice("");
           setAgenda(undefined);
+          setTodayAgenda(undefined);
           setMonthData(undefined);
           setPending([]);
           const upcoming =
@@ -233,6 +225,19 @@ export default function Today() {
     if (!owner || !day) return;
     const controller = new AbortController();
     setAgendaError(false);
+    if (today?.day && today.day !== day) {
+      void plannerRequest<CalendarDayRecord>(
+        owner,
+        "/events?day=" + today.day,
+        { signal: controller.signal },
+      )
+        .then((data) => {
+          if (!controller.signal.aborted) setTodayAgenda(data);
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setAgendaError(true);
+        });
+    }
     void plannerRequest<CalendarDayRecord>(owner, "/events?day=" + day, {
       signal: controller.signal,
     })
@@ -243,7 +248,7 @@ export default function Today() {
         if (!controller.signal.aborted) setAgendaError(true);
       });
     return () => controller.abort();
-  }, [owner, day, attempt]);
+  }, [owner, day, today?.day, attempt]);
   useEffect(() => {
     if (!owner || !month) return;
     const controller = new AbortController();
@@ -299,8 +304,17 @@ export default function Today() {
   const lists = current && todayTasks(current);
   const visibleAgenda = agenda?.day === day ? agenda.items : undefined;
   const monthDays = monthData?.startDay === month ? monthData.days : [];
-  const calendarRows =
-    visibleAgenda?.filter(({ kind }) => kind !== "BLOCK") ?? [];
+  const tasks = lists ? [...lists.priorities, ...lists.anytime] : [];
+  const open = tasks.filter((task) => task.status === "OPEN");
+  const done = tasks.filter((task) => task.status === "COMPLETED");
+  const chosen = open.find((t) => t.id === pick) ?? open[0];
+  const show = completed ? done : open;
+  const currentEvents =
+    agenda?.day === current?.day && agenda
+      ? agenda.items
+      : todayAgenda && todayAgenda.day === current?.day
+        ? todayAgenda.items
+        : monthDays.find((d) => d.day === current?.day)?.items;
   const clock =
     now === undefined
       ? undefined
@@ -325,209 +339,247 @@ export default function Today() {
       setPanel(name);
     };
   const water = useWater(owner, today?.day, timezone);
+  const hour = Number(clock?.slice(0, 2) ?? 12);
+  const name = account?.displayName?.trim().split(/\s+/)[0];
+  const greet =
+    hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  function focusInput() {
+    showCompleted(false);
+    document.getElementById("today-input")?.focus();
+  }
   return (
-    <main className={styles.shell + " " + styles.today}>
-      <WorkspaceHeader contentId="today-content" quiet>
+    <main className={s.day}>
+      <a className={common.skipLink} href="#today-content">
+        Skip to content
+      </a>
+      <header className={s.portable}>
+        <Brand href="/today" label="Almostflow today" />
         <button
-          className={styles.quiet}
-          type="button"
-          onClick={(event) => {
-            event.currentTarget.focus({ preventScroll: true });
-            window.dispatchEvent(new Event(workspaceMenuEvent));
-          }}
+          className={s.icon}
+          aria-label="Browse workspace"
+          onClick={() => window.dispatchEvent(new Event(workspaceMenuEvent))}
         >
-          <Icon name="search" size={17} /> Browse workspace
+          <Icon name="search" />
         </button>
-      </WorkspaceHeader>
+      </header>
       <div id="today-content" tabIndex={-1} className={styles.skipContent}>
-        <h1 className={styles.visuallyHidden}>Today</h1>
-        <div className={styles.hero}>
-          <div className={styles.intention}>
-            {quote ? (
-              <p className={styles.quote}>
-                {pinnedQuote || dailyPrompt(current?.day ?? "")}
-              </p>
-            ) : (
-              <span />
-            )}
-            {current &&
-              now &&
-              (() => {
-                const schedule =
-                  agenda?.day === current.day
-                    ? agenda.items
-                    : (monthDays.find((d) => d.day === current.day)?.items ??
-                      []);
-                const remaining = schedule
-                  .filter((e) => Date.parse(e.endsAt) > now)
-                  .sort(
-                    (a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt),
-                  );
-                const active = remaining.find(
-                  (e) => Date.parse(e.startsAt) <= now,
-                );
-                const next = remaining.find(
-                  (e) => Date.parse(e.startsAt) > now,
-                );
-                const tasks = [
-                  ...(lists?.priorities ?? []),
-                  ...(lists?.anytime ?? []),
-                ].filter((t) => t.status === "OPEN");
-                return (
-                  <div className={styles.flow}>
-                    <Link href={active ? "/calendar" : "/focus"}>
-                      <b>Now</b>
-                      {active?.title ?? tasks[0]?.title ?? "Start focus"}
-                    </Link>
-                    <Link href={next ? "/calendar" : "/plan"}>
-                      <b>Next</b>
-                      {next
-                        ? calendarDateTime(
-                            new Date(next.startsAt),
-                            timezone,
-                          ).slice(11) +
-                          " " +
-                          next.title
-                        : "Plan tomorrow"}
-                    </Link>
-                  </div>
-                );
-              })()}
-          </div>
-          <div className={styles.dateline}>
-            {today && (
-              <span className={styles.date}>
-                {dayLabel
-                  .format(dayDate(today.day))
-                  .replace(/^(\w+) (\d)/, "$1, $2")}
-              </span>
-            )}
-            {clock && <MatrixClock value={clock} className={styles.clock} />}
-          </div>
-        </div>
-        {status && <p role="status">{status}</p>}
+        {status && (
+          <p role="status" className={s.status}>
+            {status}
+          </p>
+        )}
         {unavailable && (
           <p role="alert">
             Some planner data couldn’t load.{" "}
-            <button type="button" className={styles.quiet} onClick={refresh}>
+            <button className={styles.quiet} onClick={refresh}>
               Try again
             </button>
           </p>
         )}
         {account === null ? (
           <p>
-            <Link href="/signin">Sign in</Link> to open Today.
+            <Link prefetch={false} href="/signin">
+              Sign in
+            </Link>{" "}
+            to open Today.
           </p>
         ) : current && owner && lists ? (
           <>
-            <div className={styles.board}>
-              <section className={styles.card} aria-labelledby="home-habits">
-                <div className={styles.cardHeading}>
-                  <h2 id="home-habits">Habits</h2>
-                  <Expand name="Habits" onClick={openPanel("Habits")} />
+            <header className={s.intro}>
+              <div>
+                <h1>
+                  {greet}
+                  {name ? ", " + name : ""}
+                  <span>.</span>
+                </h1>
+                <div className={s.date}>
+                  <time>
+                    {dateLabel.format(new Date(current.day + "T00:00:00Z"))}
+                  </time>
+                  <i />
+                  <time role="img" aria-label={"Local time " + clock}>
+                    {clock}
+                  </time>
                 </div>
-                <HomeHabits
-                  owner={owner}
-                  day={current.day}
-                  revision={attempt}
-                  onOpen={openPanel("Habits")}
-                />
-              </section>
-              <section
-                className={styles.card + " " + styles.taskCard}
-                aria-labelledby="home-todo"
-              >
-                <div className={styles.cardHeading}>
-                  <h2 id="home-todo">To-do</h2>
-                  <Expand
-                    name="To-do"
-                    onClick={openPanel("To-do")}
-                    buttonRef={todoOpener}
-                  />
-                </div>
-                <h3>Priorities</h3>
-                {lists.priorities.length ? (
-                  <TaskList items={lists.priorities} onComplete={todo} />
-                ) : (
-                  <p className={styles.muted}>No priorities for today.</p>
-                )}
-                {lists.anytime.length > 0 && (
-                  <>
-                    <h3>Anytime today</h3>
-                    <TaskList items={lists.anytime} onComplete={todo} />
-                  </>
-                )}
-                <AddTask onAdd={add} compact />
-                <Link
-                  className={styles.planLink}
-                  href={"/plan?day=" + shiftCalendarDay(current.day, 1)}
-                >
+              </div>
+              <div className={s.commands}>
+                <Link prefetch={false} href="/plan">
+                  <Icon name="moon" size={17} />
                   Plan tomorrow
                 </Link>
-              </section>
-              <section className={styles.card} aria-labelledby="home-calendar">
-                <div className={styles.cardHeading}>
-                  <h2 id="home-calendar">Calendar</h2>
-                  <Expand name="Calendar" onClick={openPanel("Calendar")} />
-                </div>
+                <button
+                  aria-haspopup="dialog"
+                  onClick={(event) => {
+                    event.currentTarget.focus({ preventScroll: true });
+                    window.dispatchEvent(new Event("almostflow:capture"));
+                  }}
+                >
+                  <Icon name="add" size={17} />
+                  Quick add
+                </button>
+              </div>
+            </header>
+            <div className={s.columns}>
+              <div className={s.work}>
+                <FocusCard
+                  key={owner}
+                  owner={owner}
+                  task={chosen}
+                  events={currentEvents}
+                  now={now ?? 0}
+                  revision={attempt}
+                  onAdd={focusInput}
+                  canSwitch={open.length > 1}
+                  onSwitch={() =>
+                    setPick(
+                      open[
+                        (open.findIndex((t) => t.id === chosen?.id) + 1) %
+                          open.length
+                      ].id,
+                    )
+                  }
+                />
+                <section className={s.panel + " " + s.todo} aria-label="To-do">
+                  <header>
+                    <h2>Tasks</h2>
+                    <span className={s.count}>
+                      {done.length}/{tasks.length}
+                    </span>
+                    <div className={s.filters}>
+                      <button
+                        aria-pressed={!completed}
+                        onClick={() => showCompleted(false)}
+                      >
+                        Open
+                      </button>
+                      <button
+                        aria-pressed={completed}
+                        onClick={() => showCompleted(true)}
+                      >
+                        Done
+                      </button>
+                    </div>
+                    <button
+                      ref={todoOpener}
+                      className={s.icon}
+                      aria-label="Expand To-do"
+                      onClick={openPanel("To-do")}
+                    >
+                      <Icon name="expand" size={17} />
+                    </button>
+                  </header>
+                  <ul className={s.tasks}>
+                    {show.slice(0, expanded ? undefined : 5).map((task) => (
+                      <li
+                        key={task.id}
+                        data-priority={lists.priorities.includes(task)}
+                      >
+                        <label>
+                          <input
+                            type="checkbox"
+                            disabled={completed}
+                            checked={completed}
+                            onChange={() => todo(task)}
+                          />
+                          <span>{task.title}</span>
+                        </label>
+                        {!!task.estimatedMinutes && (
+                          <small>{task.estimatedMinutes} min</small>
+                        )}
+                        {!completed && (
+                          <button
+                            className={s.icon}
+                            aria-pressed={chosen?.id === task.id}
+                            aria-label={"Focus on " + task.title}
+                            title="Make this your focus"
+                            onClick={() => setPick(task.id)}
+                          >
+                            <Icon name="target" size={17} />
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                  {show.length > 5 && (
+                    <button
+                      className={s.subtle}
+                      onClick={() => setExpanded(!expanded)}
+                    >
+                      {expanded ? "Show less" : "Show all " + show.length}
+                    </button>
+                  )}
+                  {!show.length && (
+                    <p className={s.blank}>
+                      {completed
+                        ? "Finished tasks will appear here."
+                        : done.length
+                          ? "You’ve finished today’s list."
+                          : "Add your first priority for today."}
+                    </p>
+                  )}
+                  <AddTask
+                    compact
+                    onAdd={async (title) => {
+                      const saved = await add(title);
+                      if (saved) showCompleted(false);
+                      return saved;
+                    }}
+                  />
+                </section>
+                <Publishing key={owner} owner={owner} day={current.day} />
+                <WaterStrip water={water} onOpen={openPanel("Water")} />
+              </div>
+              <Timeline
+                key={owner}
+                owner={owner}
+                today={current.day}
+                day={day}
+                timezone={timezone}
+                clock={clock ?? ""}
+                revision={attempt}
+                monthData={monthDays}
+                events={visibleAgenda}
+                onSelect={(d) => {
+                  setSelected(d === current.day ? "" : d);
+                  setMonthChoice(monthAt(d));
+                }}
+                onOpenHabits={openPanel("Habits")}
+                onOpenCalendar={openPanel("Calendar")}
+              >
                 <MonthPicker
                   month={month}
                   selected={day}
                   today={current.day}
                   days={monthDays}
                   onChangeMonth={setMonthChoice}
-                  onSelect={(value) => {
-                    setSelected(value);
-                    setMonthChoice(monthAt(value));
+                  onSelect={(d) => {
+                    setSelected(d === current.day ? "" : d);
+                    setMonthChoice(monthAt(d));
                   }}
                 />
-                {monthError && (
-                  <button
-                    type="button"
-                    className={styles.quiet}
-                    onClick={refresh}
-                  >
-                    Retry month markers
-                  </button>
-                )}
-                <div className={styles.summary}>
-                  {calendarRows.length ? (
-                    <ul className={styles.rows}>
-                      {calendarRows.map((block) => (
-                        <li
-                          key={blockKey(block)}
-                          className={styles.calendarSummaryRow}
-                          data-kind={block.kind}
-                        >
-                          <time dateTime={block.startsAt}>
-                            {calendarDateTime(
-                              new Date(block.startsAt),
-                              timezone,
-                            ).slice(11)}
-                          </time>
-                          <span>{block.title}</span>
-                          <span className={styles.visuallyHidden}>
-                            {calendarKinds[block.kind]}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className={styles.muted}>
-                      {visibleAgenda
-                        ? "No meetings or appointments."
-                        : agendaError
-                          ? "Unable to load this date."
-                          : "Loading selected date…"}
-                    </p>
-                  )}
-                </div>
-              </section>
+              </Timeline>
             </div>
-            <div className={styles.utilities}>
-              <FocusStrip owner={owner} />
-              <WaterStrip water={water} onOpen={openPanel("Water")} />
-            </div>
+            {(agendaError || monthError) && (
+              <p role="alert">
+                Some calendar entries couldn’t load.{" "}
+                <button className={styles.quiet} onClick={refresh}>
+                  Retry
+                </button>
+              </p>
+            )}
+            {quote && (
+              <footer className={s.thought}>
+                <Icon name="spark" size={15} />
+                <span>{pinnedQuote || dailyPrompt(current.day)}</span>
+                <button
+                  className={s.icon}
+                  aria-label="Edit daily prompt"
+                  onClick={openPanel("Customize Today")}
+                >
+                  <Icon name="customize" size={15} />
+                </button>
+              </footer>
+            )}
             {panel && (
               <PlannerDialog
                 title={panel}

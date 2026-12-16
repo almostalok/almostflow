@@ -103,3 +103,88 @@
   fill: var(--af-clock);
   display: block;
 }
+.active {
+  margin: clamp(2rem, 7vh, 5rem) auto;
+  padding: clamp(1.25rem, 3vw, 3rem);
+  background:
+    radial-gradient(ellipse at 50% 0%, #4d302677, transparent 65%),
+    var(--af-panel);
+  border: 1px solid var(--af-line);
+  border-radius: 1.75rem;
+  box-sizing: border-box;
+  width: min(100%, 43rem);
+}
+.active h1 {
+  font-size: 0.8rem;
+  color: var(--af-accent-text);
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  font-weight: 610;
+}
+.active h2 {
+  font-size: clamp(1.65rem, 3vw, 2.65rem);
+  font-weight: 600;
+  letter-spacing: -0.04em;
+}
+.active .matrix {
+  width: min(71vw, 29rem);
+}
+.active progress {
+  height: 0.38rem;
+  appearance: none;
+  background: var(--af-track);
+  border: 0;
+  border-radius: 1rem;
+  overflow: hidden;
+  margin-bottom: 1.7rem;
+}
+.active progress::-webkit-progress-bar {
+  background: var(--af-track);
+}
+.active progress::-webkit-progress-value {
+  background: var(--af-coral);
+}
+.active progress::-moz-progress-bar {
+  background: var(--af-coral);
+}
+.active button {
+  justify-content: center;
+  min-width: 0;
+}
+.active > button {
+  min-width: min(100%, 13rem);
+  border-radius: 0.75rem;
+}
+.active > div:last-of-type {
+  margin-top: 0.85rem;
+  justify-content: center;
+}
+.active > button + button {
+  margin-top: 0.75rem;
+}
+.active > p:last-child {
+  font-size: 0.85rem;
+  margin-bottom: 0;
+}
+.active {
+  border-radius: 8px;
+  background:
+    linear-gradient(180deg, #211d1ad9 0%, var(--af-panel) 65%),
+    url("/terrain.webp") center/cover;
+}
+.active h1,
+.active p,
+.active button {
+  font-family: var(--mono);
+}
+.active .matrix svg {
+  fill: var(--af-coral);
+}
+.active h2 {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  word-break: break-word;
+}
+.active {
+  grid-template-columns: minmax(0, 1fr);
+}

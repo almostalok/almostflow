@@ -1,6 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { readAll } from "../execution-pages";
+import { plannerRequest } from "../planner-client";
 import { WorkspaceHeader } from "../workspace-header";
 import { Icon } from "../ui-icon";
 import { useEffect, useState, type FormEvent } from "react";
@@ -38,6 +41,7 @@ async function readFocus(owner: string): Promise<FocusSession[]> {
 }
 
 export default function Focus() {
+  const router = useRouter();
   const [sessions, setSessions] = useState<FocusSession[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [signedIn, setSignedIn] = useState(false);
@@ -69,6 +73,7 @@ export default function Focus() {
   }, [active?.id, active?.pausedAt]);
   useEffect(() => {
     let current = true;
+    const controller = new AbortController();
     void session()
       .then(async (account) => {
         if (!current) return;
@@ -76,15 +81,12 @@ export default function Focus() {
         if (!account) return;
         setOwner(account.id);
         setTimezone(account.timezone ?? "UTC");
-        const [focus, taskResponse] = await Promise.all([
+        const [focus, taskList] = await Promise.all([
           readFocus(account.id),
-          api("/tasks?limit=100", {
-            headers: { "X-Almostflow-Account": account.id },
-          }),
+          readAll<Task>("/tasks", account.id, controller.signal).catch(
+            () => [],
+          ),
         ]);
-        const taskList = taskResponse.ok
-          ? (await taskResponse.json()).data.items
-          : [];
         if (current) {
           setSessions(focus);
           setTasks(taskList);
@@ -99,6 +101,7 @@ export default function Focus() {
       });
     return () => {
       current = false;
+      controller.abort();
     };
   }, [attempt]);
 
@@ -239,6 +242,33 @@ export default function Focus() {
           >
             {active.pausedAt ? "Resume" : "Pause"}
           </button>
+          {activeTask?.status === "OPEN" && owner && (
+            <button
+              className={planner.quiet}
+              type="button"
+              disabled={busy}
+              onClick={async () => {
+                const ended = await mutate(
+                  "/focus-sessions/" + active.id + "/stop",
+                );
+                if (!ended?.endedAt) return;
+                try {
+                  await plannerRequest(
+                    owner,
+                    "/tasks/" + activeTask.id + "/complete",
+                    { method: "POST" },
+                  );
+                  router.replace("/today");
+                } catch {
+                  setNotice(
+                    "Session ended. The task couldn’t be marked complete. Check it in Tasks.",
+                  );
+                }
+              }}
+            >
+              Complete task and end session
+            </button>
+          )}
           {remaining > 0 &&
             (!active.pausedAt ? (
               <div className={planner.inline}>

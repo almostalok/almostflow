@@ -227,7 +227,7 @@
 .bar {
   display: block;
   width: 85%;
-  background: #6bad85;
+  background: #b16d4d;
   border-radius: 0.23rem 0.23rem 0 0;
   position: relative;
 }
@@ -315,4 +315,28 @@ button[aria-pressed="true"] .bar {
     grid-template-columns: 3.65rem minmax(0, 1fr) auto;
     gap: 0.45rem;
   }
+}
+.timetable th,
+.history h4,
+.chartScale,
+.period strong,
+.slot time {
+  font: 500 0.8rem var(--mono);
+}
+.timetable th:first-child {
+  font-variant-numeric: tabular-nums;
+}
+.scroll,
+.history,
+.monthGrid button,
+.timetable button,
+.slot button {
+  border-radius: 4px;
+}
+.slot input {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+.slot:hover {
+  background: #ffffff05;
 }

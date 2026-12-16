@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  useEffect,
-  useRef,
-  useState,
-  type FormEvent,
-  type MouseEventHandler,
-} from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { HabitTimetable } from "@almostflow/contracts/execution";
 import {
   calendarWeek,
@@ -34,14 +28,14 @@ const monthLabel = new Intl.DateTimeFormat("en-GB", {
   year: "numeric",
   timeZone: "UTC",
 });
-const inSchedule = (habit: Habit, day: string) =>
+export const inSchedule = (habit: Habit, day: string) =>
   habit.checkedDays.includes(day) ||
   (habit.createdDay <= day &&
     habit.weekdays.includes(date(day).getUTCDay() || 7));
 const countDone = (items: Habit[], day: string) =>
   items.filter(({ checkedDays }) => checkedDays.includes(day)).length;
 
-function useTimetable(
+export function useTimetable(
   owner: string,
   from: string,
   to: string,
@@ -143,77 +137,6 @@ function useTimetable(
     error,
     reload: () => setAttempt((value) => value + 1),
   };
-}
-
-export function HomeHabits({
-  owner,
-  day,
-  revision,
-  onOpen,
-}: {
-  owner: string;
-  day: string;
-  revision: number;
-  onOpen: MouseEventHandler<HTMLButtonElement>;
-}) {
-  const state = useTimetable(owner, day, day, revision);
-  const scheduled =
-    state.data?.items.filter((habit) => habit.time && inSchedule(habit, day)) ??
-    [];
-  return (
-    <>
-      {state.error && (
-        <p role="alert">
-          {state.error}{" "}
-          <button className={ui.quiet} type="button" onClick={state.reload}>
-            Retry
-          </button>
-        </p>
-      )}
-      {state.data ? (
-        scheduled.length ? (
-          <>
-            <p className={styles.dayProgress}>
-              {countDone(scheduled, day)} of {scheduled.length} done
-            </p>
-            <ul className={styles.homeRows}>
-              {scheduled.slice(0, 7).map((habit) => (
-                <li key={habit.id}>
-                  <time>{habit.time}</time>
-                  <span>{habit.name}</span>
-                  <input
-                    type="checkbox"
-                    aria-label={"Complete " + habit.name}
-                    checked={habit.checkedDays.includes(day)}
-                    disabled={
-                      state.pending(habit, day) || day > state.data!.today
-                    }
-                    onChange={(event) =>
-                      void state.check(habit, day, event.target.checked)
-                    }
-                  />
-                </li>
-              ))}
-            </ul>
-            {scheduled.length > 7 && (
-              <button type="button" className={ui.quiet} onClick={onOpen}>
-                Show all habits
-              </button>
-            )}
-          </>
-        ) : (
-          <p className={ui.muted}>
-            No habits scheduled for today.{" "}
-            <button className={ui.quiet} type="button" onClick={onOpen}>
-              Open timetable
-            </button>
-          </p>
-        )
-      ) : (
-        !state.error && <p role="status">Loading habits…</p>
-      )}
-    </>
-  );
 }
 
 function HabitsChart({
