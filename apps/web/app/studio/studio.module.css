@@ -243,7 +243,11 @@
   margin-inline: auto;
 }
 
-.mission {
+.content .banner {
+  border: 0;
+  background:
+    linear-gradient(115deg, #fff 22%, #ffffff50),
+    url(/meadow.png) center 76% / cover;
   border-radius: 1.45rem;
   box-shadow: var(--shadow);
 }

@@ -354,3 +354,64 @@
 .shell .content {
   padding-bottom: 5rem;
 }
+
+.header > nav[aria-label="Related pages"] {
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  justify-content: flex-end;
+}
+.shell.shell .header > nav[aria-label="Related pages"] a {
+  background: #ffffffba;
+  border: none;
+  border-radius: 2rem;
+  color: #162e40;
+  padding: 0.58rem 0.95rem;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.4rem;
+  box-sizing: border-box;
+}
+.shell.shell .header > nav[aria-label="Related pages"] a:hover {
+  background: white;
+}
+.shell.shell
+  .header
+  > nav[aria-label="Related pages"]
+  a:is(
+    [href="/today"],
+    [href="/tasks"],
+    [href="/studio"],
+    [href="/calendar"],
+    [href="/habits"],
+    [href="/goals"]
+  ) {
+  display: none;
+}
+.shell.shell .header > nav[aria-label="Related pages"] {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+.shell.shell .content {
+  padding-top: 1.25rem;
+}
+.shell.shell .header {
+  border: 0;
+  min-height: auto;
+  padding-top: 0.85rem;
+  padding-bottom: 0;
+}
+.shell .card .heading {
+  gap: 0.7rem;
+}
+.shell .card .heading > h2 {
+  margin-right: auto;
+}
+.shell .list li {
+  gap: 0.65rem;
+}
+.shell .list li > div {
+  min-width: 0;
+}
+.shell .list li strong {
+  overflow-wrap: anywhere;
+}

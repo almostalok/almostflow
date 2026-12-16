@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { calendarDay, shiftCalendarDay } from "@almostflow/contracts/planner";
+import { MotionConfig, motion } from "framer-motion";
 import { usePathname } from "next/navigation";
 import {
   useEffect,
@@ -384,6 +385,14 @@ function Dock({ path }: { path: string }) {
                 }
                 href={"/" + title.toLowerCase()}
               >
+                {path === "/" + title.toLowerCase() && (
+                  <motion.span
+                    aria-hidden="true"
+                    className="activePage"
+                    layoutId="workspace-indicator"
+                    transition={{ type: "spring", stiffness: 440, damping: 36 }}
+                  />
+                )}
                 {title}
               </Link>
             ),
@@ -458,17 +467,23 @@ export function WorkspaceFrame({ children }: { children: ReactNode }) {
   const path = usePathname();
   const workspace = path !== "/" && path !== "/signin";
   return (
-    <div
-      className={workspace ? styles.frame : undefined}
-      data-sky={workspace ? "workspace" : "guest"}
-    >
-      {workspace && <Dock path={path} />}
+    <MotionConfig reducedMotion="user">
       <div
-        className={styles.page}
-        data-workspace-scroll={workspace || undefined}
+        className={workspace ? styles.frame : undefined}
+        data-sky={workspace ? "workspace" : "guest"}
       >
-        {children}
+        {workspace && <Dock path={path} />}
+        <motion.div
+          key={path}
+          initial={workspace ? { y: 6 } : false}
+          animate={{ y: 0 }}
+          transition={{ duration: 0.22, ease: "easeOut" }}
+          className={styles.page}
+          data-workspace-scroll={workspace || undefined}
+        >
+          {children}
+        </motion.div>
       </div>
-    </div>
+    </MotionConfig>
   );
 }

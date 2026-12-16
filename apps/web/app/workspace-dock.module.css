@@ -431,8 +431,9 @@
 .destinations button:hover {
   border-color: var(--af-focus);
 }
-.capture .save:hover {
-  background: #744000;
+.capture .save:enabled:hover {
+  color: white;
+  background: #101820;
 }
 
 .area .quickDialog .capture {

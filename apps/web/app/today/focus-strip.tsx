@@ -1,4 +1,5 @@
 "use client";
+import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { useState, useEffect, useRef } from "react";
 import type {
@@ -114,9 +115,14 @@ export function FocusCard({
             : "In focus"
           : "Current focus"}
       </div>
-      <h2>
+      <motion.h2
+        key={subject?.id ?? "empty"}
+        initial={{ y: 5 }}
+        animate={{ y: 0 }}
+        transition={{ duration: 0.2 }}
+      >
         {subject?.title ?? (active ? "Focus session" : "What matters most?")}
-      </h2>
+      </motion.h2>
       <p>
         {active
           ? "Your session is waiting for you."

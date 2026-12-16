@@ -351,3 +351,18 @@ button[aria-pressed="true"] .bar {
 .slot button {
   min-height: 1.75rem;
 }
+
+.history,
+.monthGrid,
+.unscheduled {
+  border-radius: 1.3rem;
+  box-shadow: var(--shadow);
+}
+.timetable :is(th, td) {
+  background-color: white;
+}
+.timetable .slot:has(input:checked) {
+  background: #cef8e2;
+  border-color: #8ed7b4;
+  color: #103328;
+}

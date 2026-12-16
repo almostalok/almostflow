@@ -214,7 +214,12 @@ body select option:disabled {
     border: 1px solid #cad9e5;
     box-sizing: border-box;
     border-radius: 0.45rem;
-    box-shadow: 0 12px 44px #0009;
+    box-shadow:
+      0 14px 35px #183d6029,
+      0 2px 6px #183d600f;
+    border-radius: 1.1rem;
+    padding: 0.38rem;
+    background: #fff;
     padding: 0.28rem;
     margin-block: 0.25rem;
     min-width: min(9.75rem, 95vw);

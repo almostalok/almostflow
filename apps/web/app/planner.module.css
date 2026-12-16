@@ -164,7 +164,8 @@
   color: #111820;
   font-weight: 650;
 }
-.primary:hover {
+.primary:enabled:hover {
+  color: white;
   background: #101820;
 }
 .iconButton {
