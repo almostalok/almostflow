@@ -10,6 +10,14 @@ These screenshots show the running app with sample tasks and events.
 
 ![Almostflow Home with a timed habit checklist, to-do priorities, calendar, focus timer and water logging](docs/design/screenshots/planner-home-desktop.png)
 
+### Creator Studio
+
+![The 90-day mission, weekly publishing target, and separate versions of one idea](docs/design/screenshots/studio.png)
+
+In the web pilot, use `/studio` to set a 90-day mission, plan multiple versions of one idea, reserve calendar time, and record publishing results manually. The suggested target is three posts per week. Edit the mission to change the target or the 21:00 evening prompt. The planning screen compares estimated minutes with calendar availability between 09:00 and 18:00 in the account time zone. Reopening a plan returns its open tasks to the inbox until reapproval.
+
+Reminders require an open workspace and appear when the tab is visible. Browser settings can suppress chimes. Distraction breaks pause the focus timer until you resume. Pinned prompts and break countdowns are local to this browser. Automatic phone controls and native usage collection are outside this web pilot.
+
 ### Expanded Habits
 
 ![Almostflow weekly habit timetable with daily checkboxes and a completion graph](docs/design/screenshots/planner-habits-expanded.png)
@@ -18,7 +26,7 @@ These screenshots show the running app with sample tasks and events.
 
 ![Almostflow Calendar's hourly Week view with Work and Personal filters, a meeting, and an appointment](docs/design/screenshots/planner-calendar-expanded.png)
 
-[View all nine planner screenshots](docs/design/screenshots)
+[View all planner screenshots](docs/design/screenshots)
 
 ## Workspace setup
 

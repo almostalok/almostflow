@@ -1,6 +1,10 @@
 # Almostflow UI kit
 
-The approved planner references cover [Home](reference/planner-v2/home.png), [Habits](reference/planner-v2/habits.png), [To-do](reference/planner-v2/to-do.png), [Calendar](reference/planner-v2/calendar.png), [Goals](reference/planner-v2/goals.png), [Screen time](reference/planner-v2/screen-time.png), [Focus](reference/planner-v2/focus.png), [Water](reference/planner-v2/water.png), and [Weekly reset](reference/planner-v2/weekly-reset.png). The app uses shared design tokens and account data. Sample events and tasks belong to the visual fixture.
+## Web pilot for review
+
+The [web palette and local fonts](../../apps/web/app/garden.css) override the shared defaults on the web only. Use Instrument Serif for editorial headings and Plus Jakarta Sans for controls, schedules and task text. Keep landscape artwork behind the landing page, sign-in, Today and Studio headers. Preserve the matrix clock and the existing brand mark. See the [current screenshots](screenshots) and [Creator Studio](../../apps/web/app/studio/page.tsx). Desktop and mobile styling stays separate pending approval.
+
+The previous planner references cover [Home](reference/planner-v2/home.png), [Habits](reference/planner-v2/habits.png), [To-do](reference/planner-v2/to-do.png), [Calendar](reference/planner-v2/calendar.png), [Goals](reference/planner-v2/goals.png), [Screen time](reference/planner-v2/screen-time.png), [Focus](reference/planner-v2/focus.png), [Water](reference/planner-v2/water.png), and [Weekly reset](reference/planner-v2/weekly-reset.png). The app uses shared design tokens and account data. Sample events and tasks belong to the visual fixture.
 
 | Component                                      | Source                                                                                                     |
 | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
@@ -18,15 +22,15 @@ Inter 4.1 is bundled for web, Tauri, and Android under the [SIL Open Font Licens
 
 ## Layout and interaction
 
-- Use a graphite card and subtle hairline around each region. Keep main call-to-action fills red and normal labels warm white. Show a visible focus outline and convey selection through a mark or text as well as color.
+- Use white cards with a subtle green border on warm paper. Use pine for text and primary controls, with lime for selected states. Show a visible focus outline and convey selection through a mark or text as well as color.
 - Put the quote on the left and the account-local date and clock on the right. Use three separate cards in Habits, To-do, and Calendar order. Stack the cards on narrow screens and Android. Expanding a card opens its full-screen view. Collapse returns focus to the original control.
 - Keep the month visible on Home. Mark dates with meetings or appointments and show the selected date's event names and times. Habits and To-do show the account's current day.
-- The expanded Calendar starts in Week with hourly columns. Day and Schedule offer other views. Use coral for meetings and amber for appointments, with labels for both.
-- The dock contains Today, Calendar, Goals, and Insights. Browse workspace in Insights and Ctrl/Cmd+K open the searchable module menu. The search accepts related terms such as “hydration” for Health logs. Retain related links and keyboard skip links.
+- The expanded Calendar starts in Week with hourly columns. Day and Schedule offer other views. Use green for meetings and amber for appointments, with labels for both.
+- The dock contains Today, Calendar, Studio, Goals, and Insights. Browse workspace in Insights and Ctrl/Cmd+K open the searchable module menu. The search accepts related terms such as “hydration” for Health logs. Retain related links and keyboard skip links.
 - Quick capture saves a task or note through the authenticated API and holds the draft across module navigation and retryable failures. The dock, workspace menu, and native capture entrance honor the system motion preference.
 - Habits has a weekly timetable, one checkbox per scheduled day, and weekly and monthly completion views. Keep Plan tomorrow inside To-do and put Focus and Water below the three Home cards.
 - Goals can link across adjacent periods. Insights separates Laptop and Phone usage and provides a weekly reset with task carry-forward. Focus mode hides the navigation during the active session.
-- A browser sign-in screen and an Android account screen use the same palette and control hierarchy as the dashboard. Keep native task outbox and session behavior intact.
+- Browser sign-in uses the web palette and dashboard controls. Keep native task outbox and session behavior intact.
 - Keep the dock outside the scroll area on workspace routes and expanded cards. Use the compact dashboard spacing when desktop height is limited. Longer content should scroll so the final control can clear the dock on phones, landscape windows, and zoomed pages.
 - After display name and time zone, offer an optional first task or daily habit. Habit suggestions fill editable fields. Save a real record only when the user confirms. Skipping opens Today, and existing account settings remain available separately. The first-task prompt and editable suggestions draw on [Todoist’s getting-started guide](https://www.todoist.com/help/todoist/get-started/get-started-with-todoist-OgNNJR) and [Notion’s first-page guide](https://www.notion.com/help/create-your-first-page).
 
