@@ -354,6 +354,10 @@ export default function Studio() {
   const [message, setMessage] = useState("");
   const [filter, setFilter] = useState("Open");
   const [section, select] = useState("Content");
+  useEffect(() => {
+    const tab = location.hash.slice(1);
+    if (["Reflection", "Reminders", "Motivation"].includes(tab)) select(tab);
+  }, []);
   const [today, setToday] = useState("");
   useEffect(() => {
     const controller = new AbortController();
@@ -506,8 +510,9 @@ export default function Studio() {
                   aria-label="Weekly publications"
                 />
                 <span>
-                  {published.reduce((n, o) => n + o.views, 0)} views ·{" "}
-                  {published.reduce((n, o) => n + o.followers, 0)} new followers
+                  {published.reduce((n, o) => n + (o.views ?? 0), 0)} views ·{" "}
+                  {published.reduce((n, o) => n + (o.followers ?? 0), 0)} new
+                  followers
                 </span>
               </div>
             </section>
@@ -590,7 +595,7 @@ export default function Studio() {
                           <span>{o.stage}</span>
                           <span>
                             {o.published
-                              ? o.published + " · " + o.views + " views"
+                              ? o.published + " · " + (o.views ?? 0) + " views"
                               : (o.deadline < today ? "Overdue · " : "Due ") +
                                 o.deadline}
                           </span>

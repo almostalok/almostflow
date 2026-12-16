@@ -4,6 +4,7 @@ import { freeMinutes } from "../calendar/free-minutes";
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import type {
+  StudioEntry,
   AnalyticsReport,
   ScreenUsage,
   WeeklyReset,
@@ -380,6 +381,8 @@ function Reset({ owner, days }: { owner: string; days: string[] }) {
     week: string;
     report: AnalyticsReport;
     scheduled: number;
+    posts: number | null;
+    missed: number;
     tasks: TaskRecord[];
     free: number;
   }>();
@@ -416,8 +419,11 @@ function Reset({ owner, days }: { owner: string; days: string[] }) {
       ),
       plannerRequest<TodayRecord>(owner, "/home/today", { signal }),
       readAll<TaskRecord>("/tasks", owner, signal),
+      plannerRequest<StudioEntry[]>(owner, "/insights/studio", {
+        signal,
+      }).catch(() => null),
     ])
-      .then(([report, saved, calendar, habits, today, tasks]) => {
+      .then(([report, saved, calendar, habits, today, tasks, studio]) => {
         if (signal.aborted) return;
         const selected = saved?.taskIds ?? [];
         const scheduled = calendarWeek(monday)
@@ -436,6 +442,20 @@ function Reset({ owner, days }: { owner: string; days: string[] }) {
           week: monday,
           report,
           scheduled,
+          posts:
+            studio
+              ?.flatMap(({ payload }) =>
+                payload.kind === "idea" ? payload.outputs : [],
+              )
+              .filter((o) => o.published && days.includes(o.published))
+              .length ?? null,
+          missed: tasks.filter(
+            (task) =>
+              task.status === "OPEN" &&
+              task.plannedDay &&
+              task.plannedDay < today.day &&
+              days.includes(task.plannedDay),
+          ).length,
           free: freeMinutes(next, calendar.timezone, calendar.items),
           tasks: tasks.filter(
             (task) =>
@@ -507,6 +527,14 @@ function Reset({ owner, days }: { owner: string; days: string[] }) {
           <div>
             <dt>Focus</dt>
             <dd>{time(totals.focusSeconds)}</dd>
+          </div>
+          <div>
+            <dt>Posts published</dt>
+            <dd>{summary.posts ?? "Unavailable"}</dd>
+          </div>
+          <div>
+            <dt>Missed planned tasks</dt>
+            <dd>{summary.missed}</dd>
           </div>
           <div>
             <dt>Goals</dt>
@@ -582,6 +610,9 @@ export default function Insights() {
   const [day, setDay] = useState("");
   const [week, setWeek] = useState(true);
   const [reset, setReset] = useState(false);
+  useEffect(() => {
+    if (location.hash === "#week") setReset(true);
+  }, []);
   useEffect(() => {
     let open = true;
     void session()

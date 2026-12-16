@@ -26,7 +26,8 @@ import {
   workspaceMenuEvent,
   type CaptureRecord,
 } from "../workspace-dock";
-import { Brand } from "../brand";
+import { Appearance, useAppearance } from "../meadow";
+import { Progress, Voice, Suggestion } from "./overview";
 import { Timeline } from "./timeline";
 import { Publishing } from "./publishing";
 import s from "./day.module.css";
@@ -120,6 +121,9 @@ export default function Today() {
   const mutations = useRef(new Set<string>());
   const remembered = useRef<string | null>(null);
   const owner = account?.id;
+  const [project, selectProject] = useState("");
+  const { settings } = useAppearance(owner);
+  const visible = (title: string) => !settings.hidden.includes(title);
   const day = selected || today?.day || "";
   const month = monthChoice || (day ? monthAt(day) : "");
   const timezone = today?.timezone ?? account?.timezone ?? "UTC";
@@ -149,6 +153,7 @@ export default function Today() {
         const id = value?.id ?? null;
         if (id !== remembered.current) {
           remembered.current = id;
+          selectProject("");
           setToday(undefined);
           setSelected("");
           setMonthChoice("");
@@ -282,7 +287,7 @@ export default function Today() {
               body: {
                 id,
                 title,
-                projectId: null,
+                projectId: project || null,
                 priority: "NORMAL",
                 plannedDay: today.day,
               },
@@ -304,7 +309,10 @@ export default function Today() {
   const lists = current && todayTasks(current);
   const visibleAgenda = agenda?.day === day ? agenda.items : undefined;
   const monthDays = monthData?.startDay === month ? monthData.days : [];
-  const tasks = lists ? [...lists.priorities, ...lists.anytime] : [];
+  const applies = (t: TaskRecord) => !project || t.projectId === project;
+  const tasks = lists
+    ? [...lists.priorities, ...lists.anytime].filter(applies)
+    : [];
   const open = tasks.filter((task) => task.status === "OPEN");
   const done = tasks.filter((task) => task.status === "COMPLETED");
   const chosen = open.find((t) => t.id === pick) ?? open[0];
@@ -341,8 +349,6 @@ export default function Today() {
   const water = useWater(owner, today?.day, timezone);
   const hour = Number(clock?.slice(0, 2) ?? 12);
   const name = account?.displayName?.trim().split(/\s+/)[0];
-  const greet =
-    hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   function focusInput() {
     showCompleted(false);
     document.getElementById("today-input")?.focus();
@@ -352,16 +358,7 @@ export default function Today() {
       <a className={common.skipLink} href="#today-content">
         Skip to content
       </a>
-      <header className={s.portable}>
-        <Brand href="/today" label="Almostflow today" />
-        <button
-          className={s.icon}
-          aria-label="Browse workspace"
-          onClick={() => window.dispatchEvent(new Event(workspaceMenuEvent))}
-        >
-          <Icon name="search" />
-        </button>
-      </header>
+
       <div id="today-content" tabIndex={-1} className={styles.skipContent}>
         {status && (
           <p role="status" className={s.status}>
@@ -385,66 +382,136 @@ export default function Today() {
           </p>
         ) : current && owner && lists ? (
           <>
-            <header className={s.intro}>
+            <header className="greeting">
               <div>
-                <h1>
-                  {greet}
-                  {name ? ", " + name : ""}
-                  <span>.</span>
-                </h1>
-                <div className={s.date}>
-                  <time>
-                    {dateLabel.format(new Date(current.day + "T00:00:00Z"))}
-                  </time>
-                  <i />
-                  <time role="img" aria-label={"Local time " + clock}>
-                    {clock}
-                  </time>
-                </div>
-              </div>
-              <div className={s.commands}>
-                <Link prefetch={false} href="/plan">
-                  <Icon name="moon" size={17} />
-                  Plan tomorrow
-                </Link>
                 <button
-                  aria-haspopup="dialog"
-                  onClick={(event) => {
-                    event.currentTarget.focus({ preventScroll: true });
-                    window.dispatchEvent(new Event("almostflow:capture"));
-                  }}
+                  className="portrait"
+                  aria-label="Profile and workspace"
+                  onClick={() =>
+                    window.dispatchEvent(new Event(workspaceMenuEvent))
+                  }
+                  style={
+                    settings.photo
+                      ? { backgroundImage: "url(" + settings.photo + ")" }
+                      : undefined
+                  }
                 >
-                  <Icon name="add" size={17} />
-                  Quick add
+                  {!settings.photo && (name?.[0] ?? "A").toUpperCase()}
                 </button>
+                <h1>Hi{name ? ", " + name : ""}!</h1>
               </div>
+              <h2>
+                {day === current.day
+                  ? "Today’s schedule"
+                  : dateLabel.format(new Date(day + "T00:00:00Z"))}
+              </h2>
+              <time role="img" aria-label={"Local time " + clock}>
+                {dateLabel.format(new Date(current.day + "T00:00:00Z"))} ·{" "}
+                {clock}
+              </time>
             </header>
-            <div className={s.columns}>
-              <div className={s.work}>
-                <FocusCard
+            <div className="meadowGrid">
+              <aside className="progressCol">
+                <Progress
+                  key={owner}
+                  revision={attempt}
+                  owner={owner}
+                  day={current.day}
+                  select={selectProject}
+                  project={project}
+                  tasks={current.plannedTasks.filter(applies)}
+                  review={visible("Weekly review")}
+                />
+                <div className="dayLinks">
+                  <Link href="/plan">Plan tomorrow ↗</Link>
+                  <Link href="/tasks">Inbox</Link>
+                  <Link href="/studio#Reflection">Reflect on today</Link>
+                  <button onClick={openPanel("Customize Today")}>
+                    Personalize
+                  </button>
+                </div>
+              </aside>
+              <div className="agendaCol">
+                <Timeline
+                  focusCard={
+                    day === current.day ? (
+                      <FocusCard
+                        key={owner}
+                        owner={owner}
+                        task={chosen}
+                        events={currentEvents}
+                        now={now ?? 0}
+                        revision={attempt}
+                        onAdd={focusInput}
+                        canSwitch={open.length > 1}
+                        onSwitch={() =>
+                          setPick(
+                            open[
+                              (open.findIndex((t) => t.id === chosen?.id) + 1) %
+                                open.length
+                            ].id,
+                          )
+                        }
+                      />
+                    ) : null
+                  }
+                  tasks={tasks}
+                  onComplete={todo}
+                  onPick={setPick}
+                  onChecked={refresh}
                   key={owner}
                   owner={owner}
-                  task={chosen}
-                  events={currentEvents}
-                  now={now ?? 0}
+                  today={current.day}
+                  day={day}
+                  timezone={timezone}
+                  clock={clock ?? ""}
                   revision={attempt}
-                  onAdd={focusInput}
-                  canSwitch={open.length > 1}
-                  onSwitch={() =>
-                    setPick(
-                      open[
-                        (open.findIndex((t) => t.id === chosen?.id) + 1) %
-                          open.length
-                      ].id,
-                    )
-                  }
-                />
+                  monthData={monthDays}
+                  events={visibleAgenda}
+                  onSelect={(d) => {
+                    setSelected(d === current.day ? "" : d);
+                    setMonthChoice(monthAt(d));
+                  }}
+                  onOpenHabits={openPanel("Habits")}
+                  onOpenCalendar={openPanel("Calendar")}
+                >
+                  <MonthPicker
+                    month={month}
+                    selected={day}
+                    today={current.day}
+                    days={monthDays}
+                    onChangeMonth={setMonthChoice}
+                    onSelect={(d) => {
+                      setSelected(d === current.day ? "" : d);
+                      setMonthChoice(monthAt(d));
+                    }}
+                  />
+                </Timeline>
+                {day === current.day && currentEvents && now && (
+                  <Suggestion
+                    tasks={open}
+                    day={day}
+                    owner={owner}
+                    timezone={timezone}
+                    now={now}
+                    events={currentEvents}
+                    refresh={refresh}
+                  />
+                )}
+              </div>
+              <aside className="quickCol">
                 <section className={s.panel + " " + s.todo} aria-label="To-do">
                   <header>
-                    <h2>Tasks</h2>
-                    <span className={s.count}>
-                      {done.length}/{tasks.length}
-                    </span>
+                    <h2 aria-label="Quick tasks">Quick tasks</h2>
+                    <button
+                      aria-label="Quick add"
+                      className="quickAdd"
+                      onClick={() =>
+                        window.dispatchEvent(new Event("almostflow:capture"))
+                      }
+                    >
+                      + Add
+                    </button>
                     <div className={s.filters}>
                       <button
                         aria-pressed={!completed}
@@ -526,38 +593,30 @@ export default function Today() {
                     }}
                   />
                 </section>
+                {visible("Voice capture") && (
+                  <Voice
+                    key={owner}
+                    save={async (title) => {
+                      const ok = await add(title);
+                      if (ok) showCompleted(false);
+                      return ok;
+                    }}
+                  />
+                )}
+                {hour >= 18 && (
+                  <Link className="evening" href="/plan">
+                    Pick tomorrow’s priorities →
+                  </Link>
+                )}
+              </aside>
+            </div>
+            <div className="extras">
+              {visible("Publishing") && (
                 <Publishing key={owner} owner={owner} day={current.day} />
+              )}
+              {visible("Water") && (
                 <WaterStrip water={water} onOpen={openPanel("Water")} />
-              </div>
-              <Timeline
-                key={owner}
-                owner={owner}
-                today={current.day}
-                day={day}
-                timezone={timezone}
-                clock={clock ?? ""}
-                revision={attempt}
-                monthData={monthDays}
-                events={visibleAgenda}
-                onSelect={(d) => {
-                  setSelected(d === current.day ? "" : d);
-                  setMonthChoice(monthAt(d));
-                }}
-                onOpenHabits={openPanel("Habits")}
-                onOpenCalendar={openPanel("Calendar")}
-              >
-                <MonthPicker
-                  month={month}
-                  selected={day}
-                  today={current.day}
-                  days={monthDays}
-                  onChangeMonth={setMonthChoice}
-                  onSelect={(d) => {
-                    setSelected(d === current.day ? "" : d);
-                    setMonthChoice(monthAt(d));
-                  }}
-                />
-              </Timeline>
+              )}
             </div>
             {(agendaError || monthError) && (
               <p role="alert">
@@ -629,6 +688,13 @@ export default function Today() {
                 )}
                 {panel === "Customize Today" && (
                   <div className={styles.waterForm}>
+                    <Appearance owner={owner} />
+                    <button onClick={openPanel("Water")}>
+                      Water and reminders
+                    </button>
+                    <Link href="/studio#Reminders">Planning reminders</Link>
+                    <Link href="/insights">Insights and screen time</Link>
+                    <Link href="/signin">Account settings</Link>
                     <label className={styles.inline}>
                       <input
                         type="checkbox"

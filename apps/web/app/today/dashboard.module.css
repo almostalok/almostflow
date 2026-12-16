@@ -104,7 +104,7 @@
   --step: 1.11rem;
   position: relative;
   height: calc(var(--step) * 5);
-  background: radial-gradient(circle, #555354 1.8px, transparent 2.2px) 0 0 /
+  background: radial-gradient(circle, #8397a7 1.8px, transparent 2.2px) 0 0 /
     var(--step) var(--step);
 }
 .dots::after,
@@ -317,7 +317,7 @@
   border-radius: 2rem;
   background: var(--af-accent);
   border-color: var(--af-accent);
-  color: white;
+  color: #111820;
   font-size: clamp(1rem, 2.06vw, 1.45rem);
   font-weight: 550;
   box-sizing: border-box;
@@ -348,7 +348,7 @@
 }
 .month a[aria-current] {
   background: var(--af-accent);
-  color: white;
+  color: #111820;
   border-radius: 0.45rem;
 }
 .row .actions button {

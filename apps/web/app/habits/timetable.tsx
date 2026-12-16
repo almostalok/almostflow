@@ -157,6 +157,14 @@ function HabitsChart({
   showHistory: () => void;
 }) {
   const scheduled = items.filter((habit) => inSchedule(habit, selected));
+  let streak = 0;
+  for (const day of days) {
+    if (day > today || day > selected) break;
+    const due = items.filter((h) => inSchedule(h, day));
+    if (!due.length) continue;
+    if (due.every((h) => h.checkedDays.includes(day))) streak++;
+    else if (day !== today) streak = 0;
+  }
   const total = scheduled.length;
   const done = countDone(scheduled, selected);
   const scale = Math.max(
@@ -176,6 +184,10 @@ function HabitsChart({
         value={done}
         aria-label="Selected day completion"
       />
+      <p>
+        {month ? "Month" : "Week"} streak · {streak}{" "}
+        {streak === 1 ? "day" : "days"} with all routines done
+      </p>
       <h4>Habit completions</h4>
       <div className={styles.chart}>
         <span className={styles.chartScale} aria-hidden="true">
