@@ -1,10 +1,10 @@
 .wordmark {
   display: inline-flex;
   align-items: center;
-  gap: 0.58rem;
+  gap: 0.46rem;
   color: #f8f7f5;
-  font: 700 1.42rem/1 var(--af-font);
-  letter-spacing: -0.055em;
+  font: 685 1.36rem/1 var(--af-font);
+  letter-spacing: -0.045em;
   text-decoration: none;
 }
 .wordmark .mark {

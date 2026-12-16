@@ -1,6 +1,9 @@
 import { iconPaths, type IconName } from "@almostflow/design-tokens";
 
 const symbols = {
+  eye: "M2 12Q12 -4 22 12Q12 28 2 12ZM15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0Z",
+  hidden:
+    "M3 3l18 18M2 12q4-6 7-6M8 6Q5 7 2 12q5 8 13 6M12 5q6 0 10 7l-3 4M9 9a4 4 0 0 0 6 6",
   studio:
     "M5 4h14a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2M10 9l5 3-5 3Z",
   spark:

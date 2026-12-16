@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ZonePicker, localClock } from "./zone-picker";
+import { Icon } from "./ui-icon";
 import { Brand } from "./brand";
 import { api, readAccount, session, type Account } from "./identity-api";
 import { SetupProgress, StarterSetup } from "./starter-setup";
@@ -127,36 +129,52 @@ export default function Identity() {
   const [mode, setMode] = useState<Mode>("login");
   const [account, setAccount] = useState<Account | null>(null);
   const [pending, setPending] = useState(true);
-  const [editing, setEditing] = useState<"name" | "timezone" | null>(null);
-  const editName = editing ? editing === "name" : !account?.displayName;
+  const [checking, check] = useState(true);
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState("");
+  const [zone, setZone] = useState("");
+  const [reveal, setReveal] = useState(false);
+  const [email, setEmail] = useState("");
   const [notice, setNotice] = useState("");
   const [starterOwner, setStarterOwner] = useState<string>();
-  const showingStarter = !!account && starterOwner === account.id && !editing;
   const router = useRouter();
   const heading = useRef<HTMLHeadingElement>(null);
+  const starter = account && starterOwner === account.id;
+  const profile = account && (!account.onboardingCompletedAt || editing);
   const step =
-    account && !account.onboardingCompletedAt
-      ? editName
+    account && (!account.onboardingCompletedAt || starter)
+      ? profile
         ? 1
         : 2
-      : showingStarter
-        ? 3
-        : undefined;
+      : undefined;
+  const settings = account && !step;
+  function populate(user: Account | null) {
+    setAccount(user);
+    setEditing(false);
+    setStarterOwner(resumeStarter(user));
+    setName(user?.displayName ?? "");
+    setZone(
+      (
+        user?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone
+      ).replace("Asia/Calcutta", "Asia/Kolkata"),
+    );
+  }
   useEffect(() => {
-    if (step) heading.current?.focus({ preventScroll: true });
-  }, [step]);
+    if (!checking) heading.current?.focus({ preventScroll: true });
+  }, [checking, step, editing, mode, account?.id]);
   const googleEnabled =
     process.env.NEXT_PUBLIC_ALMOSTFLOW_GOOGLE_SIGN_IN === "true";
 
   useEffect(() => {
     let active = true;
+    if (new URLSearchParams(window.location.search).get("start") === "1")
+      setMode("register");
     const failedGoogle =
       new URLSearchParams(window.location.search).get("google") === "failed";
     void session()
       .then((user) => {
         if (!active) return;
-        setAccount(user);
-        setStarterOwner(resumeStarter(user));
+        populate(user);
         if (failedGoogle)
           setNotice("Google sign-in didn’t complete. You can try again.");
       })
@@ -164,7 +182,10 @@ export default function Identity() {
         if (active) setNotice("We couldn’t connect. Try signing in again.");
       })
       .finally(() => {
-        if (active) setPending(false);
+        if (active) {
+          setPending(false);
+          check(false);
+        }
       });
     return () => {
       active = false;
@@ -188,8 +209,13 @@ export default function Identity() {
       });
       if (response.ok) {
         const user = await readAccount(response);
-        setAccount(user);
-        setStarterOwner(resumeStarter(user));
+        setReveal(false);
+        if (user.onboardingCompletedAt && !resumeStarter(user)) {
+          check(true);
+          router.replace("/today");
+          return;
+        }
+        populate(user);
       } else if (response.status === 429)
         setNotice("Too many attempts. Wait a minute and try again.");
       else
@@ -207,54 +233,80 @@ export default function Identity() {
 
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!account) return;
-    const fields = new FormData(event.currentTarget);
-    const payload = !editName
-      ? { step: "timezone", timezone: fields.get("timezone") }
-      : { step: "name", displayName: fields.get("displayName") };
-    setNotice("");
+    if (!account || pending) return;
+    const displayName = name.trim(),
+      timezone = zone.trim();
+    if (!displayName) {
+      setNotice("Enter a name to use in your workspace.");
+      return;
+    }
+    if (!localClock(timezone)) {
+      setNotice("Select a time zone from the list.");
+      return;
+    }
     setPending(true);
+    setNotice("");
     try {
       const current = await session();
       if (current?.id !== account.id) {
-        setEditing(null);
-        setAccount(current);
-        setNotice("Your session changed. Sign in to continue.");
+        populate(current);
+        setNotice("Your session changed. Check your details and try again.");
         return;
       }
-      const response = await api("/me", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      if (response.ok) {
-        const updated = await readAccount(response);
-        setAccount(updated);
-        setEditing(null);
-        if (!account.onboardingCompletedAt && updated.onboardingCompletedAt) {
-          setStarterOwner(updated.id);
-          try {
-            sessionStorage.setItem(starterKey(updated.id), "pending");
-          } catch {}
+      let updated = current;
+      const changes = [];
+      if (displayName !== current.displayName)
+        changes.push({ step: "name", displayName });
+      if (!current.onboardingCompletedAt || timezone !== current.timezone)
+        changes.push({ step: "timezone", timezone });
+      for (const change of changes) {
+        const response = await api("/me", {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Almostflow-Account": account.id,
+          },
+          body: JSON.stringify(change),
+        });
+        if (response.status === 401) {
+          populate(null);
+          setNotice("Your session expired. Sign in again.");
+          return;
         }
-      } else if (response.status === 401) {
-        setEditing(null);
-        setAccount(null);
-        setNotice("Your session expired. Sign in to continue.");
-      } else setNotice("Check the entered value and try again.");
+        if (!response.ok) {
+          setAccount(updated);
+          setNotice(
+            change.step === "timezone"
+              ? "Check your time zone and try again."
+              : "Check your display name and try again.",
+          );
+          return;
+        }
+        updated = await readAccount(response);
+      }
+      setAccount(updated);
+      setEditing(false);
+      if (!account.onboardingCompletedAt && updated.onboardingCompletedAt) {
+        setStarterOwner(updated.id);
+        try {
+          sessionStorage.setItem(starterKey(updated.id), "pending");
+        } catch {}
+      }
     } catch {
-      setNotice("We couldn’t save your setup. Please try again.");
+      setNotice(
+        "Couldn’t save your profile. Check your connection and try again.",
+      );
     } finally {
       setPending(false);
     }
   }
-
   function leaveStarter(destination = "/today") {
     if (starterOwner) {
       try {
         sessionStorage.removeItem(starterKey(starterOwner));
       } catch {}
     }
+    check(true);
     setStarterOwner(undefined);
     router.replace(destination);
   }
@@ -267,7 +319,10 @@ export default function Identity() {
       const response = await api("/auth/logout", { method: "POST" });
       if (!response.ok && response.status !== 401)
         throw new Error("Sign-out failed");
-      setAccount(null);
+      populate(null);
+      setMode("login");
+      setEmail("");
+      setReveal(false);
     } catch {
       setNotice("Sign-out didn’t complete. Please try again.");
     } finally {
@@ -297,258 +352,306 @@ export default function Identity() {
   return (
     <div className={styles.shell}>
       <header className={styles.header}>
-        <Brand />
+        <Brand
+          href={account?.onboardingCompletedAt ? "/today" : "/"}
+          label={
+            account?.onboardingCompletedAt
+              ? "Almostflow today"
+              : "Almostflow home"
+          }
+        />
+        {!checking &&
+          (account ? (
+            settings ? (
+              <Link href="/today">
+                Open workspace <Icon name="arrow" size={16} />
+              </Link>
+            ) : (
+              <button type="button" onClick={signOut} disabled={pending}>
+                Sign out
+              </button>
+            )
+          ) : (
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => {
+                setMode(mode === "login" ? "register" : "login");
+                setNotice("");
+                setReveal(false);
+              }}
+            >
+              {mode === "login" ? "Create an account" : "Back to sign in"}{" "}
+              <Icon name="arrow" size={16} />
+            </button>
+          ))}
       </header>
-      <main className={styles.layout} data-setup={!!step}>
-        {!step && (
-          <aside className={styles.brand}>
-            <p>Give your best hours to your best work.</p>
-          </aside>
-        )}
-        <section
-          className={styles.panel}
-          aria-labelledby="identity-title"
-          aria-busy={pending}
-        >
-          {showingStarter && account ? (
-            <>
-              <SetupProgress step={3} />
-              <h1 id="identity-title" ref={heading} tabIndex={-1}>
-                Start your planner
-              </h1>
-              <p className={styles.description}>
-                Add one thing you want to get done or repeat.
-              </p>
-              <StarterSetup
-                key={account.id}
-                owner={account.id}
-                timezone={account.timezone ?? "UTC"}
-                onDone={leaveStarter}
-                onExpired={() => {
-                  setAccount(null);
-                  setNotice("Your session expired. Sign in to continue.");
-                }}
-              />
-            </>
-          ) : account && (!account.onboardingCompletedAt || editing) ? (
-            <>
-              {step && <SetupProgress step={step} />}
-              <h1 id="identity-title" ref={heading} tabIndex={-1}>
-                {!editName ? "Set your time zone" : "What should we call you?"}
-              </h1>
-              <p className={styles.description}>
-                {!editName
-                  ? "Your time zone keeps dates and reminders aligned with your day."
-                  : "This name appears in your workspace."}
-              </p>
-              <form
-                key={editName ? "name" : "timezone"}
-                className={styles.form}
-                onSubmit={saveProfile}
-              >
-                {!editName ? (
-                  <>
-                    <label htmlFor="timezone">Time zone</label>
-                    <input
-                      id="timezone"
-                      name="timezone"
-                      defaultValue={
-                        account.timezone ??
-                        Intl.DateTimeFormat().resolvedOptions().timeZone
-                      }
-                      maxLength={100}
-                      list="setup-time-zones"
-                      aria-describedby="timezone-help"
+      {checking ? (
+        <main className={styles.loading} role="status">
+          Opening your workspace…
+        </main>
+      ) : (
+        <main className={styles.layout} data-account={!!settings}>
+          {!settings && (
+            <aside className={styles.brand} aria-label="Workspace preview">
+              <div className={styles.tag}>
+                <Icon name={step ? "today" : "timer"} size={15} />
+                {step ? "Your workspace" : "Daily planner"}
+              </div>
+              {step ? (
+                <>
+                  <p>
+                    {name.trim()
+                      ? "Hi, " + name.trim().split(/\s+/)[0]
+                      : "Your day"}
+                    <em>.</em>
+                  </p>
+                  <div className={styles.preview}>
+                    <span>
+                      <Icon name="clock" size={16} />
+                      {localClock(zone) || "––:––"}
+                    </span>
+                    <span>{zone.replaceAll("_", " ")}</span>
+                  </div>
+                </>
+              ) : (
+                <p>
+                  One day.
+                  <br />
+                  <em>One clear focus.</em>
+                </p>
+              )}
+            </aside>
+          )}
+          <section
+            className={styles.panel}
+            aria-labelledby="identity-title"
+            aria-busy={pending}
+          >
+            {step && <SetupProgress step={step} />}
+            <h1 id="identity-title" tabIndex={-1} ref={heading}>
+              {step === 1
+                ? "Make it yours"
+                : step === 2
+                  ? "Start your planner"
+                  : account
+                    ? editing
+                      ? "Edit profile"
+                      : "Account settings"
+                    : mode === "login"
+                      ? "Sign in"
+                      : "Create your account"}
+            </h1>
+            {profile && account ? (
+              <>
+                <p className={styles.description}>
+                  Your name appears on Today. Your time zone sets the schedule
+                  for tasks, habits and reminders.
+                </p>
+                <form className={styles.form} onSubmit={saveProfile}>
+                  <label htmlFor="displayName">Display name</label>
+                  <input
+                    id="displayName"
+                    name="displayName"
+                    value={name}
+                    onChange={(e) => {
+                      setName(e.target.value);
+                      setNotice("");
+                    }}
+                    placeholder="How should we greet you?"
+                    autoComplete="nickname"
+                    maxLength={80}
+                    disabled={pending}
+                    required
+                  />
+                  <ZonePicker
+                    zone={zone}
+                    change={(value) => {
+                      setZone(value);
+                      setNotice("");
+                    }}
+                    disabled={pending}
+                  />
+                  <button
+                    type="submit"
+                    className={styles.primary}
+                    disabled={pending}
+                  >
+                    {pending ? "Saving…" : step ? "Continue" : "Save changes"}
+                    <Icon name="arrow" size={17} />
+                  </button>
+                  {editing && (
+                    <button
+                      type="button"
+                      className={styles.toggle}
                       disabled={pending}
-                      required
-                    />
-                    <datalist id="setup-time-zones">
-                      {[
-                        "UTC",
-                        ...(Intl.supportedValuesOf?.("timeZone") ?? [
-                          "Asia/Kolkata",
-                          "Europe/London",
-                          "America/New_York",
-                          "America/Los_Angeles",
-                        ]),
-                      ].map((zone) => (
-                        <option value={zone} key={zone} />
-                      ))}
-                    </datalist>
-                    <p id="timezone-help" className={styles.hint}>
-                      Use a time zone such as Asia/Kolkata or UTC.
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <label htmlFor="displayName">Display name</label>
-                    <input
-                      id="displayName"
-                      name="displayName"
-                      defaultValue={account.displayName ?? ""}
-                      autoComplete="nickname"
-                      maxLength={80}
-                      disabled={pending}
-                      required
-                    />
-                  </>
-                )}
+                      onClick={() => {
+                        setEditing(false);
+                        setName(account.displayName ?? "");
+                        setZone(account.timezone ?? "UTC");
+                        setNotice("");
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  )}
+                </form>
+              </>
+            ) : null}
+            {starter && account && (
+              <div hidden={!!profile}>
+                <p className={styles.description}>
+                  Choose a priority or a daily routine. You can add more from
+                  Today.
+                </p>
+                <StarterSetup
+                  key={account.id}
+                  owner={account.id}
+                  timezone={account.timezone ?? "UTC"}
+                  onDone={leaveStarter}
+                  onBack={() => {
+                    setEditing(true);
+                    setNotice("");
+                  }}
+                  onExpired={() => {
+                    populate(null);
+                    setNotice("Your session expired. Sign in to continue.");
+                  }}
+                />
+              </div>
+            )}
+            {account && !profile && !starter && (
+              <>
+                <div className={styles.person}>
+                  <b>
+                    {(account.displayName || account.email)
+                      .slice(0, 1)
+                      .toUpperCase()}
+                  </b>
+                  <div>
+                    <strong>{account.displayName}</strong>
+                    <span>{account.email}</span>
+                    <span>{account.timezone}</span>
+                  </div>
+                </div>
                 <button
-                  type="submit"
-                  className={styles.primary}
-                  disabled={pending}
-                >
-                  {editing && !step ? "Save changes" : "Continue"}
-                </button>
-              </form>
-              {step === 2 && !editing && (
-                <button
-                  className={styles.toggle}
                   type="button"
-                  disabled={pending}
+                  className={styles.secondary}
                   onClick={() => {
-                    setEditing("name");
+                    setEditing(true);
                     setNotice("");
                   }}
                 >
-                  Back
+                  Edit profile <Icon name="customize" size={17} />
                 </button>
-              )}
-              <button
-                type="button"
-                className={styles.toggle}
-                disabled={pending}
-                onClick={
-                  editing
-                    ? () => {
-                        setEditing(null);
-                        setNotice("");
-                      }
-                    : signOut
-                }
-              >
-                {editing ? "Cancel" : "Sign out"}
-              </button>
-            </>
-          ) : account ? (
-            <>
-              <h1 id="identity-title">
-                {account.displayName
-                  ? `Welcome, ${account.displayName}`
-                  : "You’re signed in"}
-              </h1>
-              <p className={styles.description}>{account.email}</p>
-              <button
-                type="button"
-                className={styles.toggle}
-                disabled={pending}
-                onClick={() => setEditing("name")}
-              >
-                Edit display name
-              </button>
-              <button
-                type="button"
-                className={styles.toggle}
-                disabled={pending}
-                onClick={() => setEditing("timezone")}
-              >
-                Edit time zone
-              </button>
-              <Link className={styles.toggle} href="/today">
-                Open workspace
-              </Link>
-              <DeviceSessions />
-              <button
-                className={styles.primary}
-                type="button"
-                onClick={signOut}
-                disabled={pending}
-              >
-                Sign out
-              </button>
-            </>
-          ) : (
-            <>
-              <h1 id="identity-title">
-                {mode === "login" ? "Sign in" : "Create your account"}
-              </h1>
-              <p className={styles.description}>
-                {mode === "login"
-                  ? "Use your email to access your workspace."
-                  : "Use your email to get started."}
-              </p>
-              <form key={mode} className={styles.form} onSubmit={submit}>
-                <label htmlFor="email">Email</label>
-                <input
-                  id="email"
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  maxLength={254}
-                  required
-                />
-                <label htmlFor="password">Password</label>
-                <input
-                  id="password"
-                  name="password"
-                  type="password"
-                  autoComplete={
-                    mode === "login" ? "current-password" : "new-password"
-                  }
-                  minLength={mode === "register" ? 12 : 1}
-                  maxLength={128}
-                  aria-describedby={
-                    mode === "register" ? "password-help" : undefined
-                  }
-                  required
-                />
-                {mode === "register" && (
-                  <span id="password-help" className={styles.hint}>
-                    Use at least 12 characters.
-                  </span>
-                )}
                 <button
-                  className={styles.primary}
-                  type="submit"
-                  disabled={pending}
-                >
-                  {pending
-                    ? "Please wait…"
-                    : mode === "login"
-                      ? "Sign in"
-                      : "Create account"}
-                </button>
-              </form>
-              {googleEnabled && (
-                <button
-                  className={styles.secondary}
                   type="button"
-                  onClick={googleSignIn}
+                  className={styles.secondary}
+                  onClick={() => {
+                    setStarterOwner(account.id);
+                    setNotice("");
+                  }}
+                >
+                  Add a starter task or habit <Icon name="add" size={16} />
+                </button>
+                <DeviceSessions />
+                <button
+                  type="button"
+                  className={styles.toggle}
+                  onClick={signOut}
                   disabled={pending}
                 >
-                  Continue with Google
+                  Sign out
                 </button>
-              )}
-              <button
-                className={styles.toggle}
-                type="button"
-                disabled={pending}
-                onClick={() => {
-                  setMode(mode === "login" ? "register" : "login");
-                  setNotice("");
-                }}
-              >
-                {mode === "login" ? "Create an account" : "Back to sign in"}
-              </button>
-            </>
-          )}
-          {notice && (
-            <p className={styles.notice} role="alert">
-              {notice}
-            </p>
-          )}
-        </section>
-      </main>
+              </>
+            )}
+            {!account && (
+              <>
+                <p className={styles.description}>
+                  {mode === "login"
+                    ? "Continue to your daily workspace."
+                    : "Set up your personal planner with your email."}
+                </p>
+                <form key={mode} className={styles.form} onSubmit={submit}>
+                  <label htmlFor="email">Email</label>
+                  <input
+                    id="email"
+                    name="email"
+                    type="email"
+                    autoComplete="email"
+                    value={email}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      setNotice("");
+                    }}
+                    placeholder="you@example.com"
+                    maxLength={254}
+                    required
+                    disabled={pending}
+                  />
+                  <label htmlFor="password">Password</label>
+                  <div className={styles.zoneBox}>
+                    <input
+                      id="password"
+                      name="password"
+                      type={reveal ? "text" : "password"}
+                      autoComplete={
+                        mode === "login" ? "current-password" : "new-password"
+                      }
+                      minLength={mode === "register" ? 12 : 1}
+                      maxLength={128}
+                      required
+                      disabled={pending}
+                      aria-describedby={
+                        mode === "register" ? "password-help" : undefined
+                      }
+                    />
+                    <button
+                      type="button"
+                      aria-label={reveal ? "Hide password" : "Show password"}
+                      onClick={() => setReveal(!reveal)}
+                    >
+                      <Icon name={reveal ? "hidden" : "eye"} size={18} />
+                    </button>
+                  </div>
+                  {mode === "register" && (
+                    <span id="password-help" className={styles.hint}>
+                      Use at least 12 characters.
+                    </span>
+                  )}
+                  <button
+                    type="submit"
+                    className={styles.primary}
+                    disabled={pending}
+                  >
+                    {pending
+                      ? "Please wait…"
+                      : mode === "login"
+                        ? "Sign in"
+                        : "Create account"}{" "}
+                    <Icon name="arrow" size={17} />
+                  </button>
+                </form>
+                {googleEnabled && (
+                  <button
+                    type="button"
+                    className={styles.secondary}
+                    onClick={googleSignIn}
+                    disabled={pending}
+                  >
+                    Continue with Google
+                  </button>
+                )}
+              </>
+            )}
+            {notice && (
+              <p role="alert" className={styles.notice}>
+                {notice}
+              </p>
+            )}
+          </section>
+        </main>
+      )}
     </div>
   );
 }

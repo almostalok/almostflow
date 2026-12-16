@@ -7,12 +7,14 @@ import { plannerRequest, PlannerError } from "./planner-client";
 import { Icon } from "./ui-icon";
 import styles from "./identity.module.css";
 
-export function SetupProgress({ step }: { step: 1 | 2 | 3 }) {
+export function SetupProgress({ step }: { step: 1 | 2 }) {
   return (
     <div className={styles.progress}>
-      <p className={styles.hint}>Step {step} of 3</p>
+      <p className={styles.hint}>
+        0{step} / 02 · {step === 1 ? "Profile" : "First plan"}
+      </p>
       <span className={styles.progressTrack} aria-hidden="true">
-        {[1, 2, 3].map((item) => (
+        {[1, 2].map((item) => (
           <i key={item} data-filled={item <= step} />
         ))}
       </span>
@@ -23,11 +25,13 @@ export function SetupProgress({ step }: { step: 1 | 2 | 3 }) {
 export function StarterSetup({
   owner,
   timezone,
+  onBack,
   onDone,
   onExpired,
 }: {
   owner: string;
   timezone: string;
+  onBack: () => void;
   onDone: (destination?: string) => void;
   onExpired: () => void;
 }) {
@@ -35,7 +39,16 @@ export function StarterSetup({
   const [title, setTitle] = useState("");
   const [name, setName] = useState("");
   const [time, setTime] = useState("07:00");
-  const [tomorrow, setTomorrow] = useState(false);
+  const [tomorrow, setTomorrow] = useState(
+    () =>
+      Number(
+        new Intl.DateTimeFormat("en-GB", {
+          hour: "2-digit",
+          hourCycle: "h23",
+          timeZone: timezone,
+        }).format(new Date()),
+      ) >= 19,
+  );
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
@@ -88,18 +101,8 @@ export function StarterSetup({
         <legend className={styles.srOnly}>Start with</legend>
         {(
           [
-            [
-              "task",
-              "tasks",
-              "Plan a task",
-              "Put it on today’s or tomorrow’s list.",
-            ],
-            [
-              "habit",
-              "calendar",
-              "Schedule a habit",
-              "Give it a time to repeat each day.",
-            ],
+            ["task", "tasks", "Plan a task", "Once"],
+            ["habit", "calendar", "Schedule a habit", "Daily"],
           ] as const
         ).map(([value, icon, heading, detail]) => (
           <label key={value} className={styles.choice}>
@@ -113,7 +116,7 @@ export function StarterSetup({
                 setNotice("");
               }}
             />
-            <Icon size={20} name={icon} />
+            <Icon size={18} name={kind === value ? "check" : icon} />
             <span>
               <strong>{heading}</strong>
               <small>{detail}</small>
@@ -126,13 +129,33 @@ export function StarterSetup({
           <label htmlFor="starter-title">Task name</label>
           <input
             id="starter-title"
-            placeholder="e.g. Outline my next project"
+            placeholder="e.g. Draft the first video script"
             required
             maxLength={200}
             value={title}
             onChange={(event) => setTitle(event.target.value)}
             disabled={busy}
           />
+          <div
+            className={styles.presets}
+            role="group"
+            aria-label="Task suggestions"
+          >
+            {["Draft a post", "Record a video", "Review my goals"].map(
+              (task) => (
+                <button
+                  type="button"
+                  key={task}
+                  disabled={busy}
+                  className={styles.preset}
+                  aria-pressed={title === task}
+                  onClick={() => setTitle(task)}
+                >
+                  {task}
+                </button>
+              ),
+            )}
+          </div>
           <label htmlFor="starter-day">Planned for</label>
           <select
             id="starter-day"
@@ -165,6 +188,7 @@ export function StarterSetup({
               <button
                 type="button"
                 key={habit.name}
+                aria-pressed={name === habit.name && time === habit.time}
                 disabled={busy}
                 className={styles.preset}
                 onClick={() => {
@@ -199,14 +223,24 @@ export function StarterSetup({
             ? "Add task and continue"
             : "Add habit and continue"}
       </button>
-      <button
-        type="button"
-        className={styles.toggle}
-        onClick={() => onDone()}
-        disabled={busy}
-      >
-        Skip for now
-      </button>
+      <div className={styles.actions}>
+        <button
+          type="button"
+          className={styles.toggle}
+          onClick={onBack}
+          disabled={busy}
+        >
+          Back
+        </button>
+        <button
+          type="button"
+          className={styles.toggle}
+          onClick={() => onDone()}
+          disabled={busy}
+        >
+          Skip for now
+        </button>
+      </div>
     </form>
   );
 }

@@ -41,8 +41,8 @@ export default function Welcome() {
             Plan tomorrow’s priorities, protect time to create, and keep your
             routines in sight.
           </p>
-          <Link className={styles.open} href="/signin">
-            Open Almostflow <Icon name="arrow" size={18} />
+          <Link className={styles.open} href="/signin?start=1">
+            Create your workspace <Icon name="arrow" size={18} />
           </Link>
         </section>
         <PlannerPreview />
