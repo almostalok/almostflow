@@ -1093,6 +1093,23 @@ try {
             .map((b) => b.textContent),
         );
       if (native.length) findings.push({ route, width, native });
+      if (width === 1280 && ["/tasks", "/today", "/calendar"].includes(route)) {
+        const previous = page.viewportSize();
+        const targetWidth = route === "/tasks" ? 734 : 1276;
+        await page.setViewportSize({ width: targetWidth, height: 947 });
+        await page.evaluate(() => document.fonts.ready.then(() => true));
+        assert.ok(
+          await page
+            .locator("[data-workspace-scroll]")
+            .evaluate((el) => el.scrollWidth <= el.clientWidth),
+          route + " overflows at " + targetWidth,
+        );
+        if (output)
+          await page.screenshot({
+            path: join(output, "review-" + route.slice(1) + ".png"),
+          });
+        await page.setViewportSize(previous);
+      }
       if (output && (width === 1280 || width === 320))
         await page.screenshot({
           path: join(

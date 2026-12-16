@@ -27,6 +27,10 @@ The [welcome page](../../apps/web/app/welcome.tsx) shares the planner’s landsc
 
 Run `node tests/landing-browser.mjs` against the local web pilot to exercise navigation, image enlargement, the sample day and FAQ. The test uses Edge by default. Select `firefox` or `webkit` with `ALMOSTFLOW_VISUAL_ENGINE`.
 
+## Workspace surfaces
+
+[Today at 1276 px](screenshots/review-today.png) keeps the paper grain and gradients behind the content. Use translucent surfaces for groups, solid backgrounds for sticky table headers and clear outlines for keyboard focus. [Tasks at 734 px](screenshots/review-tasks.png) groups project, priority and estimate before the dates. The form adapts to the width of its panel. [Calendar at 1276 px](screenshots/review-calendar.png) highlights the selected day with the user's accent and uses a separate blue marker for the current time.
+
 ## Layout and interaction
 
 Use [CardScroll](../../apps/web/app/card-scroll.tsx) for schedules and long lists. Start the agenda near the active item. Keep keyboard focus visible inside the scroll area. Show scroll controls only when items extend beyond it. Motion should respect reduced motion preferences and preserve text contrast.
