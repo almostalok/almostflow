@@ -3,7 +3,7 @@ import type { IconName } from "@almostflow/design-tokens";
 type WorkspacePage = {
   label: string;
   href: string;
-  icon: IconName;
+  icon: IconName | "studio" | "moon";
   keywords?: string;
 };
 
@@ -26,7 +26,7 @@ export const workspaceGroups: { label: string; pages: WorkspacePage[] }[] = [
       {
         label: "Studio",
         href: "/studio",
-        icon: "note",
+        icon: "studio",
         keywords:
           "create publish content 90 days mission motivation reminders alarm reflection",
       },
@@ -39,7 +39,7 @@ export const workspaceGroups: { label: string; pages: WorkspacePage[] }[] = [
       {
         label: "Plan tomorrow",
         href: "/plan",
-        icon: "calendar",
+        icon: "moon",
         keywords: "daily nightly plan",
       },
       {

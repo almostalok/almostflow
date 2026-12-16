@@ -354,7 +354,10 @@ function Dock({ path }: { path: string }) {
           path={path}
           onDismiss={dismissMenu}
           onNavigate={() => setPanel(null)}
-          onCapture={() => toggle("capture")}
+          onCapture={() => {
+            if (!title) setDestination("Inbox");
+            toggle("capture");
+          }}
           onCustomize={
             path === "/today"
               ? () => {

@@ -433,3 +433,29 @@
 .capture .save:hover {
   background: #ff9e65;
 }
+
+.area .quickDialog .capture {
+  border-radius: 0.42rem;
+}
+.capture button[aria-pressed="true"] {
+  background: var(--af-alert);
+  color: var(--af-accent-text);
+  border-color: #ac5e34;
+}
+.area .capture input {
+  min-height: 2.8rem;
+  border-color: var(--af-control-line);
+  width: 100%;
+  box-sizing: border-box;
+}
+.capture .save {
+  min-height: 2.45rem;
+  min-width: 6rem;
+}
+.capture header button:hover {
+  background: var(--af-raised);
+}
+.rail .profile span {
+  text-align: left;
+  font-size: 0.835rem;
+}
