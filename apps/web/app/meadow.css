@@ -1203,3 +1203,110 @@ html body [data-sky] main[class] select:not([multiple]) option:checked {
 .cardStack[data-kind="agenda"] .cardViewport:focus-visible {
   outline-offset: -3px;
 }
+
+/* Keep the texture behind the workspace so lettering stays crisp. */
+[data-sky="workspace"] {
+  --glass: linear-gradient(125deg, #ffffffa8, #f7fcff70);
+  --af-panel: #ffffffc9;
+  --af-field: #ffffffc9;
+  --af-raised: #ffffffac;
+  --af-line: #365d7c30;
+  --af-control-line: #35567352;
+  --glass-shadow: inset 0 1px #ffffffbd, 0 8px 28px #214e770c;
+  isolation: isolate;
+}
+[data-sky="workspace"]::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background:
+    radial-gradient(ellipse at 45% 45%, #ffffff4a, transparent 77%),
+    linear-gradient(180deg, #fbfdff1c 48%, #edf8ff52 88%, #e3f4ef35),
+    url("/sky-grain.svg");
+}
+html
+  body
+  [data-sky="workspace"]
+  main[class]
+  :is(
+    input:not(
+      [type="checkbox"],
+      [type="radio"],
+      [type="range"],
+      [type="color"],
+      [type="file"]
+    ),
+    textarea,
+    select
+  ):not(
+    .projectPick select,
+    .focusPaper select,
+    .quickAdd input,
+    [type="hidden"]
+  ) {
+  border-color: var(--af-control-line);
+  caret-color: #112434;
+}
+html
+  body
+  [data-sky="workspace"]
+  main[class]
+  :is(input, textarea, select):enabled:focus-visible {
+  outline: 2px solid #1b5583;
+  outline-offset: 2px;
+}
+html
+  body
+  [data-sky="workspace"]
+  main[class]
+  select:not([multiple], .projectPick select, .focusPaper select):not(
+    [aria-label="Focus duration"]
+  ) {
+  border-radius: 1.5rem;
+  background-color: #ffffffcf;
+  color: #132435;
+  border: 1px solid var(--af-control-line);
+  padding-inline-start: 0.92rem;
+  box-shadow: 0 2px 4px #15436608;
+}
+html
+  body
+  [data-sky="workspace"]
+  main[class]
+  select:not([multiple])
+  option:enabled:hover {
+  background: #e1f2ff;
+  color: #10171e;
+}
+html
+  body
+  [data-sky="workspace"]
+  main[class]
+  select:not([multiple])
+  option:checked {
+  background: color-mix(in srgb, var(--sun) 54%, white);
+  color: #10171e;
+}
+html body [data-sky="workspace"] main[class] select:enabled:hover {
+  border-color: #506f85;
+}
+html body [data-sky="workspace"] main[class] :is(input, textarea):user-invalid {
+  border-color: #a82720;
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  [data-sky="workspace"] {
+    --glass: white;
+    --af-panel: white;
+    --af-field: white;
+  }
+  [data-sky="workspace"]::before {
+    background: none;
+  }
+}
+
+[data-sky="workspace"] :is(dialog, [role="dialog"]) {
+  --af-panel: #fff;
+  --af-field: #f6faff;
+}

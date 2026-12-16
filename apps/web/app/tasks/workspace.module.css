@@ -415,3 +415,56 @@
 .shell .list li strong {
   overflow-wrap: anywhere;
 }
+
+.shell.shell .card {
+  background: var(--glass);
+  box-shadow: var(--glass-shadow);
+  border: 1px solid #ffffff75;
+  padding: clamp(0.92rem, 2vw, 1.55rem);
+}
+.shell.shell
+  .card
+  :is(input:not([type="checkbox"], [type="radio"], [type="range"]), textarea) {
+  background-color: #ffffffdc;
+  max-width: 100%;
+  box-sizing: border-box;
+  color: var(--af-text);
+}
+.shell.shell .card .primary {
+  border-radius: 2rem;
+  padding-inline: 1.25rem;
+}
+.shell.shell .card button:not(.primary, .textButton) {
+  border-color: #ffffffa6;
+  background: #ffffffb5;
+  border-radius: 2rem;
+}
+.shell.shell .card button:not(.primary, .textButton):enabled:hover {
+  background: white;
+  box-shadow: var(--shadow);
+}
+.shell .list li {
+  border-color: #365d7c24;
+}
+
+/* Full-page Calendar and Habits have a single return action beside the title. */
+.header:has(> a[href="/today"]:nth-child(2):last-child) {
+  float: right;
+  min-height: 0;
+  padding: 1rem 0 0;
+  border: 0;
+}
+.header > a[href="/today"]:nth-child(2):last-child {
+  display: inline-flex;
+  align-items: center;
+  background: #ffffffae;
+  border: 1px solid #ffffffb8;
+  border-radius: 2rem;
+  min-height: 2.45rem;
+  padding-inline: 1rem;
+  box-sizing: border-box;
+  color: #1f3748;
+}
+.header > a[href="/today"]:nth-child(2):last-child:hover {
+  background: white;
+}

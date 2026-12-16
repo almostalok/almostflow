@@ -898,3 +898,54 @@
     ),
     var(--af-coral);
 }
+
+.shell .card {
+  background: var(--glass);
+  border: 1px solid #ffffff85;
+  box-shadow: var(--glass-shadow);
+}
+.shell .segmented,
+.dialog .segmented {
+  padding: 0.25rem;
+  gap: 0.15rem;
+  background: #ffffff91;
+  border-radius: 2rem;
+}
+:is(.shell, .dialog) .segmented button[aria-pressed] {
+  border-radius: 2rem;
+  background: transparent;
+  border: none;
+  color: var(--af-text);
+  font-weight: 520;
+  padding-inline: 0.9rem;
+}
+:is(.shell, .dialog) .segmented button[aria-pressed]:hover {
+  background: #ffffffcd;
+}
+:is(.shell, .dialog) .segmented button[aria-pressed="true"] {
+  background: #101619;
+  color: white;
+}
+:is(.shell, .dialog) .monthGrid button[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--sun);
+  color: #0e1823;
+}
+.shell :is(.quiet, .iconButton),
+.dialog :is(.quiet, .iconButton) {
+  border: 1px solid #ffffff91;
+  background: #ffffffa3;
+  color: #142534;
+  border-radius: 2rem;
+}
+.shell :is(.quiet, .iconButton):hover,
+.dialog :is(.quiet, .iconButton):hover {
+  background: white;
+}
+
+.shell .pageTitle {
+  clear: none;
+}
+.shell .pageTitle + * {
+  clear: both;
+}
