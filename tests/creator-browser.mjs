@@ -43,7 +43,6 @@ try {
   await field("Password").fill(randomUUID());
   await click("Create account");
   await field("Display name").fill("Web pilot");
-  await click("Continue");
   await field("Time zone").fill("Asia/Kolkata");
   await click("Continue");
   await click("Skip for now");

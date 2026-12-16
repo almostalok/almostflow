@@ -115,7 +115,9 @@ try {
   await preview
     .getByRole("img", { name: /expanded weekly calendar/ })
     .evaluate((image) => image.decode());
-  await link("Open Almostflow").click();
+  await link("Create your workspace").click();
+  await heading("Create your account").waitFor();
+  await button("Back to sign in").click();
   await heading("Sign in").waitFor();
   assert.equal(new URL(page.url()).pathname, "/signin");
   assert.equal(
@@ -123,15 +125,31 @@ try {
     homeMark,
   );
   if (output) await page.screenshot({ path: join(output, "sign-in.png") });
+  await button("Show password").click();
+  assert.equal(await field("Password").getAttribute("type"), "text");
+  await button("Hide password").click();
   await button("Create an account").click();
-  await field("Email").fill("workspace-qa-" + randomUUID() + "@example.com");
-  await field("Password").fill(randomUUID());
+  const testEmail = "workspace-qa-" + randomUUID() + "@example.com",
+    testPassword = randomUUID();
+  await field("Email").fill(testEmail);
+  await field("Password").fill(testPassword);
   await button("Create account").click();
   await field("Display name").fill("Workspace QA");
+  await field("Time zone").fill("Invalid/City");
+  await button("Continue").click();
+  await page.getByText("Select a time zone from the list.").waitFor();
+  await field("Time zone").fill("Kolkata");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  assert.equal(await field("Time zone").inputValue(), "Asia/Kolkata");
+  assert.equal(
+    await page.getByText("Select a time zone from the list.").count(),
+    0,
+  );
+  if (output) await page.screenshot({ path: join(output, "setup.png") });
   await button("Continue").click();
   await button("Back").click();
   assert.equal(await field("Display name").inputValue(), "Workspace QA");
-  await button("Continue").click();
   await field("Time zone").fill("Asia/Kolkata");
   await button("Continue").click();
   await heading("Start your planner").waitFor();
@@ -139,8 +157,22 @@ try {
   await heading("Start your planner").waitFor();
   assert.deepEqual(await checkAxe(), [], "Starter onboarding accessibility");
   const firstTask = "Onboarding task for tomorrow";
-  await field("Task name").fill(firstTask);
-  await field("Planned for").selectOption("tomorrow");
+  await button("Draft a post").click();
+  await button("Back").click();
+  await button("Continue").click();
+  assert.equal(
+    await page
+      .getByRole("textbox", { name: "Task name", exact: true })
+      .inputValue(),
+    "Draft a post",
+  );
+  if (output) await page.screenshot({ path: join(output, "starter.png") });
+  await page
+    .getByRole("textbox", { name: "Task name", exact: true })
+    .fill(firstTask);
+  await page
+    .getByRole("combobox", { name: "Planned for", exact: true })
+    .selectOption("tomorrow");
   let acceptedStarterId;
   const starterRequest = async (route) => {
     if (route.request().method() !== "POST" || acceptedStarterId)
@@ -157,7 +189,12 @@ try {
     .getByRole("alert")
     .getByText("Couldn’t save your task. Your draft is still here.")
     .waitFor();
-  assert.equal(await field("Task name").inputValue(), firstTask);
+  assert.equal(
+    await page
+      .getByRole("textbox", { name: "Task name", exact: true })
+      .inputValue(),
+    firstTask,
+  );
   await button("Add task and continue").click();
   const starterTodo = page.getByRole("dialog", { name: "To-do", exact: true });
   await starterTodo
@@ -211,6 +248,14 @@ try {
     await mkdir(output, { recursive: true });
     await page.screenshot({ path: join(output, "workspace-menu.png") });
   }
+  await menu.getByRole("button", { name: "Health", exact: true }).click();
+  assert.equal(await menu.getByRole("link").count(), 4);
+  await page.setViewportSize({ width: 320, height: 600 });
+  await menu.getByRole("button", { name: "All", exact: true }).click();
+  for (const name of ["Quick capture", "Customize Today"])
+    assert.ok(await menu.getByRole("button", { name }).isVisible());
+  if (output) await page.screenshot({ path: join(output, "menu-phone.png") });
+  await page.setViewportSize({ width: 1280, height: 900 });
   await finder.fill("hydration");
   await page.keyboard.press("ArrowDown");
   assert.equal(
@@ -513,6 +558,15 @@ try {
   );
   await button("Log water").click();
   const water = page.getByRole("dialog", { name: "Water", exact: true });
+  await context.grantPermissions(["notifications"], { origin: webOrigin });
+  const switcher = water.getByRole("switch");
+  for (const value of ["true", "false"]) {
+    await switcher.click();
+    await water.getByRole("switch", { checked: value === "true" }).waitFor();
+  }
+  await water.getByRole("button", { name: "Edit", exact: true }).click();
+  await water.getByLabel("Reminder times").waitFor();
+  await water.getByRole("button", { name: "Cancel", exact: true }).click();
   await water.getByRole("button", { name: "+ 250 ml", exact: true }).click();
   await water.getByText(/^\d{2}:\d{2} · 250 ml$/).waitFor();
   assert.equal((await read("/health/water?day=" + day)).totalMilliliters, 250);
@@ -783,6 +837,151 @@ try {
   await page.getByText("2. Squat", { exact: true }).waitFor();
   console.log("Workout timer, consecutive sets, and saved history passed.");
 
+  // Use only the isolated account created above. Exercise reversible states in each section.
+  await page.setViewportSize({ width: 1280, height: 820 });
+  async function press(name) {
+    const node = button(name);
+    await node.click();
+    assert.equal(await node.getAttribute("aria-pressed"), "true", name);
+  }
+  async function auditState(label) {
+    assert.deepEqual(await checkAxe(), [], label);
+    const nativeButtons = await page
+      .locator("main button:visible,dialog[open] button:visible")
+      .evaluateAll((nodes) =>
+        nodes
+          .filter((n) => getComputedStyle(n).borderStyle === "outset")
+          .map((n) => n.innerText),
+      );
+    assert.deepEqual(nativeButtons, [], label + " native buttons");
+    if (output)
+      await page.screenshot({ path: join(output, "check-" + label + ".png") });
+  }
+  await go("/today");
+  await button("Quick add").click();
+  await press("Note");
+  await press("Task");
+  for (const name of ["Inbox", "Tomorrow", "Today"]) await press(name);
+  await auditState("capture");
+  await page.keyboard.press("Escape");
+  await button("More tools").click();
+  for (const name of ["Plan", "Notes", "Health", "More", "All"]) {
+    const tab = menu.getByRole("button", { name, exact: true });
+    await tab.click();
+    assert.equal(await tab.getAttribute("aria-pressed"), "true");
+  }
+  await button("Customize Today").click();
+  const quote = page.getByRole("checkbox", { name: "Show the quote" });
+  await quote.click();
+  await quote.click();
+  await auditState("prompt");
+  await page.keyboard.press("Escape");
+  await go("/calendar");
+  for (const view of ["Schedule", "Day", "Week"]) await press(view);
+  await go("/habits");
+  for (const view of ["Month", "Week"]) await press(view);
+  await go("/goals");
+  for (const view of ["Yearly", "Weekly", "Monthly"]) await press(view);
+  const openDetail = async (text) =>
+    page.locator("details > summary").filter({ hasText: text }).first().click();
+  await openDetail("Manage goal");
+  await button("Edit goal").click();
+  await auditState("edit-goal");
+  await button("Cancel edit").click();
+  await openDetail("Manage goal");
+  await openDetail("Linked progress");
+  await button("Add link").click();
+  await field("Link type").selectOption("PROJECT");
+  await auditState("links");
+  await button("Close link form").click();
+  await openDetail("Add milestone");
+  await auditState("milestone");
+  await go("/insights");
+  await press("Day");
+  await press("Week");
+  await button("App targets").click();
+  await auditState("targets");
+  await press("Weekly reset");
+  await press("Screen time");
+  await go("/studio");
+  for (const section of ["Motivation", "Reflection", "Content", "Reminders"])
+    await press(section);
+  await button("+ New reminder").click();
+  for (const name of ["daily", "sound"]) {
+    const toggle = page.locator('input[name="' + name + '"]');
+    const before = await toggle.isChecked();
+    await toggle.click();
+    assert.equal(await toggle.isChecked(), !before);
+    await toggle.click();
+  }
+  await auditState("reminder");
+  await go("/signin");
+  await button("Edit profile").click();
+  await button("Choose time zone").click();
+  await auditState("zone");
+  await page.keyboard.press("Escape");
+  await button("Cancel").click();
+  await button("Manage signed-in devices").click();
+  await page.getByText(/This device/).waitFor();
+  await auditState("account");
+  console.log(
+    "Passed menu, quick capture, prompt, calendar, habits, goal editors, Insights, Studio, profile controls and device list.",
+  );
+
+  await go("/analytics");
+  for (const period of ["daily", "monthly", "weekly"]) {
+    await field("Report period").selectOption(period);
+    await page.waitForFunction(
+      (v) => document.querySelector("#analytics-period")?.value === v,
+      period,
+    );
+  }
+  await go("/notes/search");
+  await field("Title or note text").fill("audit");
+  await page
+    .locator("main")
+    .getByRole("button", { name: "Search", exact: true })
+    .click();
+  await page
+    .getByText("Workspace audit note", { exact: true })
+    .first()
+    .waitFor();
+  await go("/collections");
+  await field("Collection name").fill("Ideas");
+  await button("Add collection").click();
+  await button("Rename collection").click();
+  await field("New name").waitFor();
+  await button("Rename collection").click();
+  await field("Note to add").selectOption({ index: 1 });
+  await auditState("collections");
+  await go("/health/body");
+  await field("Measurement").selectOption({ index: 1 });
+  await button("Show measurements").click();
+  await go("/nutrition");
+  await field("Food name").fill("Breakfast");
+  await field("Serving description").fill("1 bowl");
+  for (const box of await page
+    .locator('input[type="number"][id^="food-"]')
+    .all())
+    await box.fill("15");
+  await button("Add food").click();
+  await field("Food").selectOption({ index: 1 });
+  await field("Meal").selectOption({ index: 1 });
+  await auditState("food");
+  await go("/communications/drafts");
+  await field("Subject").fill("Draft in progress");
+  await field("Message").fill("A local draft.");
+  await auditState("draft");
+  await go("/signin");
+  await button("Sign out").click();
+  await field("Email").fill(testEmail);
+  await field("Password").fill(testPassword);
+  await button("Sign in").click();
+  await page.waitForURL("**/today");
+  await button("Quick add").waitFor();
+  console.log(
+    "Passed reporting period, notes search, collection editor, body and food selectors, local draft and return sign-in.",
+  );
   const findings = [];
   for (const route of routes) {
     const response = await go(route);
@@ -796,6 +995,55 @@ try {
     );
     for (const width of [320, 768, 1280]) {
       await page.setViewportSize({ width, height: 800 });
+      if (width === 320 && (route === "/habits" || route === "/calendar")) {
+        const habit = route === "/habits";
+        await page.waitForFunction(
+          (isHabit) => {
+            const grid = document.querySelector(
+              isHabit
+                ? '[aria-label="Weekly habit timetable"]'
+                : '[aria-label="Hourly calendar"]',
+            );
+            const cell = grid?.querySelector(
+              isHabit
+                ? 'thead [data-selected="true"]'
+                : 'section[data-selected="true"]',
+            );
+            if (!cell || !grid) return false;
+            const selected = cell.getBoundingClientRect(),
+              bounds = grid.getBoundingClientRect();
+            const gutter =
+              grid
+                .querySelector(isHabit ? "thead th" : "[aria-hidden=true]")
+                ?.getBoundingClientRect().width ?? 0;
+            return (
+              selected.left >= bounds.left + gutter - 2 &&
+              selected.right <= bounds.right + 2
+            );
+          },
+          habit,
+          { timeout: 4000 },
+        );
+      }
+      const native = await page
+        .locator("main button:visible, dialog[open] button:visible")
+        .evaluateAll((buttons) =>
+          buttons
+            .filter((b) => getComputedStyle(b).borderStyle === "outset")
+            .map((b) => b.textContent),
+        );
+      if (native.length) findings.push({ route, width, native });
+      if (output && (width === 1280 || width === 320))
+        await page.screenshot({
+          path: join(
+            output,
+            "route-" +
+              width +
+              "-" +
+              (route.slice(1).replaceAll("/", "-") || "home") +
+              ".png",
+          ),
+        });
       const overflow = await page.evaluate(() => {
         const scrollArea =
           document.querySelector("[data-workspace-scroll]") ??
@@ -838,7 +1086,6 @@ try {
     await field("Password").fill(randomUUID());
     await button("Create account").click();
     await field("Display name").fill("Starter QA");
-    await button("Continue").click();
     await field("Time zone").fill("Asia/Kolkata");
     await button("Continue").click();
     await heading("Start your planner").waitFor();
