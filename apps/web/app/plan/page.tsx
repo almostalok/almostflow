@@ -8,7 +8,10 @@ import type { CalendarDayRecord } from "@almostflow/contracts/execution";
 import Link from "next/link";
 import { WorkspaceHeader } from "../workspace-header";
 import { useEffect, useState, type FormEvent } from "react";
-import { api, session } from "../identity-api";
+import { calendarDateTime } from "@almostflow/contracts/planner";
+import planUi from "./plan.module.css";
+import { Icon } from "../ui-icon";
+import { session } from "../identity-api";
 import styles from "../tasks/workspace.module.css";
 
 type Item = Plan["items"][number];
@@ -32,6 +35,7 @@ function tomorrow(timeZone: string) {
 
 export default function Planner() {
   const [owner, setOwner] = useState("");
+  const [calendar, setCalendar] = useState<CalendarDayRecord>();
   const [free, setFree] = useState<number | null>();
   const [day, setDay] = useState("");
   const [plan, setPlan] = useState<Plan>();
@@ -88,12 +92,15 @@ export default function Planner() {
     const controller = new AbortController();
     const { signal } = controller;
     setFree(undefined);
+    setCalendar(undefined);
     void plannerRequest<CalendarDayRecord>(owner, "/events?day=" + day, {
       signal,
     })
       .then((calendar) => {
-        if (!signal.aborted)
+        if (!signal.aborted) {
+          setCalendar(calendar);
           setFree(freeMinutes(day, calendar.timezone, calendar.items));
+        }
       })
       .catch(() => {
         if (!signal.aborted) setFree(null);
@@ -171,37 +178,38 @@ export default function Planner() {
         setSignedIn(false);
         return;
       }
-      const body = approval
-        ? { version: plan.version }
-        : {
-            version: plan.version,
+      let version = plan.version;
+      const endpoint = "/daily-plans/" + day;
+      if (dirty && approval !== "reopen") {
+        const data = await plannerRequest<Plan>(owner, endpoint, {
+          method: "PUT",
+          body: {
+            version,
             items: draft.map(({ taskId, plannedMinutes }) => ({
               taskId,
               plannedMinutes,
             })),
-          };
-      const response = await api(
-        `/daily-plans/${day}${approval === "reopen" ? "/reopen" : approval ? "/approve" : ""}`,
-        {
-          method: approval ? "POST" : "PUT",
-          headers: {
-            "X-Almostflow-Account": owner,
-            "Content-Type": "application/json",
           },
-          body: JSON.stringify(body),
-        },
-      );
-      if (response.status === 409) {
-        setNotice("The saved plan changed. Refresh before trying again.");
-        return;
+        });
+        setPlan(data);
+        setDraft(data.items);
+        setDirty(false);
+        version = data.version;
       }
-      if (!response.ok) throw new Error("Could not save plan");
-      const { data }: { data: Plan } = await response.json();
-      setPlan(data);
-      setDraft(data.items);
-      setDirty(false);
-    } catch {
-      setNotice("Couldn’t save your plan. Try again.");
+      if (approval) {
+        const data = await plannerRequest<Plan>(
+          owner,
+          endpoint + (approval === "reopen" ? "/reopen" : "/approve"),
+          { method: "POST", body: { version } },
+        );
+        setPlan(data);
+        setDraft(data.items);
+        setDirty(false);
+      }
+    } catch (e) {
+      setNotice(
+        e instanceof Error ? e.message : "Couldn’t save your plan. Try again.",
+      );
     } finally {
       setBusy(false);
     }
@@ -212,21 +220,49 @@ export default function Planner() {
     (task) =>
       task.status === "OPEN" && !draft.some(({ taskId }) => taskId === task.id),
   );
+  const invalid = draft.some(
+    (item) =>
+      !Number.isInteger(item.plannedMinutes) ||
+      item.plannedMinutes < 1 ||
+      item.plannedMinutes > 1440,
+  );
+  const full = free != null && minutes > free;
   return (
     <main className={styles.shell}>
       <WorkspaceHeader>
         <Link href="/tasks">Tasks and projects</Link>
       </WorkspaceHeader>
-      <div className={styles.content} id="workspace-content" tabIndex={-1}>
-        <h1>Night-before plan</h1>
+      <div className={planUi.page} id="workspace-content" tabIndex={-1}>
+        <header>
+          <div>
+            <h1>Plan your day</h1>
+            <p>Choose three priorities and make sure they fit.</p>
+          </div>
+          <input
+            id="plan-date"
+            aria-label="Plan date"
+            type="date"
+            value={day}
+            disabled={busy || !signedIn}
+            onChange={(event) => {
+              if (
+                !event.target.value ||
+                (dirty && !confirm("Discard unsaved changes?"))
+              )
+                return;
+              setPlan(undefined);
+              setDraft([]);
+              setNotice("");
+              setDay(event.target.value);
+            }}
+          />
+        </header>
         {notice && (
-          <p role="alert" className={styles.notice}>
+          <p role="alert">
             {notice}{" "}
             <button
-              className={styles.textButton}
-              type="button"
               onClick={() => {
-                if (!dirty || window.confirm("Discard unsaved changes?")) {
+                if (!dirty || confirm("Discard unsaved changes?")) {
                   setNotice("");
                   setRetry((value) => value + 1);
                 }
@@ -242,218 +278,226 @@ export default function Planner() {
           <p>
             <Link href="/signin">Sign in</Link> to prepare a daily plan.
           </p>
+        ) : !plan ? (
+          !notice && <p role="status">Loading your plan…</p>
         ) : (
-          <section
-            className={styles.card}
-            aria-label="Daily plan"
-            aria-busy={busy}
-          >
-            <label htmlFor="plan-date">Plan date</label>{" "}
-            <input
-              id="plan-date"
-              type="date"
-              value={day}
-              disabled={busy}
-              onChange={(event) => {
-                if (
-                  !event.target.value ||
-                  (dirty && !window.confirm("Discard unsaved changes?"))
-                )
-                  return;
-                setPlan(undefined);
-                setDraft([]);
-                setNotice("");
-                setDay(event.target.value);
-              }}
-            />
-            {plan ? (
-              <>
-                <p className={styles.muted}>
-                  {plan.approvedAt ? "Approved" : "Draft"} · {plan.timezone}
-                </p>
-                <h2>Your big three</h2>
-                <p>
-                  Put the three most important tasks first. Anything else goes
-                  below them.
-                </p>
-                <p role="status">
-                  {minutes} min planned ·{" "}
-                  {free === undefined
-                    ? "Checking calendar…"
-                    : free === null
-                      ? "Calendar unavailable"
-                      : free +
-                        " min free between 09:00 and 18:00 after calendar events."}{" "}
-                  {free != null && minutes > free && (
-                    <strong>Over by {minutes - free} min.</strong>
-                  )}
-                </p>
-                {plan.approvedAt ? (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => {
-                      if (
-                        confirm(
-                          "Return open tasks to the inbox until you approve the revised plan?",
-                        )
-                      )
-                        void persist("reopen");
-                    }}
-                  >
-                    Reopen plan
-                  </button>
-                ) : (
-                  <>
-                    {draft.length < 100 && (
-                      <form className={styles.controls} onSubmit={createTask}>
-                        <input
-                          name="title"
-                          aria-label="New task"
-                          placeholder="New task"
-                          required
-                          maxLength={200}
+          <div className={planUi.layout}>
+            <section
+              className={styles.card}
+              aria-label="Daily plan"
+              aria-busy={busy}
+            >
+              <div className={styles.heading}>
+                <h2>Priorities</h2>
+                <span className={planUi.tag} role="status">
+                  {plan.approvedAt
+                    ? "Approved"
+                    : dirty
+                      ? "Unsaved changes"
+                      : plan.version
+                        ? "Draft saved"
+                        : "Draft"}
+                </span>
+              </div>
+              <ol className={planUi.list}>
+                {draft.map((item, index) => (
+                  <li key={item.taskId}>
+                    <b>{index + 1}</b>
+                    <strong>{item.title}</strong>
+                    {plan.approvedAt ? (
+                      <span>{item.plannedMinutes} min</span>
+                    ) : (
+                      <div className={styles.controls}>
+                        <label>
+                          <input
+                            aria-label={"Minutes for " + item.title}
+                            type="number"
+                            min="1"
+                            max="1440"
+                            disabled={busy}
+                            value={item.plannedMinutes || ""}
+                            onChange={(event) =>
+                              revise(
+                                draft.map((t, i) =>
+                                  index === i
+                                    ? {
+                                        ...t,
+                                        plannedMinutes: Number(
+                                          event.target.value,
+                                        ),
+                                      }
+                                    : t,
+                                ),
+                              )
+                            }
+                          />{" "}
+                          min
+                        </label>
+                        <button
+                          aria-label={"Move up " + item.title}
+                          title="Move up"
+                          disabled={busy || !index}
+                          onClick={() => move(index, -1)}
+                        >
+                          <Icon name="down" size={16} />
+                        </button>
+                        <button
+                          aria-label={"Move down " + item.title}
+                          title="Move down"
+                          disabled={busy || index === draft.length - 1}
+                          onClick={() => move(index, 1)}
+                        >
+                          <Icon name="down" size={16} />
+                        </button>
+                        <button
+                          aria-label={"Remove " + item.title}
+                          title="Remove"
                           disabled={busy}
-                        />
-                        <button disabled={busy}>Create and add</button>
-                      </form>
+                          onClick={() =>
+                            revise(
+                              draft.filter((t) => t.taskId !== item.taskId),
+                            )
+                          }
+                        >
+                          <Icon name="close" size={16} />
+                        </button>
+                      </div>
                     )}
-                    {draft.length > 3 && (
-                      <button
-                        type="button"
+                  </li>
+                ))}
+              </ol>
+              {!plan.approvedAt && draft.length < 100 && (
+                <>
+                  <form onSubmit={createTask}>
+                    <input
+                      name="title"
+                      aria-label="New task"
+                      placeholder={
+                        draft.length
+                          ? "Add another task"
+                          : "What will you finish first?"
+                      }
+                      required
+                      maxLength={200}
+                      disabled={busy}
+                    />
+                    <button disabled={busy}>Create and add</button>
+                  </form>
+                  {available.length > 0 && (
+                    <form onSubmit={add}>
+                      <select
+                        name="task"
+                        aria-label="Task to plan"
                         disabled={busy}
-                        onClick={() => revise(draft.slice(0, 3))}
+                        required
+                        defaultValue=""
                       >
-                        Keep only the first three
-                      </button>
-                    )}
-                  </>
-                )}
-                {!plan.approvedAt &&
-                  available.length > 0 &&
-                  draft.length < 100 && (
-                    <form className={styles.form} onSubmit={add}>
-                      <label htmlFor="plan-task">Task to plan</label>
-                      <select id="plan-task" name="task">
+                        <option value="" disabled>
+                          Choose an existing task
+                        </option>
                         {available.map((task) => (
                           <option value={task.id} key={task.id}>
                             {task.title}
                           </option>
                         ))}
                       </select>
-                      <div>
-                        <button type="submit" disabled={busy}>
-                          Add to plan
-                        </button>
-                      </div>
+                      <button disabled={busy}>Add to plan</button>
                     </form>
                   )}
-                {draft.length ? (
-                  <ol className={styles.list}>
-                    {draft.map((item, index) => (
-                      <li key={item.taskId}>
-                        <strong>
-                          {index + 1}. {item.title}
-                        </strong>
-                        {plan.approvedAt ? (
-                          <span>{item.plannedMinutes} min</span>
-                        ) : (
-                          <div className={styles.controls}>
-                            <label>
-                              Minutes{" "}
-                              <input
-                                aria-label={`Minutes for ${item.title}`}
-                                type="number"
-                                min={1}
-                                max={1440}
-                                value={item.plannedMinutes || ""}
-                                disabled={busy}
-                                onChange={(event) =>
-                                  revise(
-                                    draft.map((entry, i) =>
-                                      i === index
-                                        ? {
-                                            ...entry,
-                                            plannedMinutes: Number(
-                                              event.target.value,
-                                            ),
-                                          }
-                                        : entry,
-                                    ),
-                                  )
-                                }
-                              />
-                            </label>
-                            <button
-                              type="button"
-                              disabled={busy || index === 0}
-                              onClick={() => move(index, -1)}
-                            >
-                              Move up
-                            </button>
-                            <button
-                              type="button"
-                              disabled={busy || index === draft.length - 1}
-                              onClick={() => move(index, 1)}
-                            >
-                              Move down
-                            </button>
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={() =>
-                                revise(
-                                  draft.filter(
-                                    ({ taskId }) => taskId !== item.taskId,
-                                  ),
-                                )
-                              }
-                            >
-                              Remove
-                            </button>
-                          </div>
-                        )}
-                      </li>
-                    ))}
-                  </ol>
-                ) : (
-                  <p className={styles.muted}>No tasks in this plan yet.</p>
-                )}
-                {!plan.approvedAt && (
-                  <div className={styles.controls}>
+                  {draft.length > 3 && (
                     <button
-                      className={styles.primary}
-                      type="button"
-                      disabled={
-                        busy ||
-                        !dirty ||
-                        draft.some(
-                          ({ plannedMinutes }) =>
-                            !Number.isInteger(plannedMinutes) ||
-                            plannedMinutes < 1 ||
-                            plannedMinutes > 1440,
+                      disabled={busy}
+                      onClick={() => revise(draft.slice(0, 3))}
+                    >
+                      Keep only the first three
+                    </button>
+                  )}
+                </>
+              )}
+              <footer>
+                {plan.approvedAt ? (
+                  <>
+                    <button
+                      disabled={busy}
+                      onClick={() => {
+                        if (
+                          confirm(
+                            "Return open tasks to the inbox until you approve the revised plan?",
+                          )
                         )
-                      }
+                          void persist("reopen");
+                      }}
+                    >
+                      Reopen plan
+                    </button>
+                    <Link href="/today">
+                      Back to Today <Icon name="arrow" size={16} />
+                    </Link>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      disabled={busy || !dirty || invalid}
                       onClick={() => void persist(false)}
                     >
                       Save draft
                     </button>
                     <button
                       type="button"
-                      disabled={
-                        busy || dirty || plan.version === 0 || !draft.length
-                      }
+                      className={styles.primary}
+                      disabled={busy || !draft.length || invalid}
                       onClick={() => void persist(true)}
                     >
                       Approve plan
                     </button>
-                  </div>
+                  </>
                 )}
-              </>
-            ) : (
-              !notice && <p role="status">Loading your plan…</p>
-            )}
-          </section>
+              </footer>
+            </section>
+            <aside className={styles.card}>
+              <h2>Time available</h2>
+              <p>09:00 – 18:00 · {plan.timezone}</p>
+              <div className={planUi.capacity} data-over={full}>
+                <strong>{minutes} min</strong> planned
+                <progress
+                  aria-label="Planned time"
+                  max={Math.max(1, free ?? 0, minutes)}
+                  value={minutes}
+                />
+                {free === undefined
+                  ? "Checking calendar…"
+                  : free === null
+                    ? "Calendar unavailable"
+                    : full
+                      ? "Over by " + (minutes - free) + " min"
+                      : free - minutes + " min left after bookings"}
+              </div>
+              <h3>On the calendar</h3>
+              {calendar &&
+                (!calendar.items.length ? (
+                  <p>No meetings or blocks.</p>
+                ) : (
+                  calendar.items.map((event) => (
+                    <div
+                      key={event.id + event.startsAt}
+                      className={planUi.booking}
+                    >
+                      <time>
+                        {calendarDateTime(
+                          new Date(event.startsAt),
+                          calendar.timezone,
+                        ).slice(11)}
+                      </time>
+                      {event.title}
+                    </div>
+                  ))
+                ))}
+              <Link href="/calendar">
+                Open calendar <Icon name="arrow" size={16} />
+              </Link>
+            </aside>
+          </div>
         )}
       </div>
     </main>

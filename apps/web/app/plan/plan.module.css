@@ -1,0 +1,210 @@
+.page {
+  padding: 1.6rem 0 3rem;
+  max-width: 73rem;
+  margin: auto;
+}
+.page header,
+.page footer,
+.page form,
+.list li,
+.page a,
+.booking {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.page header,
+.page footer {
+  justify-content: space-between;
+}
+.page header {
+  margin-bottom: 1.5rem;
+}
+.page header h1 {
+  margin: 0;
+  font-size: clamp(1.6rem, 3vw, 2.25rem);
+}
+.page p {
+  color: var(--af-muted);
+  font-size: 0.88rem;
+  margin: 0.5rem 0;
+  line-height: 1.55;
+}
+.page a {
+  color: var(--af-accent-text);
+  text-decoration: none;
+  font-size: 0.88rem;
+}
+.page a:hover {
+  text-decoration: underline;
+}
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(16rem, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+.page .layout h2 {
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+.tag {
+  font-size: 0.78rem;
+  background: var(--af-alert);
+  color: var(--af-accent-text);
+  border-radius: 1rem;
+  padding: 0.4rem 0.68rem;
+}
+.list {
+  padding: 0;
+  margin: 1rem 0;
+}
+.list li {
+  border-block-start: 1px solid var(--af-line);
+  padding: 0.85rem 0;
+}
+.list li > strong {
+  font-size: 0.94rem;
+  font-weight: 530;
+  flex: 1 1 9rem;
+  overflow-wrap: anywhere;
+}
+.list b {
+  display: grid;
+  place-items: center;
+  width: 1.7rem;
+  height: 1.7rem;
+  border-radius: 0.5rem;
+  font-size: 0.83rem;
+  color: var(--af-muted);
+  background: var(--af-raised);
+}
+.list li:nth-child(-n + 3) b {
+  background: var(--af-alert);
+  color: var(--af-accent-text);
+}
+.list li button {
+  display: grid;
+  place-items: center;
+  min-height: 2rem;
+  width: 2rem;
+  border: 0;
+  background: var(--af-raised);
+  padding: 0;
+}
+.list li button:first-of-type svg {
+  transform: rotate(180deg);
+}
+.list label,
+.list li > span {
+  color: var(--af-muted);
+  font-size: 0.8rem;
+}
+.list label input {
+  max-width: 4.35rem;
+  min-height: 2.1rem;
+  color: var(--af-text);
+}
+.page form :is(input, select) {
+  flex: 1 1 10rem;
+  border-color: #50505c;
+}
+.page form button {
+  border-color: #50505c;
+  font-size: 0.86rem;
+}
+.page form {
+  margin-block: 1rem;
+}
+.page footer {
+  border-top: 1px solid var(--af-line);
+  padding-top: 1.1rem;
+  margin-top: 1.25rem;
+}
+.page button {
+  font-size: 0.88rem;
+}
+.capacity {
+  background: #22232c;
+  padding: 1.2rem;
+  border-radius: 0.9rem;
+  font-size: 0.84rem;
+  margin-top: 1.2rem;
+  color: #c6c6d4;
+}
+.capacity strong {
+  font-size: 1.45rem;
+  color: white;
+  letter-spacing: -0.04em;
+}
+.capacity progress {
+  display: block;
+  width: 100%;
+  height: 0.48rem;
+  margin: 0.9rem 0;
+  accent-color: var(--mint);
+}
+.capacity[data-over="true"] {
+  color: var(--af-accent-text);
+}
+.capacity[data-over="true"] progress {
+  accent-color: var(--af-coral);
+}
+.layout h3 {
+  font-size: 0.95rem;
+  margin-top: 1.5rem;
+  font-weight: 570;
+}
+.booking {
+  padding-block: 0.68rem;
+  border-block-start: 1px solid var(--af-line);
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+.booking time {
+  color: var(--blue);
+}
+.layout aside a {
+  margin-top: 1.2rem;
+}
+@media (max-width: 850px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .page header {
+    margin-bottom: 1rem;
+  }
+}
+.capacity,
+.list b,
+.tag {
+  border-radius: 4px;
+}
+.capacity strong,
+.booking time,
+.list b,
+.tag,
+.page label {
+  font-family: var(--mono);
+}
+.tag {
+  font-size: 0.7rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.page .capacity progress {
+  appearance: none;
+  overflow: hidden;
+  background: var(--af-track);
+  border-radius: 0;
+}
+.page .capacity progress::-webkit-progress-bar {
+  background: var(--af-track);
+}
+.page .capacity progress::-webkit-progress-value {
+  background: var(--mint);
+}
+.page .capacity[data-over="true"] progress::-webkit-progress-value {
+  background: var(--af-coral);
+}
