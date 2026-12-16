@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState, type MouseEventHandler } from "react";
 import Link from "next/link";
+import { CardScroll } from "../card-scroll";
+import { motion } from "framer-motion";
 import type {
   CalendarDayRecord,
   CalendarRangeRecord,
@@ -42,8 +44,8 @@ import styles from "../planner.module.css";
 
 type Panel = "Habits" | "Calendar" | "To-do" | "Water" | "Customize Today";
 const dateLabel = new Intl.DateTimeFormat("en-US", {
-  weekday: "long",
-  month: "long",
+  weekday: "short",
+  month: "short",
   day: "numeric",
   timeZone: "UTC",
 });
@@ -97,7 +99,7 @@ export default function Today() {
   const [today, setToday] = useState<TodayRecord>();
   const [pick, updatePick] = useState("");
   const [completed, showCompleted] = useState(false);
-  const [expanded, setExpanded] = useState(false);
+
   const [selected, setSelected] = useState("");
   const [monthChoice, setMonthChoice] = useState("");
   const [todayAgenda, setTodayAgenda] = useState<CalendarDayRecord>();
@@ -327,6 +329,19 @@ export default function Today() {
     now === undefined
       ? undefined
       : calendarDateTime(new Date(now), timezone).slice(11);
+  const nextBooking = currentEvents
+    ?.filter(
+      (e) =>
+        !e.completed && e.kind !== "BLOCK" && Date.parse(e.endsAt) > (now ?? 0),
+    )
+    .sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0];
+  const remaining = open.reduce(
+    (total, t) => total + (t.estimatedMinutes ?? 0),
+    0,
+  );
+  const overdue = open.filter(
+    (t) => t.dueAt && Date.parse(t.dueAt) < (now ?? 0),
+  ).length;
   const unavailable = accountError || taskError;
   const status = pending[0]?.blocked
     ? "A task needs attention in Tasks."
@@ -405,10 +420,31 @@ export default function Today() {
                   ? "Today’s schedule"
                   : dateLabel.format(new Date(day + "T00:00:00Z"))}
               </h2>
-              <time role="img" aria-label={"Local time " + clock}>
-                {dateLabel.format(new Date(current.day + "T00:00:00Z"))} ·{" "}
-                {clock}
-              </time>
+              <div className="clockInfo">
+                <time role="img" aria-label={"Local time " + clock}>
+                  {dateLabel.format(new Date(current.day + "T00:00:00Z"))} ·{" "}
+                  {clock}
+                </time>
+                {nextBooking && now && (
+                  <button
+                    onClick={(event) => {
+                      setSelected("");
+                      setMonthChoice("");
+                      openPanel("Calendar")(event);
+                    }}
+                    title={nextBooking.title}
+                  >
+                    {Date.parse(nextBooking.startsAt) <= now
+                      ? "Now"
+                      : "Next · " +
+                        calendarDateTime(
+                          new Date(nextBooking.startsAt),
+                          timezone,
+                        ).slice(11)}{" "}
+                    · {nextBooking.title}
+                  </button>
+                )}
+              </div>
             </header>
             <div className="meadowGrid">
               <aside className="progressCol">
@@ -535,46 +571,93 @@ export default function Today() {
                       <Icon name="expand" size={17} />
                     </button>
                   </header>
-                  <ul className={s.tasks}>
-                    {show.slice(0, expanded ? undefined : 5).map((task) => (
-                      <li
-                        key={task.id}
-                        data-priority={lists.priorities.includes(task)}
-                      >
-                        <label>
-                          <input
-                            type="checkbox"
-                            disabled={completed}
-                            checked={completed}
-                            onChange={() => todo(task)}
-                          />
-                          <span>{task.title}</span>
-                        </label>
-                        {!!task.estimatedMinutes && (
-                          <small>{task.estimatedMinutes} min</small>
-                        )}
-                        {!completed && (
-                          <button
-                            className={s.icon}
-                            aria-pressed={chosen?.id === task.id}
-                            aria-label={"Focus on " + task.title}
-                            title="Make this your focus"
-                            onClick={() => setPick(task.id)}
-                          >
-                            <Icon name="target" size={17} />
-                          </button>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                  {show.length > 5 && (
-                    <button
-                      className={s.subtle}
-                      onClick={() => setExpanded(!expanded)}
-                    >
-                      {expanded ? "Show less" : "Show all " + show.length}
-                    </button>
-                  )}
+                  <div className="taskSummary" role="status">
+                    {completed
+                      ? done.length + " completed"
+                      : open.length + " open"}
+                    {!completed && remaining > 0 && (
+                      <span>
+                        {remaining >= 60
+                          ? Math.floor(remaining / 60) + "h "
+                          : ""}
+                        {remaining % 60 ? (remaining % 60) + "m " : ""}estimated
+                      </span>
+                    )}
+                    {!completed && overdue > 0 && (
+                      <strong>{overdue} overdue</strong>
+                    )}
+                  </div>
+                  <CardScroll
+                    label="quick tasks"
+                    kind="quick"
+                    key={project + String(completed)}
+                  >
+                    <ul className={s.tasks}>
+                      {show.map((task) => (
+                        <motion.li
+                          initial={{ y: 4 }}
+                          animate={{ y: 0 }}
+                          transition={{ duration: 0.19 }}
+                          key={task.id}
+                          data-priority={lists.priorities.includes(task)}
+                        >
+                          <label>
+                            <input
+                              type="checkbox"
+                              disabled={completed}
+                              checked={completed}
+                              onChange={() => todo(task)}
+                            />
+                            <span>{task.title}</span>
+                          </label>
+                          {!!task.estimatedMinutes && (
+                            <small>{task.estimatedMinutes} min</small>
+                          )}
+                          {!completed && (
+                            <button
+                              className={s.icon}
+                              aria-pressed={chosen?.id === task.id}
+                              aria-label={"Focus on " + task.title}
+                              title="Make this your focus"
+                              onClick={() => {
+                                setPick(task.id);
+                                setSelected("");
+                                setMonthChoice("");
+                                requestAnimationFrame(() => {
+                                  const focus =
+                                    document.querySelector<HTMLElement>(
+                                      ".focusPaper",
+                                    );
+                                  if (!focus) return;
+                                  const bounds = focus.getBoundingClientRect(),
+                                    port = focus
+                                      .closest(".cardViewport")
+                                      ?.getBoundingClientRect();
+                                  if (
+                                    port &&
+                                    (bounds.top < port.top ||
+                                      bounds.bottom > port.bottom ||
+                                      bounds.bottom > window.innerHeight ||
+                                      bounds.top < 100)
+                                  )
+                                    focus.scrollIntoView({
+                                      block: "center",
+                                      behavior: window.matchMedia(
+                                        "(prefers-reduced-motion: reduce)",
+                                      ).matches
+                                        ? "instant"
+                                        : "smooth",
+                                    });
+                                });
+                              }}
+                            >
+                              <Icon name="target" size={17} />
+                            </button>
+                          )}
+                        </motion.li>
+                      ))}
+                    </ul>
+                  </CardScroll>
                   {!show.length && (
                     <p className={s.blank}>
                       {completed

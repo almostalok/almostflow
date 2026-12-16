@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { CardScroll } from "../card-scroll";
 import type {
   CalendarDayRecord,
   ExecutionPage,
@@ -28,36 +29,38 @@ export function TaskList({
   planning?: boolean;
 }) {
   return (
-    <ul className={styles.rows}>
-      {items.map((task) => (
-        <li
-          key={task.id}
-          className={styles.taskRow}
-          data-completed={task.status === "COMPLETED"}
-        >
-          <label className={styles.inline}>
-            <input
-              type="checkbox"
-              checked={task.status === "COMPLETED"}
-              disabled={planning || task.status === "COMPLETED"}
-              onChange={() => onComplete(task)}
-            />
-            <span>{task.title}</span>
-          </label>
-          {onOpen && (
-            <button
-              type="button"
-              className={styles.quiet}
-              disabled={planning}
-              aria-label={"Plan " + task.title}
-              onClick={() => onOpen(task)}
-            >
-              Plan
-            </button>
-          )}
-        </li>
-      ))}
-    </ul>
+    <CardScroll kind="tasks" label="planner tasks">
+      <ul className={styles.rows}>
+        {items.map((task) => (
+          <li
+            key={task.id}
+            className={styles.taskRow}
+            data-completed={task.status === "COMPLETED"}
+          >
+            <label className={styles.inline}>
+              <input
+                type="checkbox"
+                checked={task.status === "COMPLETED"}
+                disabled={planning || task.status === "COMPLETED"}
+                onChange={() => onComplete(task)}
+              />
+              <span>{task.title}</span>
+            </label>
+            {onOpen && (
+              <button
+                type="button"
+                className={styles.quiet}
+                disabled={planning}
+                aria-label={"Plan " + task.title}
+                onClick={() => onOpen(task)}
+              >
+                Plan
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </CardScroll>
   );
 }
 

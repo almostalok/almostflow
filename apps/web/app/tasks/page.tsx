@@ -5,6 +5,7 @@ import type {
   ProjectRecord as Project,
   TaskRecord as Task,
 } from "@almostflow/contracts/execution";
+import { CardScroll } from "../card-scroll";
 import Link from "next/link";
 import { WorkspaceHeader } from "../workspace-header";
 import { Icon } from "../ui-icon";
@@ -626,82 +627,88 @@ export default function Workspace() {
                     )}
                   </div>
                 ) : (
-                  <ul className={styles.list}>
-                    {filtered.map((task) => (
-                      <li key={task.id}>
-                        <div className={taskStyles.record}>
-                          <strong>{task.title}</strong>
-                          <div className={taskStyles.metadata}>
-                            {task.projectId &&
-                              projectNames.has(task.projectId) && (
+                  <CardScroll
+                    kind="tasks"
+                    label="task results"
+                    key={filter + projectFilter}
+                  >
+                    <ul className={styles.list}>
+                      {filtered.map((task) => (
+                        <li key={task.id}>
+                          <div className={taskStyles.record}>
+                            <strong>{task.title}</strong>
+                            <div className={taskStyles.metadata}>
+                              {task.projectId &&
+                                projectNames.has(task.projectId) && (
+                                  <span>
+                                    <Icon name="folder" size={14} />
+                                    {projectNames.get(task.projectId)}
+                                  </span>
+                                )}
+                              {task.status === "COMPLETED" && (
+                                <span>Completed</span>
+                              )}
+                              {task.status === "OPEN" &&
+                                task.priority === "HIGH" && (
+                                  <span className={taskStyles.priority}>
+                                    High priority
+                                  </span>
+                                )}
+                              {task.dueAt && (
                                 <span>
-                                  <Icon name="folder" size={14} />
-                                  {projectNames.get(task.projectId)}
+                                  <Icon name="calendar" size={14} />
+                                  <time dateTime={task.dueAt}>
+                                    {dateLabel.format(new Date(task.dueAt))}
+                                  </time>
                                 </span>
                               )}
-                            {task.status === "COMPLETED" && (
-                              <span>Completed</span>
-                            )}
-                            {task.status === "OPEN" &&
-                              task.priority === "HIGH" && (
-                                <span className={taskStyles.priority}>
-                                  High priority
-                                </span>
-                              )}
-                            {task.dueAt && (
-                              <span>
-                                <Icon name="calendar" size={14} />
-                                <time dateTime={task.dueAt}>
-                                  {dateLabel.format(new Date(task.dueAt))}
-                                </time>
-                              </span>
-                            )}
+                            </div>
                           </div>
-                        </div>
-                        <div className={styles.controls}>
-                          {task.status === "OPEN" && (
+                          <div className={styles.controls}>
+                            {task.status === "OPEN" && (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() =>
+                                  void queueTask({
+                                    taskId: task.id,
+                                    operationId: crypto.randomUUID(),
+                                  })
+                                }
+                              >
+                                Complete
+                              </button>
+                            )}
                             <button
                               type="button"
                               disabled={busy}
-                              onClick={() =>
-                                void queueTask({
-                                  taskId: task.id,
-                                  operationId: crypto.randomUUID(),
-                                })
-                              }
+                              onClick={() => setEditingTask(task)}
                             >
-                              Complete
+                              Edit
                             </button>
-                          )}
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => setEditingTask(task)}
-                          >
-                            Edit
-                          </button>
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => {
-                              if (window.confirm(`Delete “${task.title}”?`))
-                                void act((owner) =>
-                                  mutation(
-                                    owner,
-                                    `/tasks/${task.id}`,
-                                    "DELETE",
-                                    undefined,
-                                    task.version,
-                                  ),
-                                );
-                            }}
-                          >
-                            Delete
-                          </button>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => {
+                                if (window.confirm(`Delete “${task.title}”?`))
+                                  void act((owner) =>
+                                    mutation(
+                                      owner,
+                                      `/tasks/${task.id}`,
+                                      "DELETE",
+                                      undefined,
+                                      task.version,
+                                    ),
+                                  );
+                              }}
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </CardScroll>
                 )}
               </section>
               <section

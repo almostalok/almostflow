@@ -10,6 +10,7 @@ import {
 } from "@almostflow/contracts/planner";
 import { useState, type MouseEventHandler, type ReactNode } from "react";
 import { inSchedule, useTimetable } from "../habits/timetable";
+import { CardScroll } from "../card-scroll";
 import { Icon } from "../ui-icon";
 import s from "./day.module.css";
 const longMonth = new Intl.DateTimeFormat("en", {
@@ -175,9 +176,13 @@ export function Timeline({
         {past.length > 0 && (
           <details className="history">
             <summary>
-              {past.length} completed · {done} of {items.length} done
+              {done} of {items.length} routines complete
+              {past.length > done &&
+                ` · ${past.length - done} other activities done`}
             </summary>
-            <ol>{past.map(trace)}</ol>
+            <CardScroll kind="quick" label="completed activities">
+              <ol>{past.map(trace)}</ol>
+            </CardScroll>
           </details>
         )}
         {state.error && (
@@ -186,28 +191,37 @@ export function Timeline({
           </p>
         )}
         {!state.data && !state.error && <p role="status">Loading routines…</p>}
-        <ol className="schedule">
-          {upcoming.filter((r) => day === today && r.time <= clock).map(trace)}
-          {focusCard && (
-            <li className="focusPaper">
-              {focusCard}
-              <svg className="plane" aria-hidden="true" viewBox="0 0 60 50">
-                <path
-                  fill="white"
-                  stroke="#aa9585"
-                  d="M2 3L57 13 30 44 25 29Z"
-                />
-                <path
-                  fill="#dbd0c8"
-                  stroke="#948675"
-                  d="M2 3L34 24 30 44 25 29Z"
-                />
-                <path fill="#f7f4f0" d="M5 6L40 24 31 41 34 23Z" />
-              </svg>
-            </li>
-          )}
-          {upcoming.filter((r) => day !== today || r.time > clock).map(trace)}
-        </ol>
+        <CardScroll
+          kind="agenda"
+          label="schedule cards"
+          key={day}
+          anchor={!!state.data && !!events && day === today}
+        >
+          <ol className="schedule">
+            {upcoming
+              .filter((r) => day === today && r.time <= clock)
+              .map(trace)}
+            {focusCard && (
+              <li className="focusPaper">
+                {focusCard}
+                <svg className="plane" aria-hidden="true" viewBox="0 0 60 50">
+                  <path
+                    fill="white"
+                    stroke="#aa9585"
+                    d="M2 3L57 13 30 44 25 29Z"
+                  />
+                  <path
+                    fill="#dbd0c8"
+                    stroke="#948675"
+                    d="M2 3L34 24 30 44 25 29Z"
+                  />
+                  <path fill="#f7f4f0" d="M5 6L40 24 31 41 34 23Z" />
+                </svg>
+              </li>
+            )}
+            {upcoming.filter((r) => day !== today || r.time > clock).map(trace)}
+          </ol>
+        </CardScroll>
         {state.data && events && !rows.length && (
           <p className="emptySchedule">
             No scheduled blocks. Add a routine or book time below.
