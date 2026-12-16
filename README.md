@@ -8,7 +8,7 @@ These screenshots show the web app with sample tasks and events. The native clie
 
 ### Welcome
 
-![Almostflow welcome page with blue sky and green hills](docs/design/screenshots/landing-desktop.png)
+![Almostflow welcome page overlooking the morning valley](docs/design/screenshots/landing-desktop.png)
 
 Use `/?preview=1` to revisit the landing page while signed in. The product tour uses example data. Selecting a priority or checking off an item in the example leaves your workspace unchanged.
 
@@ -30,7 +30,7 @@ Home shows the next booking, overdue count and estimated work remaining for task
 
 Choose **Create your workspace** on the welcome screen. Confirm your display name and local time, then add one task or habit or skip straight to Today. Returning users can open this step again in **Account settings**. Use **Browse workspace** or Ctrl/Cmd+K to filter pages, capture a task or note, and customize the daily prompt from Today.
 
-[Profile setup](docs/design/screenshots/setup.png) · [First plan](docs/design/screenshots/starter.png) · [Workspace menu](docs/design/screenshots/workspace-menu.png) · [Phone menu](docs/design/screenshots/menu-phone.png)
+[Create an account](docs/design/screenshots/register.png) · [Sign in](docs/design/screenshots/sign-in.png) · [Profile setup](docs/design/screenshots/setup.png) · [First plan](docs/design/screenshots/starter.png) · [Workspace menu](docs/design/screenshots/workspace-menu.png) · [Phone menu](docs/design/screenshots/menu-phone.png)
 
 ### Plan tomorrow
 

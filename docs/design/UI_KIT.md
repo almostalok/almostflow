@@ -2,7 +2,7 @@
 
 ## Web pilot for review
 
-The approved Meadow web design uses a floating bottom dock, Instrument Serif and Inter, a soft blue gradient with a warm light source, yellow highlights and mint completion states. Today puts the schedule between planned progress and quick capture. Appearance and cropped profile thumbnails stay in the current browser by account. Speech capture requires an explicit start and review before saving. The desktop and Android clients retain their existing designs during review.
+The approved Meadow web design uses a floating bottom dock, Instrument Serif and Inter, a low meadow horizon with misty hills and fine grain, yellow highlights and mint completion states. Today puts the schedule between planned progress and quick capture. Appearance and cropped profile thumbnails stay in the current browser by account. Speech capture requires an explicit start and review before saving. The desktop and Android clients retain their existing designs during review.
 
 The previous planner references cover [Home](reference/planner-v2/home.png), [Habits](reference/planner-v2/habits.png), [To-do](reference/planner-v2/to-do.png), [Calendar](reference/planner-v2/calendar.png), [Goals](reference/planner-v2/goals.png), [Screen time](reference/planner-v2/screen-time.png), [Focus](reference/planner-v2/focus.png), [Water](reference/planner-v2/water.png), and [Weekly reset](reference/planner-v2/weekly-reset.png). The app uses shared design tokens and account data. Sample events and tasks belong to the visual fixture.
 
@@ -26,6 +26,12 @@ Inter 4.1 is bundled for web, Tauri, and Android under the [SIL Open Font Licens
 The [welcome page](../../apps/web/app/welcome.tsx) shares the planner’s landscape and uses Framer Motion for entrance effects, preview transitions and the [sample day](../../apps/web/app/walkthrough.tsx). Use fixtures for the preview and respect reduced motion.
 
 Run `node tests/landing-browser.mjs` against the local web pilot to exercise navigation, image enlargement, the sample day and FAQ. The test uses Edge by default. Select `firefox` or `webkit` with `ALMOSTFLOW_VISUAL_ENGINE`.
+
+## Welcome and setup
+
+The landing page, sign-in, setup and Today share [Morning valley](../../apps/web/public/morning-valley.webp), an original generated landscape encoded as WebP. Keep the horizon low and align the tree near the left edge on phones. Reserve the open sky for the greeting. Use a single scene behind the form.
+
+[Registration](screenshots/register-phone.png) · [Sign in](screenshots/sign-in-phone.png) · [Profile](screenshots/profile-phone.png) · [First plan](screenshots/starter-phone.png)
 
 ## Workspace surfaces
 

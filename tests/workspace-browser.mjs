@@ -94,6 +94,24 @@ try {
       { url: apiOrigin + "/v1" + path },
     );
 
+  async function inspectEntry(stage) {
+    const original = page.viewportSize();
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.evaluate(() => document.fonts.ready.then(() => true));
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+      stage + " horizontal overflow",
+    );
+    assert.deepEqual(await checkAxe(), [], stage + " accessibility");
+    if (output)
+      await page.screenshot({
+        path: join(output, stage + "-phone.png"),
+        fullPage: true,
+      });
+    await page.setViewportSize(original);
+  }
   await go("/");
   await heading(/One day.*One clear focus/).waitFor();
   const homeMark = await link("Almostflow home")
@@ -123,7 +141,12 @@ try {
     .evaluate((image) => image.decode());
   await link("Create your workspace").click();
   await heading("Create your account").waitFor();
+  await inspectEntry("register");
+  if (output) await page.screenshot({ path: join(output, "register.png") });
   await button("Back to sign in").click();
+  await heading("Sign in").waitFor();
+  assert.equal(new URL(page.url()).searchParams.has("start"), false);
+  await page.reload();
   await heading("Sign in").waitFor();
   assert.equal(new URL(page.url()).pathname, "/signin");
   assert.equal(
@@ -134,6 +157,7 @@ try {
     homeMark,
   );
   if (output) await page.screenshot({ path: join(output, "sign-in.png") });
+  await inspectEntry("sign-in");
   await button("Show password").click();
   assert.equal(await field("Password").getAttribute("type"), "text");
   await button("Hide password").click();
@@ -141,9 +165,17 @@ try {
   const testEmail = "workspace-qa-" + randomUUID() + "@example.com",
     testPassword = randomUUID();
   await field("Email").fill(testEmail);
+  await field("Password").fill("short");
+  await page.getByText("7 more characters needed").waitFor();
   await field("Password").fill(testPassword);
+  await page.getByText(/Minimum length reached/).waitFor();
   await button("Create account").click();
+  await inspectEntry("profile");
   await field("Display name").fill("Workspace QA");
+  const detectedZone = await field("Time zone").inputValue();
+  await field("Time zone").fill("London");
+  await page.keyboard.press("Escape");
+  assert.equal(await field("Time zone").inputValue(), detectedZone);
   await field("Time zone").fill("Invalid/City");
   await button("Continue").click();
   await page.getByText("Select a time zone from the list.").waitFor();
@@ -166,6 +198,7 @@ try {
   await heading("Start your planner").waitFor();
   assert.deepEqual(await checkAxe(), [], "Starter onboarding accessibility");
   const firstTask = "Onboarding task for tomorrow";
+  await inspectEntry("starter");
   await button("Draft a post").click();
   await button("Back").click();
   await button("Continue").click();
