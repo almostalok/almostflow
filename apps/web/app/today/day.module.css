@@ -1468,3 +1468,16 @@
 .day .week button[aria-pressed="true"] strong {
   color: #111820;
 }
+
+@media (max-height: 860px) {
+  .day.day .hero {
+    padding: 0.95rem;
+  }
+  .day.day .hero .actions {
+    margin-top: 0.65rem;
+    padding-top: 0.6rem;
+  }
+  .day.day .hero h2 {
+    margin: 0.45rem 0 0.2rem;
+  }
+}

@@ -97,6 +97,11 @@ function projectQueue(
 export default function Today() {
   const [account, setAccount] = useState<Account | null>();
   const [today, setToday] = useState<TodayRecord>();
+  const [pane, showPane] = useState("Schedule");
+  const homePanels = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    homePanels.current?.scrollTo({ top: 0 });
+  }, [pane]);
   const [pick, updatePick] = useState("");
   const [completed, showCompleted] = useState(false);
 
@@ -366,10 +371,13 @@ export default function Today() {
   const name = account?.displayName?.trim().split(/\s+/)[0];
   function focusInput() {
     showCompleted(false);
-    document.getElementById("today-input")?.focus();
+    showPane("Tasks");
+    requestAnimationFrame(() =>
+      document.getElementById("today-input")?.focus(),
+    );
   }
   return (
-    <main className={s.day}>
+    <main className={s.day} data-home-pane={pane}>
       <a className={common.skipLink} href="#today-content">
         Skip to content
       </a>
@@ -446,260 +454,17 @@ export default function Today() {
                 )}
               </div>
             </header>
-            <div className="meadowGrid">
-              <aside className="progressCol">
-                <Progress
-                  key={owner}
-                  revision={attempt}
-                  owner={owner}
-                  day={current.day}
-                  select={selectProject}
-                  project={project}
-                  tasks={current.plannedTasks.filter(applies)}
-                  review={visible("Weekly review")}
-                />
-                <div className="dayLinks">
-                  <Link href="/plan">Plan tomorrow ↗</Link>
-                  <Link href="/tasks">Inbox</Link>
-                  <Link href="/studio#Reflection">Reflect on today</Link>
-                  <button onClick={openPanel("Customize Today")}>
-                    Personalize
-                  </button>
-                </div>
-              </aside>
-              <div className="agendaCol">
-                <Timeline
-                  focusCard={
-                    day === current.day ? (
-                      <FocusCard
-                        key={owner}
-                        owner={owner}
-                        task={chosen}
-                        events={currentEvents}
-                        now={now ?? 0}
-                        revision={attempt}
-                        onAdd={focusInput}
-                        canSwitch={open.length > 1}
-                        onSwitch={() =>
-                          setPick(
-                            open[
-                              (open.findIndex((t) => t.id === chosen?.id) + 1) %
-                                open.length
-                            ].id,
-                          )
-                        }
-                      />
-                    ) : null
-                  }
-                  tasks={tasks}
-                  onComplete={todo}
-                  onPick={setPick}
-                  onChecked={refresh}
-                  key={owner}
-                  owner={owner}
-                  today={current.day}
-                  day={day}
-                  timezone={timezone}
-                  clock={clock ?? ""}
-                  revision={attempt}
-                  monthData={monthDays}
-                  events={visibleAgenda}
-                  onSelect={(d) => {
-                    setSelected(d === current.day ? "" : d);
-                    setMonthChoice(monthAt(d));
-                  }}
-                  onOpenHabits={openPanel("Habits")}
-                  onOpenCalendar={openPanel("Calendar")}
+            <div className="homeTabs" role="group" aria-label="Today panels">
+              {["Schedule", "Tasks", "Progress"].map((label) => (
+                <button
+                  key={label}
+                  type="button"
+                  aria-pressed={label === pane}
+                  onClick={() => showPane(label)}
                 >
-                  <MonthPicker
-                    month={month}
-                    selected={day}
-                    today={current.day}
-                    days={monthDays}
-                    onChangeMonth={setMonthChoice}
-                    onSelect={(d) => {
-                      setSelected(d === current.day ? "" : d);
-                      setMonthChoice(monthAt(d));
-                    }}
-                  />
-                </Timeline>
-                {day === current.day && currentEvents && now && (
-                  <Suggestion
-                    tasks={open}
-                    day={day}
-                    owner={owner}
-                    timezone={timezone}
-                    now={now}
-                    events={currentEvents}
-                    refresh={refresh}
-                  />
-                )}
-              </div>
-              <aside className="quickCol">
-                <section className={s.panel + " " + s.todo} aria-label="To-do">
-                  <header>
-                    <h2 aria-label="Quick tasks">Quick tasks</h2>
-                    <button
-                      aria-label="Quick add"
-                      className="quickAdd"
-                      onClick={() =>
-                        window.dispatchEvent(new Event("almostflow:capture"))
-                      }
-                    >
-                      + Add
-                    </button>
-                    <div className={s.filters}>
-                      <button
-                        aria-pressed={!completed}
-                        onClick={() => showCompleted(false)}
-                      >
-                        Open
-                      </button>
-                      <button
-                        aria-pressed={completed}
-                        onClick={() => showCompleted(true)}
-                      >
-                        Done
-                      </button>
-                    </div>
-                    <button
-                      ref={todoOpener}
-                      className={s.icon}
-                      aria-label="Expand To-do"
-                      onClick={openPanel("To-do")}
-                    >
-                      <Icon name="expand" size={17} />
-                    </button>
-                  </header>
-                  <div className="taskSummary" role="status">
-                    {completed
-                      ? done.length + " completed"
-                      : open.length + " open"}
-                    {!completed && remaining > 0 && (
-                      <span>
-                        {remaining >= 60
-                          ? Math.floor(remaining / 60) + "h "
-                          : ""}
-                        {remaining % 60 ? (remaining % 60) + "m " : ""}estimated
-                      </span>
-                    )}
-                    {!completed && overdue > 0 && (
-                      <strong>{overdue} overdue</strong>
-                    )}
-                  </div>
-                  <CardScroll
-                    label="quick tasks"
-                    kind="quick"
-                    key={project + String(completed)}
-                  >
-                    <ul className={s.tasks}>
-                      {show.map((task) => (
-                        <motion.li
-                          initial={{ y: 4 }}
-                          animate={{ y: 0 }}
-                          transition={{ duration: 0.19 }}
-                          key={task.id}
-                          data-priority={lists.priorities.includes(task)}
-                        >
-                          <label>
-                            <input
-                              type="checkbox"
-                              disabled={completed}
-                              checked={completed}
-                              onChange={() => todo(task)}
-                            />
-                            <span>{task.title}</span>
-                          </label>
-                          {!!task.estimatedMinutes && (
-                            <small>{task.estimatedMinutes} min</small>
-                          )}
-                          {!completed && (
-                            <button
-                              className={s.icon}
-                              aria-pressed={chosen?.id === task.id}
-                              aria-label={"Focus on " + task.title}
-                              title="Make this your focus"
-                              onClick={() => {
-                                setPick(task.id);
-                                setSelected("");
-                                setMonthChoice("");
-                                requestAnimationFrame(() => {
-                                  const focus =
-                                    document.querySelector<HTMLElement>(
-                                      ".focusPaper",
-                                    );
-                                  if (!focus) return;
-                                  const bounds = focus.getBoundingClientRect(),
-                                    port = focus
-                                      .closest(".cardViewport")
-                                      ?.getBoundingClientRect();
-                                  if (
-                                    port &&
-                                    (bounds.top < port.top ||
-                                      bounds.bottom > port.bottom ||
-                                      bounds.bottom > window.innerHeight ||
-                                      bounds.top < 100)
-                                  )
-                                    focus.scrollIntoView({
-                                      block: "center",
-                                      behavior: window.matchMedia(
-                                        "(prefers-reduced-motion: reduce)",
-                                      ).matches
-                                        ? "instant"
-                                        : "smooth",
-                                    });
-                                });
-                              }}
-                            >
-                              <Icon name="target" size={17} />
-                            </button>
-                          )}
-                        </motion.li>
-                      ))}
-                    </ul>
-                  </CardScroll>
-                  {!show.length && (
-                    <p className={s.blank}>
-                      {completed
-                        ? "Finished tasks will appear here."
-                        : done.length
-                          ? "You’ve finished today’s list."
-                          : "Add your first priority for today."}
-                    </p>
-                  )}
-                  <AddTask
-                    compact
-                    onAdd={async (title) => {
-                      const saved = await add(title);
-                      if (saved) showCompleted(false);
-                      return saved;
-                    }}
-                  />
-                </section>
-                {visible("Voice capture") && (
-                  <Voice
-                    key={owner}
-                    save={async (title) => {
-                      const ok = await add(title);
-                      if (ok) showCompleted(false);
-                      return ok;
-                    }}
-                  />
-                )}
-                {hour >= 18 && (
-                  <Link className="evening" href="/plan">
-                    Pick tomorrow’s priorities →
-                  </Link>
-                )}
-              </aside>
-            </div>
-            <div className="extras">
-              {visible("Publishing") && (
-                <Publishing key={owner} owner={owner} day={current.day} />
-              )}
-              {visible("Water") && (
-                <WaterStrip water={water} onOpen={openPanel("Water")} />
-              )}
+                  {label}
+                </button>
+              ))}
             </div>
             {(agendaError || monthError) && (
               <p role="alert">
@@ -709,19 +474,285 @@ export default function Today() {
                 </button>
               </p>
             )}
-            {quote && (
-              <footer className={s.thought}>
-                <Icon name="spark" size={15} />
-                <span>{pinnedQuote || dailyPrompt(current.day)}</span>
-                <button
-                  className={s.icon}
-                  aria-label="Edit daily prompt"
-                  onClick={openPanel("Customize Today")}
-                >
-                  <Icon name="customize" size={15} />
-                </button>
-              </footer>
-            )}
+            <div className="homePanels" ref={homePanels}>
+              <div className="meadowGrid">
+                <aside className="progressCol">
+                  <Progress
+                    key={owner}
+                    revision={attempt}
+                    owner={owner}
+                    day={current.day}
+                    select={selectProject}
+                    project={project}
+                    tasks={current.plannedTasks.filter(applies)}
+                    review={visible("Weekly review")}
+                  />
+                  <div className="dayLinks">
+                    <Link href="/plan">Plan tomorrow ↗</Link>
+                    <Link href="/tasks">Inbox</Link>
+                    <Link href="/studio#Reflection">Reflect on today</Link>
+                    <button onClick={openPanel("Customize Today")}>
+                      Personalize
+                    </button>
+                  </div>
+                </aside>
+                <div className="agendaCol">
+                  <Timeline
+                    focusCard={
+                      day === current.day ? (
+                        <FocusCard
+                          key={owner}
+                          owner={owner}
+                          task={chosen}
+                          events={currentEvents}
+                          now={now ?? 0}
+                          revision={attempt}
+                          onAdd={focusInput}
+                          canSwitch={open.length > 1}
+                          onSwitch={() =>
+                            setPick(
+                              open[
+                                (open.findIndex((t) => t.id === chosen?.id) +
+                                  1) %
+                                  open.length
+                              ].id,
+                            )
+                          }
+                        />
+                      ) : null
+                    }
+                    tasks={tasks}
+                    onComplete={todo}
+                    onPick={setPick}
+                    onChecked={refresh}
+                    key={owner}
+                    owner={owner}
+                    today={current.day}
+                    day={day}
+                    timezone={timezone}
+                    clock={clock ?? ""}
+                    revision={attempt}
+                    monthData={monthDays}
+                    events={visibleAgenda}
+                    onSelect={(d) => {
+                      setSelected(d === current.day ? "" : d);
+                      setMonthChoice(monthAt(d));
+                    }}
+                    onOpenHabits={openPanel("Habits")}
+                    onOpenCalendar={openPanel("Calendar")}
+                  >
+                    <MonthPicker
+                      month={month}
+                      selected={day}
+                      today={current.day}
+                      days={monthDays}
+                      onChangeMonth={setMonthChoice}
+                      onSelect={(d) => {
+                        setSelected(d === current.day ? "" : d);
+                        setMonthChoice(monthAt(d));
+                      }}
+                    />
+                  </Timeline>
+                </div>
+                <aside className="quickCol">
+                  <section
+                    className={s.panel + " " + s.todo}
+                    aria-label="To-do"
+                  >
+                    <header>
+                      <h2 aria-label="Quick tasks">Quick tasks</h2>
+                      <button
+                        aria-label="Quick add"
+                        className="quickAdd"
+                        onClick={() =>
+                          window.dispatchEvent(new Event("almostflow:capture"))
+                        }
+                      >
+                        + Add
+                      </button>
+                      <div className={s.filters}>
+                        <button
+                          aria-pressed={!completed}
+                          onClick={() => showCompleted(false)}
+                        >
+                          Open
+                        </button>
+                        <button
+                          aria-pressed={completed}
+                          onClick={() => showCompleted(true)}
+                        >
+                          Done
+                        </button>
+                      </div>
+                      <button
+                        ref={todoOpener}
+                        className={s.icon}
+                        aria-label="Expand To-do"
+                        onClick={openPanel("To-do")}
+                      >
+                        <Icon name="expand" size={17} />
+                      </button>
+                    </header>
+                    <div className="taskSummary" role="status">
+                      {completed
+                        ? done.length + " completed"
+                        : open.length + " open"}
+                      {!completed && remaining > 0 && (
+                        <span>
+                          {remaining >= 60
+                            ? Math.floor(remaining / 60) + "h "
+                            : ""}
+                          {remaining % 60 ? (remaining % 60) + "m " : ""}
+                          estimated
+                        </span>
+                      )}
+                      {!completed && overdue > 0 && (
+                        <strong>{overdue} overdue</strong>
+                      )}
+                    </div>
+                    <CardScroll
+                      label="quick tasks"
+                      kind="quick"
+                      key={project + String(completed)}
+                    >
+                      <ul className={s.tasks}>
+                        {show.map((task) => (
+                          <motion.li
+                            initial={{ y: 4 }}
+                            animate={{ y: 0 }}
+                            transition={{ duration: 0.19 }}
+                            key={task.id}
+                            data-priority={lists.priorities.includes(task)}
+                          >
+                            <label>
+                              <input
+                                type="checkbox"
+                                disabled={completed}
+                                checked={completed}
+                                onChange={() => todo(task)}
+                              />
+                              <span>{task.title}</span>
+                            </label>
+                            {!!task.estimatedMinutes && (
+                              <small>{task.estimatedMinutes} min</small>
+                            )}
+                            {!completed && (
+                              <button
+                                className={s.icon}
+                                aria-pressed={chosen?.id === task.id}
+                                aria-label={"Focus on " + task.title}
+                                title="Make this your focus"
+                                onClick={() => {
+                                  showPane("Schedule");
+                                  setPick(task.id);
+                                  setSelected("");
+                                  setMonthChoice("");
+                                  requestAnimationFrame(() => {
+                                    const focus =
+                                      document.querySelector<HTMLElement>(
+                                        ".focusPaper",
+                                      );
+                                    if (!focus) return;
+                                    const bounds =
+                                        focus.getBoundingClientRect(),
+                                      port = focus
+                                        .closest(".cardViewport")
+                                        ?.getBoundingClientRect();
+                                    if (
+                                      port &&
+                                      (bounds.top < port.top ||
+                                        bounds.bottom > port.bottom ||
+                                        bounds.bottom > window.innerHeight ||
+                                        bounds.top < 100)
+                                    )
+                                      focus.scrollIntoView({
+                                        block: "center",
+                                        behavior: window.matchMedia(
+                                          "(prefers-reduced-motion: reduce)",
+                                        ).matches
+                                          ? "instant"
+                                          : "smooth",
+                                      });
+                                  });
+                                }}
+                              >
+                                <Icon name="target" size={17} />
+                              </button>
+                            )}
+                          </motion.li>
+                        ))}
+                      </ul>
+                    </CardScroll>
+                    {!show.length && (
+                      <p className={s.blank}>
+                        {completed
+                          ? "Finished tasks will appear here."
+                          : done.length
+                            ? "You’ve finished today’s list."
+                            : "Add your first priority for today."}
+                      </p>
+                    )}
+                    <AddTask
+                      compact
+                      onAdd={async (title) => {
+                        const saved = await add(title);
+                        if (saved) showCompleted(false);
+                        return saved;
+                      }}
+                    />
+                  </section>
+                  {visible("Voice capture") && (
+                    <Voice
+                      key={owner}
+                      save={async (title) => {
+                        const ok = await add(title);
+                        if (ok) showCompleted(false);
+                        return ok;
+                      }}
+                    />
+                  )}
+                  {day === current.day && currentEvents && now && (
+                    <Suggestion
+                      tasks={open}
+                      day={day}
+                      owner={owner}
+                      timezone={timezone}
+                      now={now}
+                      events={currentEvents}
+                      refresh={refresh}
+                    />
+                  )}
+                  {hour >= 18 && (
+                    <Link className="evening" href="/plan">
+                      Pick tomorrow’s priorities →
+                    </Link>
+                  )}
+                </aside>
+              </div>
+              <div className="homeFoot">
+                <div className="extras">
+                  {visible("Publishing") && (
+                    <Publishing key={owner} owner={owner} day={current.day} />
+                  )}
+                  {visible("Water") && (
+                    <WaterStrip water={water} onOpen={openPanel("Water")} />
+                  )}
+                </div>
+                {quote && (
+                  <footer className={s.thought}>
+                    <Icon name="spark" size={15} />
+                    <span>{pinnedQuote || dailyPrompt(current.day)}</span>
+                    <button
+                      className={s.icon}
+                      aria-label="Edit daily prompt"
+                      onClick={openPanel("Customize Today")}
+                    >
+                      <Icon name="customize" size={15} />
+                    </button>
+                  </footer>
+                )}
+              </div>
+            </div>
             {panel && (
               <PlannerDialog
                 title={panel}

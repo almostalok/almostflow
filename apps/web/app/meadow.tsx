@@ -131,9 +131,11 @@ export function Appearance({ owner }: { owner: string }) {
           value={settings.scene}
           onChange={(e) => update({ scene: e.target.value })}
         >
-          {["Meadow", "Automatic", "Sunset", "Open sky"].map((v) => (
-            <option key={v}>{v}</option>
-          ))}
+          {["Meadow", "Classic hills", "Automatic", "Sunset", "Open sky"].map(
+            (v) => (
+              <option key={v}>{v}</option>
+            ),
+          )}
         </select>
       </label>
       <label>

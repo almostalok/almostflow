@@ -27,7 +27,9 @@ export function CardScroll({
   useEffect(() => {
     const el = box.current;
     if (!el) return;
-    let settled = false;
+    let automaticPosition = 0;
+    let viewportWidth = window.innerWidth,
+      viewportHeight = window.innerHeight;
     let frame = 0;
     const observer = new ResizeObserver(() => {
       cancelAnimationFrame(frame);
@@ -38,21 +40,26 @@ export function CardScroll({
           );
           if (current) {
             const before = current.previousElementSibling as HTMLElement | null;
-            const after = current.nextElementSibling as HTMLElement | null;
+            // Refit after the dock, controls or fonts resize, without undoing a manual scroll.
             const first = before ?? current;
-            const last = after ?? current;
-            // Show the current card with its neighbours. CSS caps the window on shorter screens.
-            const size = last.offsetTop + last.offsetHeight - first.offsetTop;
-            const rowCount = el.firstElementChild?.childElementCount ?? 0;
-            el.style.height = rowCount > 3 ? size + 6 + "px" : "";
-            if (!settled && el.scrollHeight > el.clientHeight + 1) {
+            // WebKit can reset scrollTop during a viewport resize.
+            const resized =
+              viewportWidth !== window.innerWidth ||
+              viewportHeight !== window.innerHeight;
+            viewportWidth = window.innerWidth;
+            viewportHeight = window.innerHeight;
+            if (
+              el.clientHeight &&
+              (resized || Math.abs(el.scrollTop - automaticPosition) < 2) &&
+              el.scrollHeight > el.clientHeight + 1
+            ) {
               const target =
                 current.offsetTop + current.offsetHeight - first.offsetTop <=
-                el.clientHeight - 32
+                el.clientHeight - 44
                   ? first
                   : current;
-              el.scrollTop = target.offsetTop - 16;
-              settled = true;
+              el.scrollTop = target.offsetTop - 18;
+              automaticPosition = el.scrollTop;
             }
           }
         }
