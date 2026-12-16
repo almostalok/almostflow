@@ -282,7 +282,7 @@ export default function Drafts() {
       <WorkspaceHeader>
         <nav className={styles.controls} aria-label="Related pages">
           <Link href="/today">Today</Link>
-          <Link href="/communications">Communications</Link>
+          <Link href="/communications/follow-ups">Follow-ups</Link>
         </nav>
       </WorkspaceHeader>
       <div className={styles.content} id="workspace-content" tabIndex={-1}>

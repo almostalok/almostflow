@@ -1,200 +1,175 @@
 .shell {
-  width: min(74rem, calc(100% - 2 * var(--af-gutter)));
-  margin-inline: auto;
-  padding-bottom: clamp(1.5rem, 4vw, 3.75rem);
+  max-width: 78rem;
+  padding: 0 clamp(0.95rem, 3vw, 2.6rem) 3.5rem;
+  margin: auto;
 }
-
-.header {
-  min-height: 4.5rem;
+.header,
+.header > a:last-child,
+.open,
+.previewToolbar,
+.switcher,
+.switcher button {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  border-bottom: 1px solid var(--af-line);
-}
-
-.header nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-}
-
-.header nav a,
-.primary {
-  display: inline-flex;
-  min-height: 2.75rem;
-  padding-inline: 0.85rem;
   align-items: center;
   gap: 0.65rem;
-  border: 1px solid transparent;
-  border-radius: 0.55rem;
-  font-size: 0.9rem;
-  font-weight: 650;
-  text-decoration: none;
 }
-
-.header nav a:hover {
+.header,
+.previewToolbar {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.header {
+  height: 5.5rem;
+}
+.header > a:last-child,
+.open {
+  font-size: 0.91rem;
+  text-decoration: none;
+  font-weight: 550;
+}
+.header > a:last-child {
+  padding: 0.6rem 0.9rem;
+  border-radius: 0.65rem;
   background: var(--af-raised);
 }
-
-.hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(0, 0.85fr);
-  align-items: end;
-  gap: clamp(1rem, 5vw, 5rem);
-  padding-block: clamp(2.5rem, 7vw, 5.5rem) clamp(1.65rem, 4.5vw, 3.25rem);
+.header > a:last-child:hover,
+.switcher button:hover {
+  background: #373842;
 }
-
+.hero {
+  background:
+    linear-gradient(
+      90deg,
+      #16181a 0%,
+      #141618ee 11%,
+      #14161894 42%,
+      transparent 78%
+    ),
+    url("/terrain.webp") 72% 49% / cover;
+  border-radius: 1.55rem;
+  padding: clamp(1.75rem, 4.6vw, 4.8rem);
+  box-shadow: inset 0 0 0 1px #ffffff12;
+}
 .hero h1 {
+  font: 620 clamp(2.5rem, 5.6vw, 5rem)/1.04 var(--af-font);
+  letter-spacing: -0.061em;
   margin: 0;
-  max-width: 14ch;
-  font-size: clamp(2.75rem, 7vw, 6.25rem);
-  font-weight: 770;
-  line-height: 0.98;
-  letter-spacing: -0.067em;
   text-wrap: balance;
 }
-
-.intro p {
-  max-width: 33ch;
-  margin: 0 0 1rem;
-  color: var(--af-muted);
-  font-size: clamp(1rem, 1.6vw, 1.16rem);
+.hero h1 span {
+  color: #ff8848;
+}
+.hero p {
+  color: #e3dfe8;
+  max-width: 27rem;
+  width: 56%;
+  font-size: clamp(1rem, 1.3vw, 1.12rem);
   line-height: 1.55;
+  margin: 1.4rem 0 1.8rem;
 }
-
-.primary {
-  background: var(--af-accent);
-  border-color: var(--af-accent);
-  color: white;
-}
-
-.primary:hover {
-  background: #146b54;
-}
-
-.preview {
-  border-radius: var(--af-radius);
-  border: 1px solid var(--af-line);
-  background: var(--af-panel);
-  scroll-margin-top: 1rem;
-}
-
-.previewToolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.65rem;
-  padding: 0.75rem;
-  border-bottom: 1px solid var(--af-line);
-}
-
-.previewToolbar h2 {
-  margin: 0;
-  padding-inline: 0.25rem;
-  font-size: 1rem;
-  font-weight: 670;
-}
-
-.switcher {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.3rem;
-}
-
-.switcher button {
+.open {
   display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  min-height: 2.5rem;
-  padding-inline: 0.6rem;
-  border-radius: 0.45rem;
+  gap: 1.1rem;
+  border-radius: 0.72rem;
+  background: var(--af-coral);
+  color: #23170e;
+  padding: 0.94rem 1.3rem;
+  font-weight: 620;
+}
+.open:hover {
+  background: #ffbb89;
+}
+.preview {
+  margin-top: 2rem;
+}
+.previewToolbar {
+  margin-bottom: 1rem;
+}
+.previewToolbar h2 {
+  font-size: 1.2rem;
+  font-weight: 560;
+  margin: 0;
+}
+.switcher {
+  border-radius: 0.75rem;
   border: 1px solid var(--af-line);
-  color: var(--af-text);
-  background: var(--af-raised);
-  font: inherit;
-  font-size: 0.87rem;
-  cursor: pointer;
+  padding: 0.26rem;
+  gap: 0.25rem;
+  background: #16171b;
 }
-
-.switcher button:hover {
-  background: var(--af-field);
+.switcher button {
+  border: 0;
+  border-radius: 0.54rem;
+  padding: 0.54rem 0.85rem;
+  color: var(--af-muted);
+  background: none;
+  font-size: 0.85rem;
 }
-
 .switcher button[aria-pressed="true"] {
-  border-color: var(--af-focus);
+  color: var(--af-accent-text);
   background: var(--af-alert);
 }
-
 .screenshot {
+  box-sizing: border-box;
   display: block;
   width: 100%;
   height: auto;
-  border-radius: 0 0 calc(var(--af-radius) - 1px) calc(var(--af-radius) - 1px);
-  background: var(--af-background);
+  border: 1px solid #393a40;
+  border-radius: 1.25rem;
 }
-
-@media (max-width: 680px) {
+@media (max-width: 640px) {
+  .shell {
+    padding-inline: 0.8rem;
+  }
+  .header {
+    height: 4.6rem;
+  }
   .hero {
-    grid-template-columns: 1fr;
-    align-items: start;
+    padding: 1.5rem 1.3rem 7.5rem;
+    background:
+      linear-gradient(#16181a, #16181a80 62%, transparent),
+      url("/terrain.webp") 72% center/cover;
   }
-
-  .header nav a {
-    padding-inline: 0.5rem;
+  .hero p {
+    width: 96%;
+    font-size: 0.93rem;
+    text-shadow: 0 1px 4px #161618;
+  }
+  .hero h1 {
+    font-size: clamp(2.05rem, 8.3vw, 3.5rem);
+  }
+  .header > a:last-child {
+    font-size: 0.8rem;
+  }
+  .switcher button {
+    padding: 0.54rem 0.58rem;
+  }
+  .screenshot {
+    border-radius: 0.8rem;
   }
 }
-
-.shell .header {
-  border: 0;
+.shell .hero,
+.shell .screenshot,
+.shell .switcher,
+.shell .header a:last-child,
+.shell .open {
+  border-radius: 6px;
 }
-.shell .hero {
-  background:
-    linear-gradient(90deg, #f1f8edef 0%, #f1f8edb8 40%, transparent 82%),
-    url("/valley.webp") center 60% / cover;
-  margin-bottom: 1.6rem;
-  padding: clamp(1.65rem, 6vw, 6rem);
-  border-radius: 2rem;
-  display: flex;
-  flex-direction: column;
-  align-items: start;
-  gap: 1.6rem;
+.shell .switcher button {
+  font-family: var(--mono);
+  font-size: 0.79rem;
+  border-radius: 4px;
+}
+.shell .previewToolbar h2 {
+  font: 540 0.84rem var(--mono);
+  letter-spacing: 0.08em;
+  color: var(--af-muted);
+  text-transform: uppercase;
 }
 .shell .hero h1 {
-  font: 400 clamp(3.3rem, 8vw, 7.8rem)/0.94 var(--display);
-  letter-spacing: -0.034em;
-  max-width: none;
+  font-weight: 630;
+  letter-spacing: -0.06em;
 }
-.hero em {
-  display: block;
-  color: var(--af-accent-text);
-}
-.shell .intro p {
-  color: var(--af-text);
-  font-size: clamp(0.95rem, 1.4vw, 1.12rem);
-}
-.shell .primary,
-.header nav a:last-child {
-  border-radius: 4rem;
-  padding-inline: 1.4rem;
-  min-height: 3rem;
-  background: var(--af-accent);
-  color: white;
-}
-.shell .primary:hover,
-.shell nav a:last-child:hover {
-  background: #146b54;
-}
-@media (max-width: 560px) {
-  .shell .hero {
-    background-image:
-      linear-gradient(180deg, #fbfcf7ce, #fbfcf7b5 66%, transparent),
-      url("/valley.webp");
-    padding-bottom: 6rem;
-  }
-  .header nav a,
-  .header nav a:last-child {
-    padding-inline: 0.6rem;
-  }
+.shell .open:hover {
+  background: #ff995d;
 }

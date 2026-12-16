@@ -175,3 +175,33 @@
     min-height: 2.75rem;
   }
 }
+.dialog,
+.mark,
+.close,
+.search,
+.dialog .pages a,
+.dialog button {
+  border-radius: 5px;
+}
+.dialog .header {
+  padding-top: 1rem;
+}
+.dialog .heading h2 {
+  font-family: var(--mono);
+  font-size: 0.9rem;
+  font-weight: 550;
+  letter-spacing: 0.01em;
+}
+.dialog .pages h3 {
+  font-family: var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 0.67rem;
+}
+.dialog .pages a:focus-visible {
+  outline: 1px solid var(--af-coral);
+  background: var(--af-alert);
+}
+.dialog .search:focus-within {
+  border-color: var(--af-coral);
+}

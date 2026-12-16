@@ -1,0 +1,300 @@
+@font-face {
+  font-family: JetBrains;
+  src: url("/jetbrains-mono.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+}
+html:root {
+  color-scheme: dark;
+  --af-font: Inter, system-ui, sans-serif;
+  --mono: JetBrains, Consolas, monospace;
+  --af-background: #0e1011;
+  --af-panel: #17191b;
+  --af-raised: #222528;
+  --af-field: #111315;
+  --af-line: #303336;
+  --af-control-line: #575c61;
+  --af-text: #f2f2f0;
+  --af-clock: #f7f6f3;
+  --af-muted: #a7adb2;
+  --af-accent: #a23c14;
+  --af-accent-text: #ff9559;
+  --af-coral: #ff803c;
+  --af-focus: #ffac78;
+  --af-alert: #36251b;
+  --af-track: #35393b;
+  --af-heat: #ef712e;
+  --af-radius: 0.45rem;
+  --af-frame: 90rem;
+  --mint: #79d8ac;
+  --lavender: #beb3ff;
+  --blue: #91c6f9;
+  background: var(--af-background);
+  color: var(--af-text);
+  font-family: var(--af-font);
+  -webkit-font-smoothing: antialiased;
+  scrollbar-color: #555b60 var(--af-background);
+  scrollbar-width: thin;
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #50555b transparent;
+}
+body :where(button, a) {
+  touch-action: manipulation;
+  transition:
+    color var(--af-motion-fast),
+    background-color var(--af-motion-fast),
+    border-color var(--af-motion-fast),
+    box-shadow var(--af-motion-fast);
+}
+body :where(button, input, select, textarea) {
+  font: inherit;
+  accent-color: var(--af-coral);
+}
+body
+  :where(
+    button:enabled,
+    select:enabled,
+    summary,
+    label:has(:is(input[type="radio"], input[type="checkbox"]):enabled)
+  ) {
+  cursor: pointer;
+}
+body :where(button:disabled, select:disabled) {
+  cursor: not-allowed;
+}
+body :where(h1, h2, h3, p) {
+  overflow-wrap: anywhere;
+}
+body :where(h1, h2, h3) {
+  letter-spacing: -0.03em;
+}
+body :where(input, textarea)::placeholder {
+  color: #93999f;
+  opacity: 1;
+}
+body :where(input, textarea) {
+  caret-color: var(--af-coral);
+}
+body
+  :where(
+    time,
+    kbd,
+    output,
+    input[type="time"],
+    input[type="date"],
+    input[type="number"],
+    input[type="datetime-local"]
+  ) {
+  font-variant-numeric: tabular-nums;
+}
+body :where(input, textarea, button, select, a):focus-visible {
+  outline: 2px solid var(--af-focus);
+  outline-offset: 3px;
+}
+::selection {
+  background: #ff9354;
+  color: #120e0b;
+}
+body
+  main[class]
+  :is(
+    button,
+    select,
+    textarea,
+    input:not([type="radio"], [type="range"]),
+    a[role="button"]
+  ),
+body dialog[class] :is(button, select, input:not([type="radio"]), textarea) {
+  border-radius: 5px;
+}
+body main[class] :is(button, input, textarea, select):disabled {
+  cursor: not-allowed;
+}
+body main[class] :is(input, textarea, select):enabled:hover {
+  border-color: #85898b;
+}
+body main[class] :is(input, textarea, select):focus-visible {
+  border-color: var(--af-coral);
+  outline: 2px solid var(--af-coral);
+  outline-offset: 2px;
+}
+body main[class] :is(input, textarea):user-invalid {
+  border-color: #ff7365;
+}
+body :where(main, dialog) input::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.78;
+  padding: 0.2rem;
+  border-radius: 3px;
+}
+body :where(main, dialog) input::-webkit-calendar-picker-indicator:hover {
+  background-color: #ffffff18;
+  opacity: 1;
+}
+body input[type="file"]::file-selector-button {
+  font: 500 0.8rem var(--af-font);
+  background: var(--af-raised);
+  color: var(--af-text);
+  border: 1px solid var(--af-control-line);
+  border-radius: 0.25rem;
+  padding: 0.55rem 0.75rem;
+  margin-right: 0.6rem;
+  cursor: pointer;
+}
+body
+  main[class]
+  :is(
+    input[type="date"],
+    input[type="time"],
+    input[type="datetime-local"],
+    input[type="number"]
+  ) {
+  font-family: var(--mono);
+  letter-spacing: -0.04em;
+}
+body main[class] select:not([multiple], [size]) {
+  appearance: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-right: 2rem;
+  background-repeat: no-repeat;
+  background-position: right 0.68rem center;
+  background-size: 0.85rem;
+  background-image: url("data:image/svg+xml,%3Csvg width='14' height='14' viewBox='0 0 14 14' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M3 5l4 4 4-4' stroke='%23bdc3c8' stroke-width='1.5'/%3E%3C/svg%3E");
+}
+body select option {
+  color: var(--af-text);
+  background: var(--af-panel);
+  font: 500 0.86rem var(--af-font);
+}
+body select option:disabled {
+  color: #92989c;
+}
+@supports (appearance: base-select) {
+  body main[class] select:not([multiple], [size]),
+  body main[class] select:not([multiple], [size])::picker(select) {
+    appearance: base-select;
+  }
+  body main[class] select:not([multiple], [size]) {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    gap: 0.75rem;
+    justify-content: space-between;
+    background-image: none;
+    padding-right: 0.72rem;
+  }
+  body select::picker-icon {
+    content: "";
+    display: block;
+    flex: none;
+    width: 0.44rem;
+    height: 0.44rem;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    transform: translateY(-0.1rem) rotate(45deg);
+    transition: transform var(--af-motion-fast);
+    opacity: 0.85;
+  }
+  body select:open::picker-icon {
+    transform: translateY(0.12rem) rotate(225deg);
+  }
+  body main[class] select:open {
+    border-color: var(--af-coral);
+    box-shadow: 0 0 0 2px #ff803c21;
+  }
+  body select::picker(select) {
+    color: var(--af-text);
+    background: #1b1e20;
+    border: 1px solid #4d5356;
+    box-sizing: border-box;
+    border-radius: 0.45rem;
+    box-shadow: 0 12px 44px #0009;
+    padding: 0.28rem;
+    margin-block: 0.25rem;
+    min-width: min(9.75rem, 95vw);
+    max-width: min(34rem, 95vw);
+    scroll-padding: 0.35rem;
+    max-height: min(22rem, 55dvh);
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  body main[class] select option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.1rem;
+    border-radius: 0.25rem;
+    box-sizing: border-box;
+    padding: 0.5rem 0.7rem;
+    min-height: 2.35rem;
+    cursor: pointer;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.3;
+    background: none;
+    color: #e0e3e5;
+    font: 480 0.86rem var(--af-font);
+  }
+  body main[class] select option::checkmark {
+    order: 1;
+    font-family: var(--mono);
+    color: var(--af-coral);
+    content: "✓";
+  }
+  body main[class] select option:checked {
+    background: #3b291f;
+    color: #ffae7a;
+  }
+  body main[class] select option:enabled:hover,
+  body main[class] select option:focus-visible {
+    background: #33383b;
+    color: white;
+    outline: 1px solid #53595c;
+    outline-offset: -1px;
+  }
+  body main[class] select option:disabled {
+    color: var(--af-muted);
+    cursor: not-allowed;
+  }
+}
+@media (forced-colors: active) {
+  body main[class] select:not([multiple], [size]) {
+    appearance: auto;
+    background-image: none;
+  }
+}
+@media (max-width: 620px) {
+  body
+    main[class]
+    :where(textarea, select, input:not([type="radio"], [type="checkbox"])) {
+    font-size: 1rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html:root {
+    --af-motion-fast: 0ms;
+    --af-motion-open: 0ms;
+  }
+}
+body main[class] button[aria-pressed="true"]:focus-visible,
+body :is(button, a):focus-visible {
+  outline-offset: 2px;
+}
+body main[class] :is(progress, meter) {
+  color: var(--af-coral);
+}
+body main[class] :where(summary) {
+  cursor: pointer;
+}
+body main[class] :is(input[type="checkbox"], input[type="radio"]) {
+  flex-shrink: 0;
+}
+body dialog[open]:not([data-wide="true"]) {
+  border-radius: 0.45rem;
+}

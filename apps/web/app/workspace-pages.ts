@@ -127,14 +127,8 @@ export const workspaceGroups: { label: string; pages: WorkspacePage[] }[] = [
     ],
   },
   {
-    label: "Communication and tools",
+    label: "Writing and account",
     pages: [
-      {
-        label: "Communications",
-        href: "/communications",
-        icon: "mail",
-        keywords: "gmail inbox",
-      },
       {
         label: "Email drafts",
         href: "/communications/drafts",
@@ -148,20 +142,8 @@ export const workspaceGroups: { label: string; pages: WorkspacePage[] }[] = [
         keywords: "follow up email",
       },
       {
-        label: "Copilot",
-        href: "/copilot",
-        icon: "more",
-        keywords: "assistant chat",
-      },
-      {
-        label: "Plan proposals",
-        href: "/copilot/proposals",
-        icon: "calendar",
-        keywords: "assistant review approve",
-      },
-      {
         label: "Account",
-        href: "/",
+        href: "/signin",
         icon: "account",
         keywords: "settings preferences profile devices",
       },

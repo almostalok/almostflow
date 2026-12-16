@@ -110,7 +110,7 @@
     border-color var(--af-motion-fast);
 }
 .shell button:not(:disabled, .primary, .textButton):hover {
-  background: #e4f1dc;
+  background: #2c2e37;
   border-color: var(--af-muted);
 }
 .shell button:disabled {
@@ -123,7 +123,7 @@
   border-color: var(--af-accent);
 }
 .shell .primary:not(:disabled):hover {
-  background: #146b54;
+  background: #c25a2b;
 }
 .shell .textButton {
   border: 0;
@@ -196,18 +196,74 @@
 }
 
 .shell {
-  background: #fcfdf9;
-  box-shadow: 0 14px 60px #12392c06;
+  margin: 0 auto;
+  padding: 0 clamp(0.95rem, 3vw, 3rem) 3rem;
+  border: 0;
+  border-radius: 0;
+  width: min(100%, 90rem);
 }
-.header[data-quiet="true"] {
-  border: none;
-  min-height: 3.1rem;
+.shell .content {
+  max-width: none;
 }
-.shell .primary,
-.header[data-quiet="true"] button {
-  border-radius: 2rem;
-  padding-inline: 1.1rem;
+.shell .content h1 {
+  font-size: clamp(1.65rem, 3vw, 2.15rem);
+}
+.shell .primary {
+  color: #1d1510;
+  background: var(--af-coral);
+  border-color: transparent;
+  border-radius: 0.65rem;
+}
+.shell .primary:not(:disabled):hover {
+  background: #ffb17d;
+}
+.shell button:not(:disabled, .primary, .textButton):hover {
+  background: var(--af-raised);
 }
 .shell .card {
-  box-shadow: 0 4px 18px #103c3205;
+  box-shadow: none;
+}
+.header[data-quiet="true"] {
+  padding-inline: 0;
+}
+@media (min-width: 981px) {
+  :global([data-workspace-scroll])
+    main:not([data-focus-active="true"])
+    .header
+    > a:first-child {
+    display: none;
+  }
+  :global([data-workspace-scroll])
+    main:not([data-focus-active="true"])
+    .header {
+    justify-content: flex-end;
+    min-height: 3.2rem;
+  }
+  :global([data-workspace-scroll])
+    main:not([data-focus-active="true"])
+    .header:not(:has(> :nth-child(2))) {
+    display: none;
+  }
+}
+.shell .primary {
+  border-radius: 4px;
+}
+.shell .header a:not(:first-child) {
+  font-family: var(--mono);
+  font-size: 0.785rem;
+}
+.shell .card {
+  border-radius: 7px;
+}
+.shell
+  :is(input, textarea):not([type="checkbox"], [type="radio"]):focus-visible {
+  background-color: #131618;
+}
+.shell :is(button:enabled):active {
+  transform: translateY(1px);
+}
+.shell button[aria-pressed="true"]:not(.primary) {
+  background: var(--af-alert);
+  color: var(--af-accent-text);
+  border-color: #9e532f;
 }

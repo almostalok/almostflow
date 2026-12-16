@@ -136,14 +136,13 @@ export function Attachments({
     }
   }
 
+  if (unavailable) return null;
   return (
     <section className={styles.card} aria-labelledby="note-attachments">
       <h2 id="note-attachments">Attachments</h2>
       {notice && <p role="status">{notice}</p>}
       {error && <p role="alert">{error}</p>}
-      {unavailable ? (
-        <p className={styles.muted}>Attachment storage is unavailable.</p>
-      ) : files === undefined ? (
+      {files === undefined ? (
         error ? (
           <button
             type="button"

@@ -298,7 +298,7 @@ export default function FollowUps() {
     <main className={styles.shell}>
       <WorkspaceHeader>
         <nav className={styles.controls} aria-label="Related pages">
-          <Link href="/communications">Communications</Link>
+          <Link href="/today">Today</Link>
           <Link href="/communications/drafts">Drafts</Link>
         </nav>
       </WorkspaceHeader>

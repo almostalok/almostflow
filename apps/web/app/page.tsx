@@ -1,39 +1,49 @@
-import type { Metadata } from "next";
+"use client";
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Brand } from "./brand";
+import { session } from "./identity-api";
 import { PlannerPreview } from "./planner-preview";
 import { Icon } from "./ui-icon";
 import styles from "./landing.module.css";
 
-export const metadata: Metadata = {
-  title: "Almostflow · Your daily planner",
-  description: "Plan your day with an agenda, calendar, and to-do list.",
-};
-
-export default function Home() {
+export default function Welcome() {
+  const router = useRouter();
+  useEffect(() => {
+    let current = true;
+    void session()
+      .then((account) => {
+        if (current && account)
+          router.replace(account.onboardingCompletedAt ? "/today" : "/signin");
+      })
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [router]);
   return (
     <div className={styles.shell}>
       <header className={styles.header}>
         <Brand />
-        <nav aria-label="About Almostflow">
-          <a href="#planner-preview">Preview</a>
-          <Link href="/signin">Sign in</Link>
-        </nav>
+        <Link href="/signin">
+          Sign in <Icon name="arrow" size={16} />
+        </Link>
       </header>
       <main>
-        <section className={styles.hero} aria-labelledby="welcome-title">
-          <h1 id="welcome-title">
-            Make time for <em>what matters.</em>
+        <section className={styles.hero}>
+          <h1>
+            One day.
+            <br />
+            <span>One clear focus.</span>
           </h1>
-          <div className={styles.intro}>
-            <p>
-              Plan tomorrow tonight. Give your best hours to creating, and see
-              what you publish each week.
-            </p>
-            <Link href="/signin" className={styles.primary}>
-              Open Almostflow <Icon name="next" size={18} />
-            </Link>
-          </div>
+          <p>
+            Plan tomorrow’s priorities, protect time to create, and keep your
+            routines in sight.
+          </p>
+          <Link className={styles.open} href="/signin">
+            Open Almostflow <Icon name="arrow" size={18} />
+          </Link>
         </section>
         <PlannerPreview />
       </main>

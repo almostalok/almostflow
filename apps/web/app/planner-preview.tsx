@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useState } from "react";
 import home from "../../../docs/design/screenshots/planner-home-desktop.png";
+import studio from "../../../docs/design/screenshots/studio.png";
 import calendar from "../../../docs/design/screenshots/planner-calendar-expanded.png";
 import { Icon } from "./ui-icon";
 import styles from "./landing.module.css";
@@ -11,7 +12,12 @@ const previews = {
   Home: {
     icon: "today",
     image: home,
-    alt: "Almostflow Home showing a timed agenda, a month calendar with appointments, and today's priorities",
+    alt: "Today showing the current task, focus timer, daily timeline, publishing progress and water log",
+  },
+  Studio: {
+    icon: "studio",
+    image: studio,
+    alt: "Creator Studio with a weekly publishing goal and two versions of an idea",
   },
   Calendar: {
     icon: "calendar",
@@ -33,7 +39,7 @@ export function PlannerPreview() {
       <div className={styles.previewToolbar}>
         <h2 id="preview-title">Planner preview</h2>
         <div className={styles.switcher} role="group" aria-label="Preview view">
-          {(["Home", "Calendar"] as const).map((name) => (
+          {(["Home", "Calendar", "Studio"] as const).map((name) => (
             <button
               key={name}
               type="button"
@@ -46,6 +52,7 @@ export function PlannerPreview() {
         </div>
       </div>
       <Image
+        unoptimized
         className={styles.screenshot}
         src={preview.image}
         alt={preview.alt}

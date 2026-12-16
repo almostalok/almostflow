@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { BrandMark } from "./brand";
 import { Icon } from "./ui-icon";
 import { workspaceGroups } from "./workspace-pages";
 import styles from "./workspace-menu.module.css";
@@ -91,7 +92,7 @@ export function WorkspaceMenu({
         <div className={styles.header}>
           <div className={styles.heading}>
             <span className={styles.mark}>
-              <Icon name="brand" size={20} />
+              <BrandMark size={20} />
             </span>
             <h2 id="workspace-menu-title">Go to page</h2>
           </div>

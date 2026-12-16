@@ -30,15 +30,15 @@
   border: 1px solid var(--af-line);
   border-radius: var(--af-radius);
   background:
-    linear-gradient(to top, #082d26e8, transparent 82%),
-    url("/valley.webp") center/cover;
+    linear-gradient(0deg, #12121ef5, transparent 70%),
+    url("/terrain.webp") 73% center/cover;
   color: white;
 }
 .brand p {
   max-width: 13ch;
   margin: 0;
-  font: italic 400 clamp(2.6rem, 6vw, 5.1rem)/1 var(--display);
-  letter-spacing: -0.02em;
+  font: 650 clamp(2.4rem, 5vw, 4.35rem)/1.04 var(--af-font);
+  letter-spacing: -0.055em;
   text-wrap: balance;
 }
 .panel {
@@ -260,4 +260,39 @@
 }
 .devices li .toggle {
   margin: 0;
+}
+.panel .primary {
+  background: var(--af-coral);
+  color: #241610;
+  border: 0;
+  border-radius: 0.65rem;
+}
+.panel h1 {
+  font-size: clamp(1.75rem, 3vw, 2.25rem);
+}
+.brand {
+  border: 0;
+}
+.brand p {
+  max-width: 14ch;
+}
+.header {
+  border: none;
+}
+.layout .brand,
+.layout .panel,
+.layout .choice {
+  border-radius: 7px;
+}
+.layout .brand {
+  background-image:
+    linear-gradient(0deg, #0c0d0ef0, transparent 80%), url("/terrain.webp");
+}
+.panel label,
+.panel legend {
+  font-family: var(--mono);
+  font-size: 0.82rem;
+}
+.panel .choice {
+  font-family: var(--af-font);
 }

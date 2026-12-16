@@ -302,7 +302,7 @@ export default function Identity() {
       <main className={styles.layout} data-setup={!!step}>
         {!step && (
           <aside className={styles.brand}>
-            <p>Make time for what matters.</p>
+            <p>Give your best hours to your best work.</p>
           </aside>
         )}
         <section
