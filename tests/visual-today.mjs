@@ -129,7 +129,14 @@ const fixtures = {
         title: "How I protect my first hour",
         outputs: [
           { platform: "YouTube Short", stage: "Script", deadline: day },
-          { platform: "LinkedIn", stage: "Published", published: day },
+          {
+            platform: "LinkedIn",
+            stage: "Published",
+            published: day,
+            views: 1210,
+            followers: 14,
+            deadline: day,
+          },
         ],
       },
     },
@@ -149,6 +156,7 @@ const fixtures = {
     hasMoreDueTasks: false,
   },
   "/tasks": { items: tasks, nextCursor: null },
+  "/projects": { items: [], nextCursor: null },
   "/habits/timetable": { today: day, items: habits },
   "/health/water": {
     day,
@@ -292,10 +300,25 @@ try {
     };
     if (route.request().method() === "OPTIONS")
       return route.fulfill({ status: 204, headers });
+    if (path === "/events" && route.request().method() === "POST") {
+      const body = route.request().postDataJSON();
+      agenda.items.push({ ...body, version: "1", completed: false });
+      return route.fulfill({ status: 201, headers, json: { data: body } });
+    }
     if (failWater && path === "/health/water")
       return route.fulfill({ status: 503, headers, json: {} });
-    const data =
-      path === "/events"
+    const data = path.startsWith("/daily-plans/")
+      ? {
+          day: path.split("/").pop(),
+          timezone,
+          items: tasks.map((task) => ({
+            taskId: task.id,
+            title: task.title,
+            plannedMinutes: task.estimatedMinutes,
+          })),
+          approvedAt: null,
+        }
+      : path === "/events"
         ? url.searchParams.has("monthOf")
           ? { startDay: "2026-12-01", timezone, days: [agenda] }
           : url.searchParams.has("weekOf")
@@ -318,7 +341,7 @@ try {
   const panels = ["Habits", "To-do", "Calendar"].map((name) =>
     page.getByRole("region", { name, exact: true }),
   );
-  await panels[0].getByText("3 of 7 done", { exact: true }).waitFor();
+  await panels[0].getByText(/3 of 7 done/).waitFor();
   await panels[1].getByText("Draft launch post", { exact: true }).waitFor();
   await panels[2].getByText("Appointment", { exact: true }).first().waitFor();
   await page.getByText("1.2 / 2 L", { exact: true }).waitFor();
@@ -331,23 +354,27 @@ try {
   );
   assert.deepEqual(await dock.getByRole("link").allTextContents(), [
     "Today",
-    "Calendar",
     "Tasks",
+    "Calendar",
     "Habits",
-    "Focus",
-    "Studio",
     "Goals",
-    "Notes",
-    "Insights",
+    "Studio",
   ]);
-  assert.ok(rail.x + rail.width < focusBox.x && focusBox.y === schedule.y);
   assert.ok(
-    focusBox.x === tasksBox.x && focusBox.y + focusBox.height < tasksBox.y,
+    rail.y + rail.height < focusBox.y &&
+      schedule.x + schedule.width < tasksBox.x,
   );
-  assert.ok(tasksBox.x + tasksBox.width < schedule.x && habits.y > schedule.y);
+  assert.equal(habits.x, schedule.x);
+  await page.waitForFunction(() => document.fonts.status === "loaded");
   await page.getByRole("button", { name: "Start focus" }).waitFor();
   console.log("Focus and timeline bounds", focusBox, schedule);
   await snapshot("planner-home-desktop");
+  await page.getByText("0 of 3 planned tasks done").waitFor();
+  await page.getByRole("button", { name: "Open voice capture" }).click();
+  await page.getByLabel("Review task").fill("Typed fallback");
+  await page.getByRole("button", { name: "Close voice capture" }).click();
+  await page.getByRole("button", { name: "Reserve time" }).waitFor();
+
   await audit("Desktop Home");
   const duration = page.getByRole("combobox", { name: "Focus duration" });
   if (
@@ -393,9 +420,8 @@ try {
       [focusStrip, waterStrip, dock].map((element) => element.boundingBox()),
     );
     assert.ok(
-      Math.max(focus.y + focus.height, water.y + water.height) <= height &&
-        navigation.x + navigation.width < water.x,
-      `Home utilities must fit above the dock at ${width} × ${height}`,
+      focus.y >= navigation.y && water.y > navigation.y,
+      `Home utilities must sit below navigation at ${width} × ${height}`,
     );
     assert.ok(navigation.y + navigation.height <= height);
     if (width === 1476) await snapshot("planner-home-short-desktop");
@@ -413,16 +439,9 @@ try {
     const [button, navigation, scrollArea] = await Promise.all(
       [lastAction, dock, workspace].map((element) => element.boundingBox()),
     );
-    assert.ok(
-      button.y >= 0 &&
-        button.y + button.height <= (width > 980 ? height : navigation.y),
-    );
+    assert.ok(button.y >= 0 && button.y + button.height <= height);
     assert.ok(navigation.y + navigation.height <= height);
-    assert.ok(
-      width > 980
-        ? scrollArea.x >= navigation.x + navigation.width
-        : scrollArea.y + scrollArea.height <= navigation.y,
-    );
+    assert.ok(scrollArea.y >= navigation.y + navigation.height);
     assert.ok(
       await workspace.evaluate(
         (element) => element.scrollWidth <= element.clientWidth,
@@ -556,7 +575,7 @@ try {
       const [habits, todo, calendar] = await Promise.all(
         panels.map((panel) => panel.boundingBox()),
       );
-      assert.ok(todo.y + todo.height < calendar.y && habits.y > calendar.y);
+      assert.ok(todo.y > calendar.y && habits.y === calendar.y);
     }
     if (width === 390) {
       await workspace.evaluate((el) => {
@@ -608,6 +627,28 @@ try {
   await page.getByRole("timer", { name: "Focus time remaining" }).waitFor();
   await snapshot("planner-focus");
   await audit("Desktop active Focus");
+  await page.goto(base + "/studio");
+  await page
+    .getByRole("heading", { name: "How I protect my first hour" })
+    .waitFor();
+  assert.doesNotMatch(await page.locator("main").innerText(), /NaN|undefined/);
+  await snapshot("studio");
+  await audit("Creator studio");
+  await page.goto(base + "/plan");
+  await page.getByRole("heading", { name: "Priorities" }).waitFor();
+  await snapshot("plan");
+  await audit("Plan tomorrow");
+  await page.goto(base + "/today");
+  await page.getByRole("button", { name: "Reserve time" }).click();
+  await page.getByRole("button", { name: /^Focus on task/ }).waitFor();
+  const added = agenda.items.at(-1);
+  assert.equal(added.kind, "BLOCK");
+  assert.equal(added.taskId, tasks[0].id);
+  assert.ok(
+    events
+      .slice(0, -1)
+      .every((e) => added.endsAt <= e.startsAt || added.startsAt >= e.endsAt),
+  );
   assert.deepEqual(accessibility, [], JSON.stringify(accessibility));
   assert.deepEqual(pageErrors, []);
   assert.deepEqual(unhandled, []);

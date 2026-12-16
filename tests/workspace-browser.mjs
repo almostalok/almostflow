@@ -75,7 +75,10 @@ try {
       });
       return result.violations.map(({ id, nodes }) => ({
         id,
-        targets: nodes.map(({ target }) => target.join(" ")),
+        targets: nodes.map(
+          ({ target, failureSummary }) =>
+            target.join(" ") + " " + failureSummary,
+        ),
       }));
     });
   const read = (path) =>
@@ -94,9 +97,9 @@ try {
   await go("/");
   await heading(/One day.*One clear focus/).waitFor();
   const homeMark = await link("Almostflow home")
-    .locator("svg path")
+    .locator("svg ellipse")
     .first()
-    .getAttribute("d");
+    .getAttribute("rx");
   assert.ok(homeMark);
   const preview = page.getByRole("region", { name: "Planner preview" });
   await preview
@@ -124,7 +127,10 @@ try {
   await heading("Sign in").waitFor();
   assert.equal(new URL(page.url()).pathname, "/signin");
   assert.equal(
-    await link("Almostflow home").locator("svg path").first().getAttribute("d"),
+    await link("Almostflow home")
+      .locator("svg ellipse")
+      .first()
+      .getAttribute("rx"),
     homeMark,
   );
   if (output) await page.screenshot({ path: join(output, "sign-in.png") });
@@ -220,12 +226,12 @@ try {
   await starterTodo
     .getByRole("button", { name: "Collapse", exact: true })
     .click();
-  await heading("Tasks").waitFor();
+  await heading("Quick tasks").waitFor();
   assert.equal(
     await link("Almostflow today")
-      .locator("svg path")
+      .locator("svg ellipse")
       .first()
-      .getAttribute("d"),
+      .getAttribute("rx"),
     homeMark,
   );
   console.log(
@@ -390,6 +396,15 @@ try {
     "Capture recovery, task search, project filtering, deadline edit, account timezone, Today, and offline replay passed.",
   );
 
+  const filter = page.getByRole("combobox", {
+    name: "Filter tasks by project",
+  });
+  await filter.selectOption({ label: projectTitle });
+  await page
+    .getByRole("region", { name: "To-do" })
+    .getByText("Scheduled from the task editor")
+    .waitFor();
+  await filter.selectOption({ label: "All projects" });
   const homeTodo = page.getByRole("region", { name: "To-do", exact: true });
   await context.setOffline(true);
   await homeTodo.getByLabel("Add a task").fill("Planned from Home offline");
@@ -550,6 +565,7 @@ try {
   await timetable
     .getByRole("button", { name: "Collapse", exact: true })
     .click();
+  await habits.locator("summary").click();
   await habits
     .getByRole("checkbox", { name: "Complete Morning water", exact: true })
     .waitFor();
@@ -861,19 +877,57 @@ try {
       await page.screenshot({ path: join(output, "check-" + label + ".png") });
   }
   await go("/today");
+  await button("Open voice capture").click();
+  await page.evaluate(() => {
+    Object.defineProperty(window, "SpeechRecognition", {
+      configurable: true,
+      value: class {
+        start() {
+          this.onresult({ results: [[{ transcript: "Voice draft" }]] });
+          this.onend();
+        }
+        abort() {}
+      },
+    });
+  });
+  await button("Start listening").click();
+  assert.equal(await field("Review task").inputValue(), "Voice draft");
+  await field("Review task").fill("Corrected voice draft");
+  await button("Save to today").click();
+  await page
+    .getByRole("region", { name: "To-do" })
+    .getByText("Corrected voice draft", { exact: true })
+    .waitFor();
   await button("Quick add").click();
   await press("Note");
   await press("Task");
   for (const name of ["Inbox", "Tomorrow", "Today"]) await press(name);
   await auditState("capture");
   await page.keyboard.press("Escape");
-  await button("More tools").click();
+  await button("Browse workspace").click();
   for (const name of ["Plan", "Notes", "Health", "More", "All"]) {
     const tab = menu.getByRole("button", { name, exact: true });
     await tab.click();
     assert.equal(await tab.getAttribute("aria-pressed"), "true");
   }
   await button("Customize Today").click();
+  await page
+    .getByRole("combobox", { name: "Landscape" })
+    .selectOption("Sunset");
+  await page.getByRole("combobox", { name: "Accent" }).selectOption("Mint");
+  await field("Publishing").uncheck();
+  await page.keyboard.press("Escape");
+  await page.reload();
+  await heading("Quick tasks").waitFor();
+  await page.locator("html[data-scene=Sunset][data-accent=Mint]").waitFor();
+  await button("Personalize").click();
+  await page
+    .getByRole("combobox", { name: "Landscape" })
+    .selectOption("Meadow");
+  await page
+    .getByRole("combobox", { name: "Accent" })
+    .selectOption("Sunflower");
+  await field("Publishing").check();
   const quote = page.getByRole("checkbox", { name: "Show the quote" });
   await quote.click();
   await quote.click();

@@ -8,7 +8,7 @@ These screenshots show the web app with sample tasks and events. The native clie
 
 ### Welcome
 
-![Almostflow welcome page with an orange wireframe sunrise](docs/design/screenshots/landing-desktop.png)
+![Almostflow welcome page with blue sky and green hills](docs/design/screenshots/landing-desktop.png)
 
 Use `/?preview=1` to revisit the landing page while signed in. The product tour uses example data. Selecting a priority or checking off an item in the example leaves your workspace unchanged.
 
@@ -18,13 +18,17 @@ Use `/?preview=1` to revisit the landing page while signed in. The product tour 
 
 ![Today with a current task, focus timer, upcoming meetings, habits and publishing progress](docs/design/screenshots/planner-home-desktop.png)
 
-Pick a task on Today and choose how long to focus. The schedule shows how much time you have before the next booking. Quick add on Today defaults to today. Choose Tomorrow or Inbox to send a task elsewhere. Press Ctrl+K or Cmd+K to search the workspace and capture a task or note.
+The Meadow dashboard combines planned-task progress, a chronological schedule, and quick tasks. Pick a task on Today and choose how long to focus. Use Personalize to change the landscape, accent, local profile photo or optional panels. Automatic lighting uses this device’s clock. Open the weekly card to review missed tasks, focus, routines and publishing.
+
+Voice capture is optional. Start listening only if you are comfortable using the browser’s speech service. Edit the transcript and save it, or type directly. Calendar suggestions use task estimates (30 minutes by default) and recheck availability before reserving time.
+
+The schedule shows how much time you have before the next booking. Quick add on Today defaults to today. Choose Tomorrow or Inbox to send a task elsewhere. Press Ctrl+K or Cmd+K to search the workspace and capture a task or note.
 
 [View the focus duration menu](docs/design/screenshots/duration-picker.png) · [View the phone layout](docs/design/screenshots/planner-home-mobile-web.png)
 
 ### First visit and workspace menu
 
-Choose **Create your workspace** on the welcome screen. Confirm your display name and local time, then add one task or habit or skip straight to Today. Returning users can open this step again in **Account settings**. Use **More tools** or Ctrl/Cmd+K to filter pages, capture a task or note, and customize the daily prompt from Today.
+Choose **Create your workspace** on the welcome screen. Confirm your display name and local time, then add one task or habit or skip straight to Today. Returning users can open this step again in **Account settings**. Use **Browse workspace** or Ctrl/Cmd+K to filter pages, capture a task or note, and customize the daily prompt from Today.
 
 [Profile setup](docs/design/screenshots/setup.png) · [First plan](docs/design/screenshots/starter.png) · [Workspace menu](docs/design/screenshots/workspace-menu.png) · [Phone menu](docs/design/screenshots/menu-phone.png)
 

@@ -2,7 +2,7 @@
 
 ## Web pilot for review
 
-The [web theme](../../apps/web/app/workday.css) uses graphite surfaces, Inter for text and [JetBrains Mono](../../apps/web/public/jetbrains-mono-OFL.txt) for times, numbers and short labels. Use safety orange for actions and current selections, mint for completion, blue for meetings and lavender for appointments. The [new mark](../../apps/web/app/brand.tsx) and [wireframe terrain](../../apps/web/public/terrain.webp) are local assets. Keep the web design separate from desktop and Android during review. See the [working screens](screenshots).
+The approved Meadow web design uses a floating white bar, Instrument Serif and Inter, a powder-blue landscape, yellow highlights and mint completion states. Today puts the schedule between planned progress and quick capture. Appearance and cropped profile thumbnails stay in the current browser by account. Speech capture requires an explicit start and review before saving. The desktop and Android clients retain their existing designs during review.
 
 The previous planner references cover [Home](reference/planner-v2/home.png), [Habits](reference/planner-v2/habits.png), [To-do](reference/planner-v2/to-do.png), [Calendar](reference/planner-v2/calendar.png), [Goals](reference/planner-v2/goals.png), [Screen time](reference/planner-v2/screen-time.png), [Focus](reference/planner-v2/focus.png), [Water](reference/planner-v2/water.png), and [Weekly reset](reference/planner-v2/weekly-reset.png). The app uses shared design tokens and account data. Sample events and tasks belong to the visual fixture.
 
@@ -23,7 +23,7 @@ Inter 4.1 is bundled for web, Tauri, and Android under the [SIL Open Font Licens
 
 ## Welcome page
 
-The [welcome page](../../apps/web/app/welcome.tsx) uses Framer Motion for the sunrise, scroll-linked artwork, preview transitions, and the interactive [sample day](../../apps/web/app/walkthrough.tsx). The tour shows screenshots from test accounts. Keep the sample state independent of planner writes. Honor reduced motion for entrance effects, section navigation and transitions.
+The [welcome page](../../apps/web/app/welcome.tsx) shares the planner’s landscape and uses Framer Motion for entrance effects, preview transitions and the [sample day](../../apps/web/app/walkthrough.tsx). Use fixtures for the preview and respect reduced motion.
 
 Run `node tests/landing-browser.mjs` against the local web pilot to exercise navigation, image enlargement, the sample day and FAQ. The test uses Edge by default. Select `firefox` or `webkit` with `ALMOSTFLOW_VISUAL_ENGINE`.
 
@@ -32,12 +32,12 @@ Run `node tests/landing-browser.mjs` against the local web pilot to exercise nav
 - [Today](screenshots/planner-home-desktop.png) puts the selected task, time until the next booking and focus controls first. Keep open and completed tasks separate. Show publishing progress when available, the water log and the daily prompt.
 - Merge timed habits and calendar items in the schedule. Use a live time marker for today. Selecting a different date changes the schedule. Keep task dates explicit in Quick add.
 - The week strip opens a month picker. Expand Calendar for hourly scheduling, Habits for the weekly timetable and completion graphs, and Tasks for the full list. Restore focus to the trigger on collapse.
-- Show a rail on wide displays and the five-item dock on narrow screens. Keep workspace search available through Ctrl/Cmd+K. Include working tools in search and keep sample mail and unconfigured assistant actions out of the menu.
+- Use the six-page floating navigation bar on all web widths. Wide displays show Today and Tomorrow together. Keep the Tomorrow shortcut visible on small screens. Keep workspace search available through Ctrl/Cmd+K. Include working tools in search and keep sample mail and unconfigured assistant actions out of the menu.
 - Use semantic selects and checkboxes. Show a checkmark as well as color for selection. Preserve keyboard actions, visible focus, forced colors, and reduced motion. Use the [styled dropdown](screenshots/duration-picker.png) where supported and system pickers elsewhere.
 - Quick capture saves tasks and notes through the authenticated API. Retain drafts after failures. The task outbox supports offline replay. Plan tomorrow compares estimates against calendar availability before approval.
 - Goals can link across adjacent periods. Insights separates Laptop and Phone usage and provides a weekly reset with task carry-forward. Focus mode hides the navigation during the active session.
 - Browser sign-in uses the web palette and dashboard controls. Keep native task outbox and session behavior intact.
-- Keep the rail and dock separate from the page scroll area. Longer content should scroll so the final control can clear the dock on phones, landscape windows, and zoomed pages.
+- Keep navigation outside the workspace scroll area. Expanded views use a six-item dock. Allow scrolling to the last control on phones, landscape windows and zoomed pages.
 - [Profile setup](screenshots/setup.png) combines the display name and time zone. Use a searchable city list with local times and keyboard selection. Returning email sign-ins go to Today. The [workspace menu](screenshots/workspace-menu.png) keeps quick capture accessible on phones.
 - On the [second step](screenshots/starter.png), offer an optional first task or daily habit. Suggest tomorrow from 19:00 in the account time zone and let the user change it. Habit suggestions fill editable fields. Save a real record only when the user confirms. Skipping opens Today, and existing account settings remain available separately. The first-task prompt and editable suggestions draw on [Todoist’s getting-started guide](https://www.todoist.com/help/todoist/get-started/get-started-with-todoist-OgNNJR) and [Notion’s first-page guide](https://www.notion.com/help/create-your-first-page).
 
