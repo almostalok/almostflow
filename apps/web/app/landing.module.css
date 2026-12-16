@@ -384,9 +384,9 @@
 .highlight {
   position: absolute;
   inset: 0;
-  border: 1px solid #425463;
-  background: #cad9e5;
-  border-radius: 5px;
+  border: none;
+  background: #101820;
+  border-radius: 2rem;
   z-index: -1;
 }
 .tabs button:hover,
@@ -635,7 +635,7 @@
 .outro {
   background:
     linear-gradient(90deg, #fffffff7, #ffffffc9 42%, #ffffff22),
-    url("/meadow.png") 74% 42% / cover;
+    url("/morning-valley.webp") 50% 85% / cover;
   padding-block: clamp(4rem, 8vw, 9rem);
   border-block: 1px solid #cad9e5;
 }
@@ -1127,5 +1127,161 @@
   }
   .shell .header .inner > a {
     font-size: 1.75rem;
+  }
+}
+
+.shell {
+  background: linear-gradient(180deg, #beddf4, #f5fbff 40%, #e1f1fa);
+  --paper: #f5fbff;
+}
+.shell .header {
+  top: 0.75rem;
+  width: min(96%, 78rem);
+  margin-inline: auto;
+  border-radius: 2.5rem;
+  background: #fffffff2;
+  box-shadow: 0 5px 24px #28486314;
+}
+.shell .header .inner {
+  width: 100%;
+  padding: 0 0.65rem 0 1.25rem;
+  height: 3.75rem;
+}
+.shell .header .progress {
+  left: 2rem;
+  right: 2rem;
+  height: 2px;
+  background: #cba60b;
+}
+.shell .hero {
+  margin-top: -3.75rem;
+}
+.shell .hero .inner {
+  min-height: clamp(39rem, 87svh, 61rem);
+  padding: 7.5rem 0 10rem;
+}
+.shell .hero h1 {
+  font-size: clamp(4rem, min(9vw, 13svh), 9rem);
+  line-height: 0.96;
+}
+.shell .hero .label {
+  background: #ffffffb8;
+  border-radius: 2rem;
+  padding: 0.48rem 0.85rem;
+  font-size: 0.84rem;
+  text-transform: none;
+  letter-spacing: 0;
+  gap: 0.5rem;
+  color: #142432;
+}
+.shell .label i {
+  height: 0.8rem;
+  width: 0.8rem;
+  border-radius: 50%;
+  background: var(--sun);
+  transform: none;
+}
+.shell .hero p {
+  color: #21394a;
+  text-wrap: balance;
+}
+.shell .baseline {
+  background: #ffffffe3;
+  box-shadow: var(--shadow);
+  bottom: 1.25rem;
+  padding: 0.5rem 1.25rem;
+}
+.shell .preview {
+  background: linear-gradient(#eaf5ff, #f7fbff);
+  padding-top: clamp(1rem, 3vw, 3rem);
+}
+.shell .walk {
+  background: linear-gradient(145deg, #f8fcff, #dbedfa);
+}
+.shell .faq {
+  background: linear-gradient(#dbedfa, #fafcff);
+  border-top: 0;
+}
+.shell .questions > div {
+  padding: 1.1rem 1.35rem;
+  background: #ffffffa8;
+  border: 1px solid white;
+  border-radius: 1.45rem;
+  margin-bottom: 0.58rem;
+}
+.shell .outro {
+  background:
+    linear-gradient(100deg, #f7fcffeb, #ffffff50 58%, transparent),
+    url("/sky-grain.svg"),
+    url("/morning-valley.webp") center bottom/cover;
+  border: 0;
+}
+.shell footer {
+  padding-block: 1.2rem;
+}
+.shell .tabs button {
+  border-radius: 2rem;
+}
+.shell .tabs button[aria-pressed="true"] {
+  background: #101820;
+  color: white;
+}
+@media (max-width: 790px) {
+  .shell .header {
+    top: 0.55rem;
+  }
+  .shell .header .inner {
+    padding: 0 0.62rem 0 0.93rem;
+    height: 3.5rem;
+  }
+  .shell .hero {
+    margin-top: -3.5rem;
+  }
+  .shell .hero .inner {
+    min-height: clamp(36rem, 85svh, 52rem);
+    padding: 6.5rem 0 9.5rem;
+  }
+  .shell .hero h1 {
+    font-size: clamp(3.05rem, 12.5vw, 5.5rem);
+  }
+  .shell .hero :global(.landscape) {
+    background-size:
+      auto,
+      cover,
+      cover,
+      auto 100%;
+    background-position:
+      center,
+      center,
+      center,
+      3% bottom;
+  }
+  .shell .header .menu {
+    border-radius: 50%;
+    background: #edf5fa;
+    border: 0;
+  }
+  .shell .baseline {
+    padding: 0.45rem 0.85rem;
+  }
+  .shell .questions > div {
+    padding: 1rem;
+  }
+}
+
+@media (max-width: 900px) {
+  .shell .header nav[data-open="true"] {
+    top: calc(100% + 0.5rem);
+    border-radius: 1.45rem;
+    border: 1px solid #ffffffb0;
+    box-shadow: 0 12px 32px #213e5c24;
+    background: #f9fcff;
+  }
+  .shell .header nav[data-open="true"] a {
+    padding: 0.9rem 0.75rem;
+    border-radius: 1rem;
+  }
+  .shell .header nav[data-open="true"] a[aria-current="page"] {
+    background: #e6f2fb;
   }
 }

@@ -29,19 +29,9 @@ html body [data-sky="workspace"] > [data-sky-nav] {
     padding-block: 0.67rem;
   }
 }
-/* Soft light behind the workspace. Keep Classic hills for the photographic scene. */
-html:not([data-scene="Classic hills"], [data-scene="Open sky"])
-  body:has([data-sky="workspace"])::before {
-  background:
-    radial-gradient(ellipse 50% 68% at 84% -6%, #fff5dbe8, transparent 85%),
-    radial-gradient(ellipse 55% 80% at 55% 45%, #ffffffaa, transparent 82%),
-    radial-gradient(ellipse 54% 58% at 92% 105%, #96d6ca, transparent 78%),
-    radial-gradient(ellipse 62% 65% at -4% 92%, #aebfed, transparent 82%),
-    linear-gradient(144deg, #9bcffa, #d6eaff 55%, #bde5ff);
-}
+/* A single fixed scene continues through account setup and the planner. */
 html body [data-sky="workspace"]::before {
-  background: url("/sky-grain.svg");
-  opacity: 0.8;
+  background: none;
 }
 html body [data-sky="workspace"] main[data-home-pane] {
   height: 100%;

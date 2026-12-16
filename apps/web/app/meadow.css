@@ -23,9 +23,10 @@ body:before,
   inset: 0;
   z-index: -1;
   background:
-    radial-gradient(ellipse 40% 54% at 75% 15%, #fff9, transparent),
-    radial-gradient(ellipse 60% 46% at 28% 20%, #97cbff45, transparent),
-    #c6e5ff url(/meadow.png) center bottom/100% 100% no-repeat;
+    url("/sky-grain.svg") repeat,
+    radial-gradient(ellipse 60% 65% at 52% 43%, #f5fbff6b, transparent 92%),
+    linear-gradient(180deg, #c6e6ff18 40%, #f2f9ff36 82%, #e9f6fb10),
+    #c6e5ff url("/morning-valley.webp") center bottom / 100% 100% no-repeat;
   box-shadow: inset 0 0 0 100vmax var(--tint, transparent);
   transition: box-shadow 8s;
   filter: saturate(1.03);
@@ -38,6 +39,12 @@ body:after {
   background: #8196cc;
   opacity: var(--night, 0);
   transition: opacity 10s;
+}
+html[data-scene="Classic hills"] body:before {
+  background:
+    url("/sky-grain.svg"),
+    linear-gradient(#ffffff32, #ffffff40),
+    url(/meadow.png) center bottom/100% 100% no-repeat;
 }
 html[data-scene="Open sky"] body:before {
   background: linear-gradient(#bee1ff, #f7fbff);
@@ -218,7 +225,16 @@ body [data-sky] main[class] select option {
     height: 2rem;
   }
   body:before {
-    background-size: auto 100%;
+    background-size:
+      auto,
+      cover,
+      cover,
+      auto 100%;
+    background-position:
+      center,
+      center,
+      center,
+      11% bottom;
   }
 }
 @media (max-width: 420px) {
@@ -1309,4 +1325,35 @@ html body [data-sky="workspace"] main[class] :is(input, textarea):user-invalid {
 [data-sky="workspace"] :is(dialog, [role="dialog"]) {
   --af-panel: #fff;
   --af-field: #f6faff;
+}
+
+@media (max-aspect-ratio: 6/5) {
+  html:not([data-scene="Classic hills"], [data-scene="Open sky"]) body:before,
+  .landscape {
+    background-size:
+      auto,
+      cover,
+      cover,
+      auto 100%;
+    background-position:
+      center,
+      center,
+      center,
+      7% bottom;
+  }
+}
+@media (max-aspect-ratio: 3/5) {
+  html:not([data-scene="Classic hills"], [data-scene="Open sky"]) body:before,
+  .landscape {
+    background-position:
+      center,
+      center,
+      center,
+      3% bottom;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  html body:before {
+    background: #dceefc;
+  }
 }
