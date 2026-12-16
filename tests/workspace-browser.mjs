@@ -22,6 +22,7 @@ const routes = [
   "/tasks",
   "/calendar",
   "/plan",
+  "/studio",
   "/habits",
   "/focus",
   "/goals",

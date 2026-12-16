@@ -43,6 +43,7 @@ export function CalendarEditor({
   onSaved,
   initialBlock,
   initialStart,
+  initialTitle,
   onClose,
 }: {
   owner: string;
@@ -51,6 +52,7 @@ export function CalendarEditor({
   onSaved: (message: string, selectedDay?: string) => void;
   initialBlock?: Block;
   initialStart: string;
+  initialTitle?: string;
   onClose: () => void;
 }) {
   const [editing, setEditing] = useState<Block | null>(initialBlock ?? null);
@@ -402,7 +404,7 @@ export function CalendarEditor({
             required
             maxLength={200}
             disabled={busy}
-            defaultValue={editing?.title}
+            defaultValue={editing?.title ?? initialTitle}
           />
           <label htmlFor="block-start">Start</label>
           <input

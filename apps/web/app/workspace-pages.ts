@@ -24,6 +24,13 @@ export const workspaceGroups: { label: string; pages: WorkspacePage[] }[] = [
         keywords: "schedule time blocks",
       },
       {
+        label: "Studio",
+        href: "/studio",
+        icon: "note",
+        keywords:
+          "create publish content 90 days mission motivation reminders alarm reflection",
+      },
+      {
         label: "Tasks",
         href: "/tasks",
         icon: "tasks",

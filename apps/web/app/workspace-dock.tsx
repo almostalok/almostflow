@@ -9,6 +9,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
+import { ReminderDelivery } from "./studio/reminders";
 import { Icon } from "./ui-icon";
 import { WorkspaceMenu } from "./workspace-menu";
 import { workspaceGroups } from "./workspace-pages";
@@ -273,6 +274,7 @@ function Dock({ path }: { path: string }) {
           }
         />
       )}
+      {account && <ReminderDelivery key={account.id} account={account} />}
       <WorkspaceLinks path={path} />
     </div>
   );
@@ -288,6 +290,7 @@ export function WorkspaceLinks({
   const links = [
     ["/today", "Today", "today"],
     ["/calendar", "Calendar", "calendar"],
+    ["/studio", "Studio", "note"],
     ["/goals", "Goals", "target"],
     ["/insights", "Insights", "chart"],
   ] as const;
