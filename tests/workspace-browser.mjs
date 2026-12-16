@@ -92,14 +92,15 @@ try {
     );
 
   await go("/");
-  await heading("Make time for what matters.").waitFor();
+  await heading(/One day.*One clear focus/).waitFor();
   const homeMark = await link("Almostflow home")
     .locator("svg path")
+    .first()
     .getAttribute("d");
   assert.ok(homeMark);
   const preview = page.getByRole("region", { name: "Planner preview" });
   await preview
-    .getByRole("img", { name: /Almostflow Home/ })
+    .getByRole("img", { name: /Today showing the current task/ })
     .evaluate((image) => image.decode());
   if (output) {
     await mkdir(output, { recursive: true });
@@ -118,7 +119,7 @@ try {
   await heading("Sign in").waitFor();
   assert.equal(new URL(page.url()).pathname, "/signin");
   assert.equal(
-    await link("Almostflow home").locator("svg path").getAttribute("d"),
+    await link("Almostflow home").locator("svg path").first().getAttribute("d"),
     homeMark,
   );
   if (output) await page.screenshot({ path: join(output, "sign-in.png") });
@@ -179,9 +180,12 @@ try {
   await starterTodo
     .getByRole("button", { name: "Collapse", exact: true })
     .click();
-  await heading("To-do").waitFor();
+  await heading("Tasks").waitFor();
   assert.equal(
-    await link("Almostflow today").locator("svg path").getAttribute("d"),
+    await link("Almostflow today")
+      .locator("svg path")
+      .first()
+      .getAttribute("d"),
     homeMark,
   );
   console.log(
@@ -322,7 +326,7 @@ try {
     new Date(day + "T20:00:00+05:30").toISOString(),
   );
   await dock().getByRole("link", { name: "Today", exact: true }).click();
-  const browse = button("Browse workspace");
+  const browse = page.getByTitle("Search workspace");
   await browse.click();
   await menu.waitFor();
   await page.keyboard.press("Escape");
@@ -418,6 +422,7 @@ try {
       ({ completed }) => completed === 0,
     ),
   );
+  await homeCalendar.getByRole("button", { name: /Show month/ }).click();
   if (nextDay.slice(0, 7) !== day.slice(0, 7))
     await homeCalendar.getByRole("button", { name: "Next month" }).click();
   await homeCalendar
@@ -427,6 +432,9 @@ try {
     .click();
   await homeCalendar.getByText("Pilot appointment", { exact: true }).waitFor();
   await todoVisibility();
+  await homeCalendar
+    .getByRole("button", { name: "Today", exact: true })
+    .click();
   await button("Expand Habits").click();
   const timetable = page.getByRole("dialog", { name: "Habits", exact: true });
   await timetable
@@ -627,7 +635,7 @@ try {
   );
   await todo.getByRole("button", { name: "Collapse", exact: true }).click();
   console.log(
-    "Three Home cards, offline capture, calendar selection, event editing, source filters, independent recurrence completion, history, and task scheduling passed.",
+    "Focus dashboard, offline capture, calendar selection, event editing, source filters, independent recurrence completion, history, and task scheduling passed.",
   );
 
   await go("/focus");

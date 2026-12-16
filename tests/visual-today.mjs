@@ -14,18 +14,20 @@ const dateAt = (offset) =>
   new Date(Date.parse(monday) + offset * 86400000).toISOString().slice(0, 10);
 const instant = (local, onDay = day) =>
   new Date(onDay + "T" + local + ":00+05:30").toISOString();
-const tasks = ["Draft launch post", "Reply to pilot feedback"].map(
-  (title, index) => ({
-    id: String(index + 1),
-    title,
-    version: "1",
-    plannedDay: day,
-    estimatedMinutes: 45,
-    dueAt: null,
-    priority: "HIGH",
-    status: "OPEN",
-  }),
-);
+const tasks = [
+  "Draft launch post",
+  "Edit the short video",
+  "Reply to pilot feedback",
+].map((title, index) => ({
+  id: String(index + 1),
+  title,
+  version: "1",
+  plannedDay: day,
+  estimatedMinutes: [45, 30, 15][index],
+  dueAt: null,
+  priority: "HIGH",
+  status: "OPEN",
+}));
 const habits = [
   ["06:30", "Water", [0, 1, 3, 4]],
   ["06:40", "Get ready", [0, 2, 3, 4]],
@@ -119,8 +121,25 @@ const usage = ["LAPTOP", "PHONE"].flatMap((kind) =>
   })),
 );
 const fixtures = {
-  "/insights/studio": [],
-  "/me": { id: owner, email: "review@example.com", timezone },
+  "/insights/studio": [
+    {
+      id: "sample",
+      payload: {
+        kind: "idea",
+        title: "How I protect my first hour",
+        outputs: [
+          { platform: "YouTube Short", stage: "Script", deadline: day },
+          { platform: "LinkedIn", stage: "Published", published: day },
+        ],
+      },
+    },
+  ],
+  "/me": {
+    id: owner,
+    displayName: "Anshu",
+    email: "review@example.com",
+    timezone,
+  },
   "/home/today": {
     day,
     timezone,
@@ -219,6 +238,7 @@ try {
   const accessibility = [];
   const runAxe = process.env.ALMOSTFLOW_VISUAL_SKIP_AXE !== "1";
   let failWater = false;
+  let timedSession = false;
   if (runAxe) await page.addInitScript({ content: axe.source });
   async function audit(label) {
     if (!runAxe) return;
@@ -281,7 +301,9 @@ try {
           : url.searchParams.has("weekOf")
             ? week
             : agenda
-        : fixtures[path];
+        : path === "/focus-sessions" && !timedSession
+          ? []
+          : fixtures[path];
     if (data === undefined || route.request().method() !== "GET") {
       unhandled.push(path);
       return route.fulfill({ status: 404, headers, json: {} });
@@ -302,40 +324,62 @@ try {
   await page.getByText("1.2 / 2 L", { exact: true }).waitFor();
   await page.getByRole("img", { name: "Local time 09:41" }).waitFor();
   const dock = page.getByRole("navigation", { name: "Workspace", exact: true });
-  const desktop = await Promise.all(panels.map((panel) => panel.boundingBox()));
+  const [habits, tasksBox, schedule, focusBox, rail] = await Promise.all(
+    [...panels, page.getByRole("region", { name: "Focus mode" }), dock].map(
+      (el) => el.boundingBox(),
+    ),
+  );
   assert.deepEqual(await dock.getByRole("link").allTextContents(), [
     "Today",
     "Calendar",
+    "Tasks",
+    "Habits",
+    "Focus",
     "Studio",
     "Goals",
+    "Notes",
     "Insights",
   ]);
-  assert.ok(desktop.every((rect) => rect?.y === desktop[0]?.y));
+  assert.ok(rail.x + rail.width < focusBox.x && focusBox.y === schedule.y);
   assert.ok(
-    desktop[0].x + desktop[0].width < desktop[1].x &&
-      desktop[1].x + desktop[1].width < desktop[2].x,
+    focusBox.x === tasksBox.x && focusBox.y + focusBox.height < tasksBox.y,
   );
-  console.log(
-    "Home desktop card bounds:",
-    desktop.map(({ x, y, width, height }) =>
-      [x, y, width, height].map(Math.round),
-    ),
-  );
-  const reference = [
-    [24, 217, 510, 505],
-    [554, 217, 479, 505],
-    [1052, 217, 510, 505],
-  ];
-  desktop.forEach(({ x, y, width, height }, index) =>
-    [x, y, width, height].forEach((value, side) =>
-      assert.ok(
-        Math.abs(value - reference[index][side]) <= 4,
-        "Home card moved beyond 4 CSS pixels from the web pilot reference",
-      ),
-    ),
-  );
+  assert.ok(tasksBox.x + tasksBox.width < schedule.x && habits.y > schedule.y);
+  await page.getByRole("button", { name: "Start focus" }).waitFor();
+  console.log("Focus and timeline bounds", focusBox, schedule);
   await snapshot("planner-home-desktop");
   await audit("Desktop Home");
+  const duration = page.getByRole("combobox", { name: "Focus duration" });
+  if (
+    await duration.evaluate(
+      (el) => getComputedStyle(el).appearance === "base-select",
+    )
+  ) {
+    await duration.click();
+    await page.waitForFunction(
+      () =>
+        document
+          .querySelector("select[aria-label='Focus duration']")
+          .matches(":open"),
+      undefined,
+      { timeout: 2500 },
+    );
+    await snapshot("duration-picker");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    assert.equal(await duration.inputValue(), "60");
+    await duration.click();
+    await page.keyboard.press("Escape");
+    assert.equal(await duration.inputValue(), "60");
+    await duration.selectOption("45");
+    console.log("Focus duration popup, keyboard choice and escape passed.");
+  }
+  await page.getByRole("button", { name: "Switch task" }).click();
+  await page.getByRole("heading", { name: "Edit the short video" }).waitFor();
+  await page
+    .getByRole("button", { name: "Focus on Draft launch post" })
+    .click();
+  await page.getByRole("heading", { name: "Draft launch post" }).waitFor();
 
   const workspace = page.locator("[data-workspace-scroll]");
   const focusStrip = page.getByRole("region", { name: "Focus mode" });
@@ -349,7 +393,8 @@ try {
       [focusStrip, waterStrip, dock].map((element) => element.boundingBox()),
     );
     assert.ok(
-      Math.max(focus.y + focus.height, water.y + water.height) <= navigation.y,
+      Math.max(focus.y + focus.height, water.y + water.height) <= height &&
+        navigation.x + navigation.width < water.x,
       `Home utilities must fit above the dock at ${width} × ${height}`,
     );
     assert.ok(navigation.y + navigation.height <= height);
@@ -368,9 +413,16 @@ try {
     const [button, navigation, scrollArea] = await Promise.all(
       [lastAction, dock, workspace].map((element) => element.boundingBox()),
     );
-    assert.ok(button.y >= 0 && button.y + button.height <= navigation.y);
+    assert.ok(
+      button.y >= 0 &&
+        button.y + button.height <= (width > 980 ? height : navigation.y),
+    );
     assert.ok(navigation.y + navigation.height <= height);
-    assert.ok(scrollArea.y + scrollArea.height <= navigation.y);
+    assert.ok(
+      width > 980
+        ? scrollArea.x >= navigation.x + navigation.width
+        : scrollArea.y + scrollArea.height <= navigation.y,
+    );
     assert.ok(
       await workspace.evaluate(
         (element) => element.scrollWidth <= element.clientWidth,
@@ -504,11 +556,14 @@ try {
       const [habits, todo, calendar] = await Promise.all(
         panels.map((panel) => panel.boundingBox()),
       );
-      assert.ok(
-        habits.y + habits.height < todo.y && todo.y + todo.height < calendar.y,
-      );
+      assert.ok(todo.y + todo.height < calendar.y && habits.y > calendar.y);
     }
-    if (width === 390) await snapshot("planner-home-mobile-web", true);
+    if (width === 390) {
+      await workspace.evaluate((el) => {
+        el.scrollTop = 0;
+      });
+      await snapshot("planner-home-mobile-web", true);
+    }
   }
   await page.setViewportSize({ width: 1586, height: 992 });
   await page.goto(base + "/goals");
@@ -548,6 +603,7 @@ try {
   await page.getByRole("heading", { name: "Plan next week" }).waitFor();
   await snapshot("planner-weekly-reset");
   await audit("Desktop Weekly reset");
+  timedSession = true;
   await page.goto(base + "/focus");
   await page.getByRole("timer", { name: "Focus time remaining" }).waitFor();
   await snapshot("planner-focus");

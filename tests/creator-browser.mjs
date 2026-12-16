@@ -160,7 +160,49 @@ try {
   await click("Approve plan");
   await button("Reopen plan").waitFor();
   await page.reload();
-  await page.getByText("60 min", { exact: true }).waitFor();
+  await page
+    .getByRole("region", { name: "Daily plan" })
+    .getByText("60 min", { exact: true })
+    .waitFor();
+  if (output) await page.screenshot({ path: join(output, "plan.png") });
+  await go("/today");
+  await click("Quick add");
+  const capture = page.getByRole("dialog", { name: "Quick capture" });
+  assert.equal(
+    await capture
+      .getByRole("button", { name: "Today" })
+      .getAttribute("aria-pressed"),
+    "true",
+  );
+  await field("What’s on your mind?").fill("Prepare the outline");
+  await capture.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("checkbox", { name: "Prepare the outline" }).waitFor();
+  for (const name of ["Record the introduction"]) {
+    await field("Add a task").fill(name);
+    await click("Add");
+    await page.getByRole("checkbox", { name }).waitFor();
+  }
+  await click("Focus on Record the introduction");
+  await page.reload();
+  await page
+    .getByRole("heading", { name: "Record the introduction" })
+    .waitFor();
+  await field("Focus duration").selectOption("15");
+  await click("Start focus");
+  await page
+    .getByRole("heading", { name: "Record the introduction" })
+    .waitFor();
+  await click("Complete task and end session");
+  await page.waitForURL("**/today");
+  await page.getByRole("heading", { name: "Prepare the outline" }).waitFor();
+  await click("Done");
+  assert.equal(
+    await page
+      .getByRole("checkbox", { name: "Record the introduction" })
+      .isChecked(),
+    true,
+  );
+  console.log("Picked task persisted and focus completion advanced the day.");
   await go("/focus");
   await click("Start session");
   await click("Feeling distracted?");

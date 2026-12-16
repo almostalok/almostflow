@@ -4,11 +4,19 @@ Start with [AGENTS.md](AGENTS.md), the [sprint plan](docs/execution/SPRINTS.md),
 
 ## Web preview
 
-These screenshots show the running app with sample tasks and events.
+These screenshots show the web app with sample tasks and events. The native clients keep their existing design during web review.
 
 ### Home
 
-![Almostflow Home with a timed habit checklist, to-do priorities, calendar, focus timer and water logging](docs/design/screenshots/planner-home-desktop.png)
+![Today with a current task, focus timer, upcoming meetings, habits and publishing progress](docs/design/screenshots/planner-home-desktop.png)
+
+Pick a task on Today and choose how long to focus. The schedule shows how much time you have before the next booking. Quick add on Today defaults to today. Choose Tomorrow or Inbox to send a task elsewhere. Press Ctrl+K or Cmd+K to search the workspace and capture a task or note.
+
+[View the focus duration menu](docs/design/screenshots/duration-picker.png) · [View the phone layout](docs/design/screenshots/planner-home-mobile-web.png)
+
+### Plan tomorrow
+
+![Tomorrow's priorities, estimated time and calendar bookings](docs/design/screenshots/plan.png)
 
 ### Creator Studio
 
