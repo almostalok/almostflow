@@ -119,6 +119,7 @@ const usage = ["LAPTOP", "PHONE"].flatMap((kind) =>
   })),
 );
 const fixtures = {
+  "/insights/studio": [],
   "/me": { id: owner, email: "review@example.com", timezone },
   "/home/today": {
     day,
@@ -305,6 +306,7 @@ try {
   assert.deepEqual(await dock.getByRole("link").allTextContents(), [
     "Today",
     "Calendar",
+    "Studio",
     "Goals",
     "Insights",
   ]);
@@ -320,15 +322,15 @@ try {
     ),
   );
   const reference = [
-    [24, 185, 512, 505],
-    [555, 185, 479, 505],
-    [1052, 185, 510, 505],
+    [24, 217, 510, 505],
+    [554, 217, 479, 505],
+    [1052, 217, 510, 505],
   ];
   desktop.forEach(({ x, y, width, height }, index) =>
     [x, y, width, height].forEach((value, side) =>
       assert.ok(
         Math.abs(value - reference[index][side]) <= 4,
-        "Home card moved beyond 4 CSS pixels from the reference",
+        "Home card moved beyond 4 CSS pixels from the web pilot reference",
       ),
     ),
   );

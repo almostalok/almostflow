@@ -1,0 +1,59 @@
+@font-face {
+  font-family: Instrument;
+  src: url("/instrument.woff2") format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: Instrument;
+  src: url("/instrument-italic.woff2") format("woff2");
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: Jakarta;
+  src: url("/jakarta.woff2") format("woff2");
+  font-weight: 400 800;
+  font-display: swap;
+}
+html:root {
+  color-scheme: light;
+  --af-font: Jakarta, system-ui, sans-serif;
+  --display: Instrument, Georgia, serif;
+  --af-background: #f6f8f1;
+  --af-panel: #fff;
+  --af-raised: #f1f6ef;
+  --af-field: #f9fbf7;
+  --af-line: #d4e0d6;
+  --af-control-line: #859c90;
+  --af-text: #102f29;
+  --af-clock: #103c32;
+  --af-muted: #49625a;
+  --af-accent: #103c32;
+  --af-accent-text: #106347;
+  --af-coral: #c4ee84;
+  --af-focus: #146b54;
+  --af-alert: #e3f4d9;
+  --af-track: #deebe1;
+  --af-heat: #148663;
+  --af-radius: 1.25rem;
+}
+body main h1:not([id="welcome-title"]) {
+  font-family: var(--display);
+  font-weight: 400;
+  letter-spacing: -0.025em;
+}
+body main :is(button, input, select, textarea) {
+  accent-color: var(--af-accent-text);
+}
+body main :is(button, a) {
+  transition:
+    background-color var(--af-motion-fast),
+    box-shadow var(--af-motion-fast);
+}
+body main button:enabled:active {
+  translate: 0 1px;
+}
+body main :is(input, textarea)::placeholder {
+  color: #53685d;
+  opacity: 1;
+}

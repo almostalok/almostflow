@@ -70,7 +70,7 @@
 }
 
 .primary:hover {
-  background: #bb2c1b;
+  background: #146b54;
 }
 
 .preview {
@@ -143,5 +143,58 @@
 
   .header nav a {
     padding-inline: 0.5rem;
+  }
+}
+
+.shell .header {
+  border: 0;
+}
+.shell .hero {
+  background:
+    linear-gradient(90deg, #f1f8edef 0%, #f1f8edb8 40%, transparent 82%),
+    url("/valley.webp") center 60% / cover;
+  margin-bottom: 1.6rem;
+  padding: clamp(1.65rem, 6vw, 6rem);
+  border-radius: 2rem;
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 1.6rem;
+}
+.shell .hero h1 {
+  font: 400 clamp(3.3rem, 8vw, 7.8rem)/0.94 var(--display);
+  letter-spacing: -0.034em;
+  max-width: none;
+}
+.hero em {
+  display: block;
+  color: var(--af-accent-text);
+}
+.shell .intro p {
+  color: var(--af-text);
+  font-size: clamp(0.95rem, 1.4vw, 1.12rem);
+}
+.shell .primary,
+.header nav a:last-child {
+  border-radius: 4rem;
+  padding-inline: 1.4rem;
+  min-height: 3rem;
+  background: var(--af-accent);
+  color: white;
+}
+.shell .primary:hover,
+.shell nav a:last-child:hover {
+  background: #146b54;
+}
+@media (max-width: 560px) {
+  .shell .hero {
+    background-image:
+      linear-gradient(180deg, #fbfcf7ce, #fbfcf7b5 66%, transparent),
+      url("/valley.webp");
+    padding-bottom: 6rem;
+  }
+  .header nav a,
+  .header nav a:last-child {
+    padding-inline: 0.6rem;
   }
 }

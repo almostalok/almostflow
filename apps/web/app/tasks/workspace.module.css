@@ -110,7 +110,7 @@
     border-color var(--af-motion-fast);
 }
 .shell button:not(:disabled, .primary, .textButton):hover {
-  background: #303031;
+  background: #e4f1dc;
   border-color: var(--af-muted);
 }
 .shell button:disabled {
@@ -123,7 +123,7 @@
   border-color: var(--af-accent);
 }
 .shell .primary:not(:disabled):hover {
-  background: #be2d19;
+  background: #146b54;
 }
 .shell .textButton {
   border: 0;
@@ -193,4 +193,21 @@
   .header .controls {
     gap: 0.15rem;
   }
+}
+
+.shell {
+  background: #fcfdf9;
+  box-shadow: 0 14px 60px #12392c06;
+}
+.header[data-quiet="true"] {
+  border: none;
+  min-height: 3.1rem;
+}
+.shell .primary,
+.header[data-quiet="true"] button {
+  border-radius: 2rem;
+  padding-inline: 1.1rem;
+}
+.shell .card {
+  box-shadow: 0 4px 18px #103c3205;
 }

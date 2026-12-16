@@ -163,11 +163,11 @@
 .event[data-kind="MEETING"],
 .scheduleRow[data-kind="MEETING"] {
   background: var(--af-alert);
-  border-color: #986355;
+  border-color: #388765;
 }
 .event[data-kind="APPOINTMENT"],
 .scheduleRow[data-kind="APPOINTMENT"] {
-  background: #3a2b1a;
+  background: #fff0cb;
   border-color: #8e6c42;
 }
 .now {

@@ -39,6 +39,7 @@ import { WorkspaceHeader } from "../workspace-header";
 import { HabitPlanner, HomeHabits } from "../habits/timetable";
 import { WaterStrip, WaterDashboard, useWater } from "./water";
 import { FocusStrip } from "./focus-strip";
+import { dailyPrompt } from "../studio/motivation";
 import { MatrixClock } from "./matrix-clock";
 import { AddTask, TaskList, TaskPlanner } from "./planner-tasks";
 import styles from "../planner.module.css";
@@ -341,13 +342,58 @@ export default function Today() {
       <div id="today-content" tabIndex={-1} className={styles.skipContent}>
         <h1 className={styles.visuallyHidden}>Today</h1>
         <div className={styles.hero}>
-          {quote ? (
-            <p className={styles.quote}>
-              {pinnedQuote || "Make time for what matters."}
-            </p>
-          ) : (
-            <span />
-          )}
+          <div className={styles.intention}>
+            {quote ? (
+              <p className={styles.quote}>
+                {pinnedQuote || dailyPrompt(current?.day ?? "")}
+              </p>
+            ) : (
+              <span />
+            )}
+            {current &&
+              now &&
+              (() => {
+                const schedule =
+                  agenda?.day === current.day
+                    ? agenda.items
+                    : (monthDays.find((d) => d.day === current.day)?.items ??
+                      []);
+                const remaining = schedule
+                  .filter((e) => Date.parse(e.endsAt) > now)
+                  .sort(
+                    (a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt),
+                  );
+                const active = remaining.find(
+                  (e) => Date.parse(e.startsAt) <= now,
+                );
+                const next = remaining.find(
+                  (e) => Date.parse(e.startsAt) > now,
+                );
+                const tasks = [
+                  ...(lists?.priorities ?? []),
+                  ...(lists?.anytime ?? []),
+                ].filter((t) => t.status === "OPEN");
+                return (
+                  <div className={styles.flow}>
+                    <Link href={active ? "/calendar" : "/focus"}>
+                      <b>Now</b>
+                      {active?.title ?? tasks[0]?.title ?? "Start focus"}
+                    </Link>
+                    <Link href={next ? "/calendar" : "/plan"}>
+                      <b>Next</b>
+                      {next
+                        ? calendarDateTime(
+                            new Date(next.startsAt),
+                            timezone,
+                          ).slice(11) +
+                          " " +
+                          next.title
+                        : "Plan tomorrow"}
+                    </Link>
+                  </div>
+                );
+              })()}
+          </div>
           <div className={styles.dateline}>
             {today && (
               <span className={styles.date}>

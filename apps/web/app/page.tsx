@@ -22,11 +22,13 @@ export default function Home() {
       </header>
       <main>
         <section className={styles.hero} aria-labelledby="welcome-title">
-          <h1 id="welcome-title">Make time for what matters.</h1>
+          <h1 id="welcome-title">
+            Make time for <em>what matters.</em>
+          </h1>
           <div className={styles.intro}>
             <p>
-              See your agenda, meetings, and tasks together. Plan tomorrow and
-              give your priorities a place on the calendar.
+              Plan tomorrow tonight. Give your best hours to creating, and see
+              what you publish each week.
             </p>
             <Link href="/signin" className={styles.primary}>
               Open Almostflow <Icon name="next" size={18} />
