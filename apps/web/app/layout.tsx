@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import "@almostflow/design-tokens/theme.css";
+import "@fontsource/instrument-serif/latin-400.css";
 import "./workday.css";
+import "./meadow.css";
 import { WorkspaceFrame } from "./workspace-dock";
 
 export const metadata: Metadata = {

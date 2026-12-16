@@ -108,10 +108,10 @@
 }
 .page form :is(input, select) {
   flex: 1 1 10rem;
-  border-color: #50505c;
+  border-color: #8397a7;
 }
 .page form button {
-  border-color: #50505c;
+  border-color: #8397a7;
   font-size: 0.86rem;
 }
 .page form {
@@ -126,16 +126,16 @@
   font-size: 0.88rem;
 }
 .capacity {
-  background: #22232c;
+  background: #eff6fd;
   padding: 1.2rem;
   border-radius: 0.9rem;
   font-size: 0.84rem;
   margin-top: 1.2rem;
-  color: #c6c6d4;
+  color: #425463;
 }
 .capacity strong {
   font-size: 1.45rem;
-  color: white;
+  color: #111820;
   letter-spacing: -0.04em;
 }
 .capacity progress {

@@ -19,8 +19,8 @@
   padding: clamp(1.2rem, 3vw, 3rem);
   border-radius: 1.4rem;
   background:
-    linear-gradient(90deg, #201e26 0%, #231d2ac7 55%, #211b273b),
-    url("/terrain.webp") right 50% / cover;
+    linear-gradient(90deg, #eff6fd 0%, #eff6fdc7 55%, #eff6fd3b),
+    url("/meadow.png") right 50% / cover;
 }
 .banner > div:first-child {
   flex: 1 1 20rem;
@@ -40,7 +40,7 @@
   white-space: pre-wrap;
 }
 .stats {
-  background: #17181de8;
+  background: #ffffffe8;
   padding: 1.2rem;
   border-radius: 1.1rem;
   display: grid;
@@ -184,7 +184,7 @@
 .content .tabs button[aria-pressed="true"] {
   color: var(--af-accent-text);
   background: var(--af-alert);
-  border-color: #87563c;
+  border-color: #425463;
 }
 .content .row strong {
   font-weight: 550;
@@ -196,12 +196,11 @@
 }
 .content .banner {
   background-image:
-    linear-gradient(90deg, #17191b, #16181ad1 39%, #13151611),
-    url("/terrain.webp");
+    linear-gradient(90deg, #fff, #ffffffd1 39%, #ffffff11), url("/meadow.png");
   border: 1px solid var(--af-line);
 }
 .content .stats {
-  background: #131516ef;
+  background: #ffffffef;
   border: 1px solid var(--af-line);
 }
 .content .banner small,
@@ -242,4 +241,9 @@
 .editor {
   max-width: 50rem;
   margin-inline: auto;
+}
+
+.mission {
+  border-radius: 1.45rem;
+  box-shadow: var(--shadow);
 }

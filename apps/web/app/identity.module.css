@@ -71,8 +71,8 @@
   justify-content: flex-end;
   min-height: 26rem;
   background:
-    linear-gradient(0deg, #101112 1%, transparent 69%),
-    url(/terrain.webp) 73% center/cover;
+    linear-gradient(0deg, #ffffff 1%, transparent 69%),
+    url(/meadow.png) 73% center/cover;
   border-radius: 8px 0 0 8px;
   border-right: 1px solid var(--af-line);
   padding: clamp(1.4rem, 3.2vw, 3rem);
@@ -94,7 +94,7 @@
   margin: 2rem 0 0;
 }
 .brand em {
-  color: var(--af-coral);
+  color: #174765;
   font-style: normal;
 }
 .preview {
@@ -158,14 +158,14 @@
   min-width: 0;
   height: 2.8rem;
   box-sizing: border-box;
-  border: 1px solid #565c61;
+  border: 1px solid #8397a7;
   background-color: var(--af-field);
   padding-inline: 0.8rem;
   color: inherit;
   font: 450 0.92rem var(--af-font);
 }
 .form input::placeholder {
-  color: #989fa4;
+  color: #425463;
 }
 .form .zoneBox input:not([type="radio"]) {
   padding-right: 2.9rem;
@@ -191,8 +191,8 @@
 .options [role="option"]:hover,
 .secondary:hover,
 .preset:hover {
-  background: #2b3033;
-  color: white;
+  background: #eff6fd;
+  color: #111820;
 }
 .options {
   position: absolute;
@@ -200,8 +200,8 @@
   top: 4.65rem;
   left: 0;
   right: 0;
-  background: #1b1e20;
-  border: 1px solid #51565b;
+  background: #eff6fd;
+  border: 1px solid #8397a7;
   border-radius: 5px;
   box-shadow: 0 12px 35px #0008;
   max-height: min(12rem, 30dvh);
@@ -239,7 +239,7 @@
 .progressTrack i {
   height: 3px;
   flex: 1;
-  background: #35393c;
+  background: #cad9e5;
   border-radius: 2px;
 }
 .progressTrack [data-filled="true"] {
@@ -259,17 +259,17 @@
 }
 .primary {
   background: var(--af-coral);
-  color: #1c130e;
+  color: #111;
   border: 0;
 }
 .primary:enabled:hover {
-  background: #ff9c60;
+  background: #744000;
 }
 .secondary,
 .preset {
   background: var(--af-raised);
   color: var(--af-text);
-  border: 1px solid #42474a;
+  border: 1px solid #cad9e5;
 }
 .panel button:disabled {
   opacity: 0.58;
@@ -307,12 +307,12 @@
   gap: 0.5rem;
   padding: 0.78rem 0.65rem;
   cursor: pointer;
-  border: 1px solid #52575b;
+  border: 1px solid #8397a7;
   border-radius: 5px;
   background: var(--af-field);
 }
 .choice:hover {
-  border-color: #90989e;
+  border-color: #425463;
 }
 .choice:has(:checked),
 .preset[aria-pressed="true"] {
@@ -487,4 +487,32 @@
   .options {
     max-height: 9.4rem;
   }
+}
+.shell .layout {
+  border: 0;
+  border-radius: 1.8rem;
+  box-shadow: var(--shadow);
+}
+.shell .brand {
+  background: url(/meadow.png) center bottom/auto 100%;
+  border-radius: 1.8rem 0 0 1.8rem;
+  padding-bottom: 6rem;
+}
+.shell .brand p,
+.shell h1 {
+  font: 400 clamp(2.4rem, 4vw, 4.6rem)/1 var(--editorial);
+  letter-spacing: -0.035em;
+}
+.shell .primary,
+.shell .primary:hover {
+  background: #12171e;
+  color: white;
+  border-radius: 2rem;
+}
+.shell .header > a:first-child {
+  font: 400 2.15rem var(--editorial);
+  color: #111;
+}
+.shell .header {
+  border: 0;
 }

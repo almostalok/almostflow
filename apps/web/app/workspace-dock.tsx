@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { ReminderDelivery } from "./studio/reminders";
+import { Scenery } from "./meadow";
 import { Brand } from "./brand";
 import { Icon } from "./ui-icon";
 import { WorkspaceMenu } from "./workspace-menu";
@@ -236,7 +237,7 @@ function Dock({ path }: { path: string }) {
   }
 
   return (
-    <div className={styles.area}>
+    <div className={styles.area} data-sky-nav="">
       {notice && panel !== "capture" && (
         <div className={styles.notice} role="status">
           {notice}{" "}
@@ -369,69 +370,52 @@ function Dock({ path }: { path: string }) {
         />
       )}
       {account && <ReminderDelivery key={account.id} account={account} />}
-      <aside className={styles.rail}>
+      <Scenery owner={account?.id} />
+      <aside className="skyBar">
         <Brand href="/today" label="Almostflow today" />
-        <button
-          type="button"
-          className={styles.find}
-          title="Search workspace"
-          aria-keyshortcuts="Control+k Meta+k"
-          onClick={() => window.dispatchEvent(new Event(workspaceMenuEvent))}
-        >
-          <Icon name="search" size={17} />
-          Search <kbd aria-hidden="true">Ctrl K</kbd>
-        </button>
-        <nav aria-label="Workspace" className={styles.navigation}>
-          {(
-            [
-              ["Today", "/today", "today"],
-              ["Calendar", "/calendar", "calendar"],
-              ["Tasks", "/tasks", "tasks"],
-              ["Habits", "/habits", "habit"],
-              ["Focus", "/focus", "timer"],
-              ["Studio", "/studio", "studio"],
-              ["Goals", "/goals", "target"],
-              ["Notes", "/notes", "note"],
-              ["Insights", "/insights", "chart"],
-            ] as const
-          ).map(([name, href, icon], index) => (
-            <div key={href}>
-              {(index === 0 || index === 5) && (
-                <small>{index === 0 ? "Workspace" : "Create & grow"}</small>
-              )}
+        <nav aria-label="Workspace">
+          {["Today", "Tasks", "Calendar", "Habits", "Goals", "Studio"].map(
+            (title) => (
               <Link
+                key={title}
                 prefetch={false}
-                href={href}
-                aria-current={path === href ? "page" : undefined}
+                aria-current={
+                  path === "/" + title.toLowerCase() ? "page" : undefined
+                }
+                href={"/" + title.toLowerCase()}
               >
-                <Icon name={icon} size={19} />
-                {name}
+                {title}
               </Link>
-            </div>
-          ))}
+            ),
+          )}
+        </nav>
+        <div className="skyTools">
+          <div>
+            <Link
+              href="/today"
+              aria-current={path === "/today" ? "page" : undefined}
+            >
+              Today
+            </Link>
+            <Link
+              href="/plan"
+              aria-label="Plan tomorrow"
+              aria-current={path === "/plan" ? "page" : undefined}
+            >
+              Tomorrow
+            </Link>
+          </div>
           <button
             type="button"
+            title="Search workspace"
+            aria-label="Browse workspace"
+            aria-keyshortcuts="Control+k Meta+k"
             onClick={() => window.dispatchEvent(new Event(workspaceMenuEvent))}
           >
-            <Icon name="more" size={19} />
-            More tools
+            <Icon name="search" size={18} />
           </button>
-        </nav>
-        <div className={styles.profile}>
-          <Link prefetch={false} href="/signin" title="Account settings">
-            <b>
-              {(account?.displayName || account?.email || "A")
-                .slice(0, 1)
-                .toUpperCase()}
-            </b>
-            <span>{account?.displayName || account?.email || "Sign in"}</span>
-            <Icon name="customize" size={17} />
-          </Link>
         </div>
       </aside>
-      <div className={styles.mobile}>
-        <WorkspaceLinks path={path} />
-      </div>
     </div>
   );
 }
@@ -445,16 +429,13 @@ export function WorkspaceLinks({
 }) {
   const links = [
     ["/today", "Today", "today"],
+    ["/tasks", "Tasks", "tasks"],
     ["/calendar", "Calendar", "calendar"],
-    ["/studio", "Studio", "studio"],
+    ["/habits", "Habits", "habit"],
     ["/goals", "Goals", "target"],
-    ["/insights", "Insights", "chart"],
+    ["/studio", "Studio", "studio"],
   ] as const;
-  const section = ["/habits", "/tasks", "/plan", "/focus"].includes(path)
-    ? "/today"
-    : path === "/analytics"
-      ? "/insights"
-      : path;
+  const section = path;
   return (
     <nav className={styles.dock} aria-label="Workspace">
       {links.map(([href, title, icon]) => (
@@ -477,7 +458,10 @@ export function WorkspaceFrame({ children }: { children: ReactNode }) {
   const path = usePathname();
   const workspace = path !== "/" && path !== "/signin";
   return (
-    <div className={workspace ? styles.frame : undefined}>
+    <div
+      className={workspace ? styles.frame : undefined}
+      data-sky={workspace ? "workspace" : "guest"}
+    >
       {workspace && <Dock path={path} />}
       <div
         className={styles.page}

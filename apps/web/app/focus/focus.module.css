@@ -107,7 +107,7 @@
   margin: clamp(2rem, 7vh, 5rem) auto;
   padding: clamp(1.25rem, 3vw, 3rem);
   background:
-    radial-gradient(ellipse at 50% 0%, #4d302677, transparent 65%),
+    radial-gradient(ellipse at 50% 0%, #cad9e577, transparent 65%),
     var(--af-panel);
   border: 1px solid var(--af-line);
   border-radius: 1.75rem;
@@ -169,8 +169,8 @@
 .active {
   border-radius: 8px;
   background:
-    linear-gradient(180deg, #211d1ad9 0%, var(--af-panel) 65%),
-    url("/terrain.webp") center/cover;
+    linear-gradient(180deg, #eff6fdd9 0%, var(--af-panel) 65%),
+    url("/meadow.png") center/cover;
 }
 .active h1,
 .active p,

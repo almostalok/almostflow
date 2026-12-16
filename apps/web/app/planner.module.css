@@ -161,11 +161,11 @@
 .primary {
   background: var(--af-coral);
   border-color: var(--af-coral);
-  color: #161313;
+  color: #111820;
   font-weight: 650;
 }
 .primary:hover {
-  background: #ffba91;
+  background: #101820;
 }
 .iconButton {
   padding: 0.35rem;
@@ -229,7 +229,7 @@
   background: var(--af-accent-text);
 }
 .dateDots i[data-kind="APPOINTMENT"] {
-  background: #edbd75;
+  background: #101820;
 }
 .rows {
   list-style: none;
@@ -271,7 +271,7 @@
 }
 .checkRow[data-kind="APPOINTMENT"],
 .kind[data-kind="APPOINTMENT"] {
-  background: #3d3025;
+  background: #cad9e5;
 }
 .kind {
   color: var(--af-text);
@@ -301,7 +301,7 @@
   flex: none;
 }
 .calendarSummaryRow[data-kind="APPOINTMENT"]::before {
-  background: #edbd75;
+  background: #101820;
 }
 .planLink {
   color: var(--af-muted);
@@ -347,7 +347,7 @@
   border: 1px solid var(--af-coral);
   border-radius: 0.62rem;
   background: var(--af-coral);
-  color: #161313;
+  color: #111820;
   font: 620 1rem var(--af-font);
   cursor: pointer;
 }
@@ -493,7 +493,7 @@
   content: "";
   width: 0.62rem;
   height: 0.34rem;
-  border: solid #161313;
+  border: solid #111820;
   border-width: 0 0 2px 2px;
   transform: rotate(-45deg) translateY(-0.05rem);
 }
@@ -607,7 +607,7 @@
   border-radius: 0;
 }
 .dialog::backdrop {
-  background: #070708c9;
+  background: #172d43c9;
 }
 .dialogHeader {
   position: sticky;
@@ -881,18 +881,18 @@
   border-radius: 1rem;
   background:
     radial-gradient(circle at 0.5rem center, #fff 0.33rem, transparent 0.37rem),
-    #575b5f;
+    #8397a7;
 }
 .dialog .quiet[role="switch"][aria-checked="true"] {
   color: var(--af-accent-text);
   background: var(--af-alert);
-  border-color: #98522f;
+  border-color: #425463;
 }
 .dialog .quiet[role="switch"][aria-checked="true"]::before {
   background:
     radial-gradient(
       circle at 1.32rem center,
-      #28180f 0.33rem,
+      #eff6fd 0.33rem,
       transparent 0.37rem
     ),
     var(--af-coral);

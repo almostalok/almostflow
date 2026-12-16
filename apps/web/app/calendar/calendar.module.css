@@ -162,16 +162,16 @@
 }
 .event[data-kind="MEETING"],
 .scheduleRow[data-kind="MEETING"] {
-  background: #1d2b35;
-  color: #bddfff;
-  border-color: #365d7d;
+  background: #d6edff;
+  color: #425463;
+  border-color: #cad9e5;
   border-left: 3px solid var(--blue);
 }
 .event[data-kind="APPOINTMENT"],
 .scheduleRow[data-kind="APPOINTMENT"] {
-  background: #2a2535;
-  color: #ddcfff;
-  border-color: #544772;
+  background: #efe5ff;
+  color: #101820;
+  border-color: #8397a7;
   border-left: 3px solid var(--lavender);
 }
 .now {
@@ -252,4 +252,11 @@
 }
 .now {
   border-color: var(--af-coral);
+}
+
+.viewport {
+  background: #ffffffef;
+  border: 1px solid var(--af-line);
+  border-radius: 1.3rem;
+  box-shadow: var(--shadow);
 }

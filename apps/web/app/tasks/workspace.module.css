@@ -110,7 +110,7 @@
     border-color var(--af-motion-fast);
 }
 .shell button:not(:disabled, .primary, .textButton):hover {
-  background: #2c2e37;
+  background: #eff6fd;
   border-color: var(--af-muted);
 }
 .shell button:disabled {
@@ -123,7 +123,7 @@
   border-color: var(--af-accent);
 }
 .shell .primary:not(:disabled):hover {
-  background: #c25a2b;
+  background: #425463;
 }
 .shell .textButton {
   border: 0;
@@ -164,14 +164,40 @@
   z-index: 1;
   top: 0.5rem;
   left: 0.5rem;
-  transform: translateY(calc(-100% - 1rem));
+
   background: var(--af-panel);
   color: var(--af-text);
   padding: 0.5rem 0.75rem;
 }
 
-.skipLink:focus {
-  transform: none;
+.skipLink:not(:focus) {
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  padding: 0;
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+:global([data-workspace-scroll])
+  main:not([data-focus-active="true"])
+  .header
+  > a:first-child {
+  display: none;
+}
+.header {
+  justify-content: flex-end;
+}
+.header
+  > nav[aria-label="Related pages"]
+  a:is(
+    [href="/today"],
+    [href="/calendar"],
+    [href="/tasks"],
+    [href="/goals"],
+    [href="/habits"],
+    [href="/studio"]
+  ) {
+  display: none;
 }
 
 .shell textarea:focus-visible {
@@ -209,13 +235,13 @@
   font-size: clamp(1.65rem, 3vw, 2.15rem);
 }
 .shell .primary {
-  color: #1d1510;
+  color: #111;
   background: var(--af-coral);
   border-color: transparent;
   border-radius: 0.65rem;
 }
 .shell .primary:not(:disabled):hover {
-  background: #ffb17d;
+  background: #101820;
 }
 .shell button:not(:disabled, .primary, .textButton):hover {
   background: var(--af-raised);
@@ -257,7 +283,7 @@
 }
 .shell
   :is(input, textarea):not([type="checkbox"], [type="radio"]):focus-visible {
-  background-color: #131618;
+  background-color: #ffffff;
 }
 .shell :is(button:enabled):active {
   transform: translateY(1px);
@@ -265,7 +291,7 @@
 .shell button[aria-pressed="true"]:not(.primary) {
   background: var(--af-alert);
   color: var(--af-accent-text);
-  border-color: #9e532f;
+  border-color: #425463;
 }
 
 @media (max-width: 740px) {
@@ -300,4 +326,31 @@
   .header > nav.controls a:focus-visible {
     outline-offset: -2px;
   }
+}
+.shell.shell .card {
+  border-radius: 1.45rem;
+  box-shadow: var(--shadow);
+  border: 0;
+}
+.shell.shell .primary {
+  border-radius: 2rem;
+  background: #111820;
+  color: white;
+}
+.shell.shell .primary:enabled:hover {
+  background: #234054;
+  color: white;
+}
+.shell .header > a:first-child {
+  display: none;
+}
+.shell .header:empty,
+.shell .header:not(:has(> :nth-child(2))) {
+  display: none;
+}
+.shell.shell .content h1 {
+  font: 400 clamp(2.4rem, 4vw, 4rem)/1.1 var(--editorial);
+}
+.shell .content {
+  padding-bottom: 5rem;
 }

@@ -15,7 +15,7 @@
 .area {
   position: relative;
   min-width: 0;
-  background: #131516;
+  background: #ffffff;
   border-right: 1px solid var(--af-line);
 }
 .rail {
@@ -48,7 +48,7 @@
   border-radius: 0.65rem;
   text-decoration: none;
   background: none;
-  color: #bdbec9;
+  color: #425463;
   min-height: 2.72rem;
   padding: 0.5rem 0.82rem;
   font-size: 0.9rem;
@@ -60,11 +60,11 @@
   font-size: 0.67rem;
   text-transform: uppercase;
   letter-spacing: 0.13em;
-  color: #9798a6;
+  color: #425463;
   font-weight: 600;
 }
 .navigation a[aria-current] {
-  background: #33241b;
+  background: #fff4c7;
   color: var(--af-accent-text);
   font-weight: 600;
 }
@@ -73,11 +73,11 @@
 .profile a:hover,
 .find:hover {
   background: var(--af-raised);
-  color: white;
+  color: #111820;
 }
 .find {
   min-height: 2.4rem;
-  background: #1c1d23;
+  background: #eff6fd;
   border: 1px solid var(--af-line);
   font-size: 0.825rem;
   color: var(--af-muted);
@@ -86,7 +86,7 @@
 .find kbd {
   margin-left: auto;
   font: 500 0.68rem var(--af-font);
-  border: 1px solid #42434c;
+  border: 1px solid #cad9e5;
   border-radius: 0.26rem;
   padding: 0.15rem 0.25rem;
 }
@@ -105,8 +105,8 @@
   line-height: 2.1rem;
   text-align: center;
   border-radius: 50%;
-  background: #47352e;
-  color: #ffcca8;
+  background: #cad9e5;
+  color: #101820;
   flex: none;
 }
 .profile span {
@@ -120,10 +120,10 @@
 }
 .dock {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 0.2rem;
   border-top: 1px solid var(--af-line);
-  background: #15161b;
+  background: #ffffff;
   padding: 0.35rem 0.25rem calc(0.35rem + env(safe-area-inset-bottom, 0px));
 }
 .dock a {
@@ -178,6 +178,7 @@
   }
 }
 .frame:has(main[data-focus-active="true"]) {
+  grid-template-rows: minmax(0, 1fr);
   grid-template-columns: minmax(0, 1fr);
 }
 .frame:has(main[data-focus-active="true"]) .area {
@@ -252,7 +253,7 @@
 .capture .save {
   justify-self: end;
   background: var(--af-accent);
-  color: white;
+  color: #111820;
   border-color: transparent;
 }
 .capture button:disabled {
@@ -330,13 +331,13 @@
   border-radius: 4px;
 }
 .rail .find {
-  background: #1a1c1e;
-  border-color: #35383b;
+  background: #eff6fd;
+  border-color: #cad9e5;
 }
 .rail .find:focus-visible,
 .rail .find:hover {
-  background: #232629;
-  border-color: #666b6f;
+  background: #eff6fd;
+  border-color: #425463;
 }
 .rail .find kbd,
 .rail .navigation small,
@@ -345,7 +346,7 @@
 }
 .rail .navigation small {
   letter-spacing: 0.12em;
-  color: #999fa4;
+  color: #425463;
   font-size: 0.67rem;
 }
 .rail .navigation a[aria-current] {
@@ -353,20 +354,20 @@
   color: var(--af-accent-text);
 }
 .rail .profile b {
-  background: #30251d;
-  border: 1px solid #64432d;
-  color: #ff9b62;
+  background: #cad9e5;
+  border: 1px solid #8397a7;
+  color: #744000;
 }
 .area .capture,
 .area .notice {
   padding: 1rem;
   background: var(--af-panel);
-  border: 1px solid #494e50;
+  border: 1px solid #cad9e5;
 }
 .capture .save {
   background: var(--af-coral);
   font-weight: 580;
-  color: #20150d;
+  color: #111820;
 }
 .capture > header {
   display: flex;
@@ -384,7 +385,7 @@
   padding: 0.4rem;
 }
 .dock {
-  background: #131516;
+  background: #ffffff;
 }
 @media (max-height: 760px) {
   .rail .profile a {
@@ -404,7 +405,7 @@
   margin: clamp(0.5rem, 12vh, 6rem) auto auto;
 }
 .quickDialog::backdrop {
-  background: #08090ab0;
+  background: #132538b0;
   backdrop-filter: blur(3px);
 }
 .area .quickDialog .capture {
@@ -431,7 +432,7 @@
   border-color: var(--af-focus);
 }
 .capture .save:hover {
-  background: #ff9e65;
+  background: #744000;
 }
 
 .area .quickDialog .capture {
@@ -440,7 +441,7 @@
 .capture button[aria-pressed="true"] {
   background: var(--af-alert);
   color: var(--af-accent-text);
-  border-color: #ac5e34;
+  border-color: #425463;
 }
 .area .capture input {
   min-height: 2.8rem;
@@ -458,4 +459,14 @@
 .rail .profile span {
   text-align: left;
   font-size: 0.835rem;
+}
+
+.dock a {
+  font-size: clamp(0.65rem, 2.9vw, 0.87rem);
+  letter-spacing: -0.035em;
+}
+.dock a[aria-current] {
+  background: var(--sun);
+  border-radius: 1.1rem;
+  color: #111820;
 }

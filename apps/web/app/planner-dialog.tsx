@@ -75,7 +75,15 @@ export function PlannerDialog({
       {workspace && (
         <footer className={styles.dialogDock}>
           <WorkspaceLinks
-            path={title === "Calendar" ? "/calendar" : "/today"}
+            path={
+              title === "Calendar"
+                ? "/calendar"
+                : title === "Habits"
+                  ? "/habits"
+                  : title === "To-do"
+                    ? "/tasks"
+                    : "/today"
+            }
             onNavigate={onClose}
           />
         </footer>

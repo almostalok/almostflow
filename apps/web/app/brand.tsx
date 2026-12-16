@@ -6,8 +6,17 @@ export function BrandMark({ size = 23 }: { size?: number }) {
   return (
     <span className={styles.mark} aria-hidden="true">
       <svg width={size} height={size} viewBox="0 0 32 32">
-        <path d="M1 28 14 4h6.5L7.6 28H1Z" fill="#ff762d" />
-        <path d="M11.5 28 15 21.5h5.9l-3-5.6L21.3 10 31 28Z" fill="#ffab65" />
+        {Array.from({ length: 8 }, (_, i) => (
+          <ellipse
+            key={i}
+            cx="16"
+            cy="6.8"
+            rx="2.4"
+            ry="6.5"
+            fill="currentColor"
+            transform={"rotate(" + i * 45 + " 16 16)"}
+          />
+        ))}
       </svg>
     </span>
   );

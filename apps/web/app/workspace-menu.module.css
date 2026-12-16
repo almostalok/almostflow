@@ -1,7 +1,7 @@
 .dialog {
   width: min(40rem, calc(100vw - 1.5rem));
   padding: 0;
-  border: 1px solid #42474b;
+  border: 1px solid #cad9e5;
   color: var(--af-text);
   max-width: none;
   max-height: none;
@@ -13,7 +13,7 @@
   animation: appear var(--af-motion-open) var(--af-ease) both;
 }
 .dialog::backdrop {
-  background: #040506ad;
+  background: #132538ad;
   backdrop-filter: blur(5px);
 }
 @keyframes appear {
@@ -54,13 +54,13 @@
   border-bottom: 1px solid var(--af-line);
 }
 .header:focus-within {
-  border-color: #a35631;
+  border-color: #425463;
 }
 .search {
   flex: 1;
   min-width: 0;
   gap: 0.8rem;
-  color: var(--af-coral);
+  color: #174765;
 }
 .search svg,
 .pages svg {
@@ -83,7 +83,7 @@
 .dialog button {
   background: none;
   border: 1px solid transparent;
-  color: #b6bbc1;
+  color: #425463;
   padding: 0.38rem 0.6rem;
   min-height: 2rem;
   font-size: 0.8rem;
@@ -92,13 +92,13 @@
 }
 .dialog button:enabled:hover,
 .pages a:hover {
-  background: #2a2e31;
-  color: white;
+  background: #eff6fd;
+  color: #111820;
 }
 .dialog .close {
   padding: 0.36rem;
-  background: #202326;
-  border-color: #363b3e;
+  background: #eff6fd;
+  border-color: #cad9e5;
 }
 .filters {
   padding: 0.7rem 0.9rem;
@@ -107,8 +107,8 @@
 }
 .filters button[aria-pressed="true"] {
   background: var(--af-alert);
-  border-color: #805035;
-  color: #ffab73;
+  border-color: #425463;
+  color: #744000;
 }
 .pages {
   overflow: auto;
@@ -148,7 +148,7 @@
   font-weight: 490;
   text-decoration: none;
   border-radius: 4px;
-  color: #e1e3e6;
+  color: #101820;
 }
 .pages a svg {
   color: var(--af-muted);
@@ -176,12 +176,12 @@
 .shortcuts {
   border-top: 1px solid var(--af-line);
   padding: 0.8rem 1rem;
-  background: #131516;
+  background: #ffffff;
   gap: 0.6rem;
 }
 .shortcuts button {
-  background: #222528;
-  border: 1px solid #3e4448;
+  background: #e9f2fa;
+  border: 1px solid #cad9e5;
   color: var(--af-text);
   min-height: 2.2rem;
 }
@@ -198,7 +198,7 @@
 }
 .shortcuts kbd {
   font: 480 0.68rem var(--mono);
-  border: 1px solid #42474a;
+  border: 1px solid #cad9e5;
   border-radius: 3px;
   padding: 0.1rem 0.25rem;
 }
@@ -280,12 +280,12 @@
   }
 }
 .dialog .filters button[aria-pressed="true"]:hover {
-  background: #482f21;
-  color: #ffb987;
+  background: #cad9e5;
+  color: #101820;
 }
 .pages a[aria-current] svg {
   background: transparent;
 }
 .pages a[aria-current]:hover {
-  background: #482f21;
+  background: #cad9e5;
 }

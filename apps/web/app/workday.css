@@ -6,40 +6,40 @@
   font-display: swap;
 }
 html:root {
-  color-scheme: dark;
+  color-scheme: light;
   --af-font: Inter, system-ui, sans-serif;
   --mono: JetBrains, Consolas, monospace;
-  --af-background: #0e1011;
-  --af-panel: #17191b;
-  --af-raised: #222528;
-  --af-field: #111315;
-  --af-line: #303336;
-  --af-control-line: #575c61;
-  --af-text: #f2f2f0;
-  --af-clock: #f7f6f3;
-  --af-muted: #a7adb2;
-  --af-accent: #a23c14;
-  --af-accent-text: #ff9559;
-  --af-coral: #ff803c;
-  --af-focus: #ffac78;
-  --af-alert: #36251b;
-  --af-track: #35393b;
-  --af-heat: #ef712e;
+  --af-background: #eaf5fe;
+  --af-panel: #fff;
+  --af-raised: #e9f2fa;
+  --af-field: #f4f8fc;
+  --af-line: #cedae4;
+  --af-control-line: #8296a6;
+  --af-text: #101820;
+  --af-clock: #101820;
+  --af-muted: #425564;
+  --af-accent: #111820;
+  --af-accent-text: #163c56;
+  --af-coral: var(--sun);
+  --af-focus: #165591;
+  --af-alert: #fff1b3;
+  --af-track: #d4e2ee;
+  --af-heat: #158661;
   --af-radius: 0.45rem;
   --af-frame: 90rem;
-  --mint: #79d8ac;
-  --lavender: #beb3ff;
-  --blue: #91c6f9;
+  --mint: #087350;
+  --lavender: #643d97;
+  --blue: #125892;
   background: var(--af-background);
   color: var(--af-text);
   font-family: var(--af-font);
   -webkit-font-smoothing: antialiased;
-  scrollbar-color: #555b60 var(--af-background);
+  scrollbar-color: #607383 var(--af-background);
   scrollbar-width: thin;
 }
 * {
   scrollbar-width: thin;
-  scrollbar-color: #50555b transparent;
+  scrollbar-color: #607383 transparent;
 }
 body :where(button, a) {
   touch-action: manipulation;
@@ -72,7 +72,7 @@ body :where(h1, h2, h3) {
   letter-spacing: -0.03em;
 }
 body :where(input, textarea)::placeholder {
-  color: #93999f;
+  color: #425463;
   opacity: 1;
 }
 body :where(input, textarea) {
@@ -95,8 +95,8 @@ body :where(input, textarea, button, select, a):focus-visible {
   outline-offset: 3px;
 }
 ::selection {
-  background: #ff9354;
-  color: #120e0b;
+  background: #ffdd52;
+  color: #111;
 }
 body
   main[class]
@@ -114,7 +114,7 @@ body main[class] :is(button, input, textarea, select):disabled {
   cursor: not-allowed;
 }
 body main[class] :is(input, textarea, select):enabled:hover {
-  border-color: #85898b;
+  border-color: #425463;
 }
 body main[class] :is(input, textarea, select):focus-visible {
   border-color: var(--af-coral);
@@ -122,7 +122,7 @@ body main[class] :is(input, textarea, select):focus-visible {
   outline-offset: 2px;
 }
 body main[class] :is(input, textarea):user-invalid {
-  border-color: #ff7365;
+  border-color: #a82720;
 }
 body :where(main, dialog) input::-webkit-calendar-picker-indicator {
   cursor: pointer;
@@ -171,7 +171,7 @@ body select option {
   font: 500 0.86rem var(--af-font);
 }
 body select option:disabled {
-  color: #92989c;
+  color: #425463;
 }
 @supports (appearance: base-select) {
   body main[class] select:not([multiple], [size]),
@@ -206,12 +206,12 @@ body select option:disabled {
   }
   body main[class] select:open {
     border-color: var(--af-coral);
-    box-shadow: 0 0 0 2px #ff803c21;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--sun) 25%, transparent);
   }
   body select::picker(select) {
     color: var(--af-text);
-    background: #1b1e20;
-    border: 1px solid #4d5356;
+    background: #eff6fd;
+    border: 1px solid #cad9e5;
     box-sizing: border-box;
     border-radius: 0.45rem;
     box-shadow: 0 12px 44px #0009;
@@ -238,24 +238,24 @@ body select option:disabled {
     overflow-wrap: anywhere;
     line-height: 1.3;
     background: none;
-    color: #e0e3e5;
+    color: #101820;
     font: 480 0.86rem var(--af-font);
   }
   body main[class] select option::checkmark {
     order: 1;
     font-family: var(--mono);
-    color: var(--af-coral);
+    color: #174765;
     content: "✓";
   }
   body main[class] select option:checked {
-    background: #3b291f;
-    color: #ffae7a;
+    background: #cad9e5;
+    color: #744000;
   }
   body main[class] select option:enabled:hover,
   body main[class] select option:focus-visible {
-    background: #33383b;
-    color: white;
-    outline: 1px solid #53595c;
+    background: #cad9e5;
+    color: #111820;
+    outline: 1px solid #8397a7;
     outline-offset: -1px;
   }
   body main[class] select option:disabled {
@@ -287,7 +287,7 @@ body :is(button, a):focus-visible {
   outline-offset: 2px;
 }
 body main[class] :is(progress, meter) {
-  color: var(--af-coral);
+  color: #174765;
 }
 body main[class] :where(summary) {
   cursor: pointer;
@@ -355,7 +355,7 @@ body main input[type="search"]::-webkit-search-cancel-button {
     place-items: center;
     box-sizing: border-box;
     flex: none;
-    border: 1px solid #838a90;
+    border: 1px solid #425463;
     background-color: var(--af-field);
     border-radius: 4px;
     width: 1.1rem;
@@ -367,8 +367,8 @@ body main input[type="search"]::-webkit-search-cancel-button {
     main
     :where(form label, dialog label, details label)
     > input[type="checkbox"]:not([class]):enabled:hover {
-    border-color: #ff9f69;
-    box-shadow: 0 0 0 3px #ff8c461c;
+    border-color: #744000;
+    box-shadow: 0 0 0 3px #cc98001c;
   }
   body
     main
@@ -385,7 +385,7 @@ body main input[type="search"]::-webkit-search-cancel-button {
     display: block;
     width: 0.52rem;
     height: 0.24rem;
-    border: solid #21170f;
+    border: solid #121817;
     border-width: 0 0 2px 2px;
     transform: translateY(-1px) rotate(-45deg);
   }

@@ -7,7 +7,7 @@
 }
 .tabs button[aria-pressed="true"] {
   background: var(--af-coral);
-  color: #161313;
+  color: #111820;
 }
 .workspace {
   display: grid;
@@ -150,15 +150,15 @@
 .detail details button:not([class]) {
   min-height: 2.45rem;
   background: var(--af-raised);
-  border: 1px solid #464b50;
+  border: 1px solid #cad9e5;
   padding: 0.45rem 0.7rem;
   color: var(--af-text);
   font-size: 0.85rem;
   font-weight: 550;
 }
 .detail button:not([class]):enabled:hover {
-  background: #313539;
-  border-color: #797f83;
+  background: #cad9e5;
+  border-color: #425463;
 }
 .detail summary {
   min-height: 2.3rem;

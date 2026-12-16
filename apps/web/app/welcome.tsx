@@ -13,7 +13,7 @@ import { Brand } from "./brand";
 import { session } from "./identity-api";
 import { PlannerPreview } from "./planner-preview";
 import { Icon } from "./ui-icon";
-import { Horizon } from "./horizon";
+
 import { Walkthrough } from "./walkthrough";
 import s from "./landing.module.css";
 
@@ -239,7 +239,7 @@ export default function Welcome() {
         )}
         <main>
           <section className={s.hero} id="overview" tabIndex={-1}>
-            <Horizon quiet={quiet} />
+            <div className="landscape" aria-hidden="true" />
             <div className={s.inner}>
               <motion.div
                 className={s.intro}
