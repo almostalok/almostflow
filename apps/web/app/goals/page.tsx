@@ -150,10 +150,13 @@ function RecordForm({
           />
         </>
       )}
-      <label htmlFor={id + "-target-date"}>Target date (optional)</label>
+      <label htmlFor={id + "-target-date"}>
+        {goal ? "Deadline (required)" : "Target date (optional)"}
+      </label>
       <input
         id={id + "-target-date"}
         name="targetDate"
+        required={goal}
         type="date"
         defaultValue={record?.targetDate ?? ""}
         disabled={busy}
@@ -306,7 +309,7 @@ function Details({
                   <button
                     type="button"
                     disabled={busy}
-                    aria-label={`View ${goal.title}`}
+                    aria-label={`View ${goal.title} · ${goal.targetDate ?? "Set a deadline"}`}
                     aria-pressed={selected?.id === goal.id}
                     onClick={() => {
                       if (selected?.id !== goal.id) onSelect(goal);
@@ -314,6 +317,11 @@ function Details({
                   >
                     <span>
                       <strong>{goal.title}</strong>
+                      <small>
+                        {goal.targetDate
+                          ? " · " + goal.targetDate
+                          : " · Set a deadline"}
+                      </small>
                       <progress
                         aria-label={goal.title + " progress"}
                         max={Math.max(1, goal.milestoneCount)}

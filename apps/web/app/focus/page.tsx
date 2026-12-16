@@ -49,8 +49,24 @@ export default function Focus() {
   const [draft, setDraft] = useState<string>();
   const [clock, setClock] = useState(() => Date.now());
   const [attempt, setAttempt] = useState(0);
+  const [pauseUntil, setPauseUntil] = useState<number>();
+  const [breakEnd, setBreakEnd] = useState<number>();
   const active = sessions.find(({ endedAt }) => endedAt === null);
 
+  useEffect(() => {
+    if (!active?.pausedAt) {
+      setBreakEnd(undefined);
+      return;
+    }
+    try {
+      const end = Number(
+        localStorage.getItem(
+          "almostflow.break." + active.id + "." + active.pausedAt,
+        ),
+      );
+      setBreakEnd(end || undefined);
+    } catch {}
+  }, [active?.id, active?.pausedAt]);
   useEffect(() => {
     let current = true;
     void session()
@@ -126,6 +142,7 @@ export default function Focus() {
       ]);
       setClock(Date.now());
       setDraft(undefined);
+      return data;
     } catch {
       setNotice("Couldn’t update your timer. Try again.");
     } finally {
@@ -168,7 +185,7 @@ export default function Focus() {
   if (active && signedIn) {
     const target = active.targetMinutes ?? 25;
     const remaining = Math.max(0, target * 60 - elapsed);
-    const clock =
+    const displayTime =
       String(Math.floor(remaining / 60)).padStart(2, "0") +
       ":" +
       String(remaining % 60).padStart(2, "0");
@@ -194,10 +211,10 @@ export default function Focus() {
           <h1>Focus mode</h1>
           <h2>{activeTask?.title ?? "Focus session"}</h2>
           <div role="timer" aria-label="Focus time remaining">
-            {clock.length === 5 ? (
-              <MatrixClock value={clock} className={focusStyles.matrix} />
+            {displayTime.length === 5 ? (
+              <MatrixClock value={displayTime} className={focusStyles.matrix} />
             ) : (
-              <span className={focusStyles.elapsed}>{clock}</span>
+              <span className={focusStyles.elapsed}>{displayTime}</span>
             )}
           </div>
           <p>of {target} min</p>
@@ -210,16 +227,86 @@ export default function Focus() {
             type="button"
             className={planner.coral}
             disabled={busy || !remaining}
-            onClick={() =>
+            onClick={() => {
+              setPauseUntil(undefined);
+              setBreakEnd(undefined);
               void mutate(
                 "/focus-sessions/" + active.id + "/pause",
                 { paused: !active.pausedAt },
                 "PUT",
-              )
-            }
+              );
+            }}
           >
             {active.pausedAt ? "Resume" : "Pause"}
           </button>
+          {remaining > 0 &&
+            (!active.pausedAt ? (
+              <div className={planner.inline}>
+                {!pauseUntil ? (
+                  <button
+                    className={planner.quiet}
+                    onClick={() => setPauseUntil(Date.now() + 5000)}
+                  >
+                    Feeling distracted?
+                  </button>
+                ) : (
+                  <>
+                    {clock < pauseUntil ? (
+                      <span>
+                        Take a breath. {Math.ceil((pauseUntil - clock) / 1000)}s
+                      </span>
+                    ) : (
+                      [5, 10, 15].map((minutes) => (
+                        <button
+                          key={minutes}
+                          className={planner.quiet}
+                          disabled={busy}
+                          onClick={async () => {
+                            const saved = await mutate(
+                              "/focus-sessions/" + active.id + "/pause",
+                              { paused: true },
+                              "PUT",
+                            );
+                            if (saved?.pausedAt) {
+                              setPauseUntil(undefined);
+                              const end =
+                                Date.parse(saved.pausedAt) + minutes * 60000;
+                              setBreakEnd(end);
+                              try {
+                                localStorage.setItem(
+                                  "almostflow.break." +
+                                    saved.id +
+                                    "." +
+                                    saved.pausedAt,
+                                  String(end),
+                                );
+                              } catch {}
+                            }
+                          }}
+                        >
+                          {minutes} min break
+                        </button>
+                      ))
+                    )}
+                    <button
+                      className={planner.quiet}
+                      onClick={() => setPauseUntil(undefined)}
+                    >
+                      Keep working
+                    </button>
+                  </>
+                )}
+              </div>
+            ) : (
+              breakEnd && (
+                <p>
+                  {breakEnd > clock
+                    ? "Return in " +
+                      duration(Math.ceil((breakEnd - clock) / 1000))
+                    : "Break over. Resume when ready."}
+                </p>
+              )
+            ))}
           <p role="status">
             {notice ||
               (!remaining

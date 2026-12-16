@@ -1,6 +1,10 @@
 "use client";
 
 import type { DailyPlanRecord as Plan } from "@almostflow/contracts/execution";
+import { freeMinutes } from "../calendar/free-minutes";
+import { readAll } from "../execution-pages";
+import { plannerRequest } from "../planner-client";
+import type { CalendarDayRecord } from "@almostflow/contracts/execution";
 import Link from "next/link";
 import { WorkspaceHeader } from "../workspace-header";
 import { useEffect, useState, type FormEvent } from "react";
@@ -27,6 +31,8 @@ function tomorrow(timeZone: string) {
 }
 
 export default function Planner() {
+  const [owner, setOwner] = useState("");
+  const [free, setFree] = useState<number | null>();
   const [day, setDay] = useState("");
   const [plan, setPlan] = useState<Plan>();
   const [draft, setDraft] = useState<Item[]>([]);
@@ -44,6 +50,7 @@ export default function Planner() {
       .then((account) => {
         if (!alive) return;
         setSignedIn(!!account);
+        setOwner(account?.id ?? "");
         if (account)
           setDay((current) => {
             if (current) return current;
@@ -77,29 +84,59 @@ export default function Planner() {
   }, [retry]);
 
   useEffect(() => {
-    if (!day || !signedIn) return;
-    let alive = true;
-    void Promise.all([api(`/daily-plans/${day}`), api("/tasks?limit=100")])
-      .then(async ([response, tasks]) => {
-        if (!response.ok || !tasks.ok) throw new Error("Plan unavailable");
-        const [planData, taskData] = await Promise.all([
-          response.json(),
-          tasks.json(),
-        ]);
-        if (alive) {
-          setPlan(planData.data);
-          setDraft(planData.data.items);
-          setTaskList(taskData.data.items);
+    if (!day || !owner || !signedIn) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    setFree(undefined);
+    void plannerRequest<CalendarDayRecord>(owner, "/events?day=" + day, {
+      signal,
+    })
+      .then((calendar) => {
+        if (!signal.aborted)
+          setFree(freeMinutes(day, calendar.timezone, calendar.items));
+      })
+      .catch(() => {
+        if (!signal.aborted) setFree(null);
+      });
+    void Promise.all([
+      plannerRequest<Plan>(owner, "/daily-plans/" + day, { signal }),
+      readAll<Task>("/tasks", owner, signal),
+    ])
+      .then(([saved, tasks]) => {
+        if (!signal.aborted) {
+          setPlan(saved);
+          setDraft(saved.items);
+          setTaskList(tasks);
           setDirty(false);
         }
       })
       .catch(() => {
-        if (alive) setNotice("Couldn’t load the selected plan.");
+        if (!signal.aborted) setNotice("Couldn’t load the selected plan.");
       });
-    return () => {
-      alive = false;
-    };
-  }, [day, signedIn, retry]);
+    return () => controller.abort();
+  }, [day, owner, signedIn, retry]);
+
+  async function createTask(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const title = String(new FormData(form).get("title")).trim();
+    if (!title || busy) return;
+    setBusy(true);
+    setNotice("");
+    try {
+      const task = await plannerRequest<Task>(owner, "/tasks", {
+        method: "POST",
+        body: { id: crypto.randomUUID(), title },
+      });
+      setTaskList([...taskList, task]);
+      revise([...draft, { taskId: task.id, title, plannedMinutes: 30 }]);
+      form.reset();
+    } catch {
+      setNotice("Couldn’t add a task. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   function revise(items: Item[]) {
     setDraft(items);
@@ -125,12 +162,12 @@ export default function Planner() {
       ]);
   }
 
-  async function persist(approval: boolean) {
+  async function persist(approval: boolean | "reopen") {
     if (!plan) return;
     setBusy(true);
     setNotice("");
     try {
-      if (!(await session())) {
+      if ((await session())?.id !== owner) {
         setSignedIn(false);
         return;
       }
@@ -144,10 +181,13 @@ export default function Planner() {
             })),
           };
       const response = await api(
-        `/daily-plans/${day}${approval ? "/approve" : ""}`,
+        `/daily-plans/${day}${approval === "reopen" ? "/reopen" : approval ? "/approve" : ""}`,
         {
           method: approval ? "POST" : "PUT",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "X-Almostflow-Account": owner,
+            "Content-Type": "application/json",
+          },
           body: JSON.stringify(body),
         },
       );
@@ -167,6 +207,7 @@ export default function Planner() {
     }
   }
 
+  const minutes = draft.reduce((sum, t) => sum + t.plannedMinutes, 0);
   const available = taskList.filter(
     (task) =>
       task.status === "OPEN" && !draft.some(({ taskId }) => taskId === task.id),
@@ -230,6 +271,64 @@ export default function Planner() {
                 <p className={styles.muted}>
                   {plan.approvedAt ? "Approved" : "Draft"} · {plan.timezone}
                 </p>
+                <h2>Your big three</h2>
+                <p>
+                  Put the three most important tasks first. Anything else goes
+                  below them.
+                </p>
+                <p role="status">
+                  {minutes} min planned ·{" "}
+                  {free === undefined
+                    ? "Checking calendar…"
+                    : free === null
+                      ? "Calendar unavailable"
+                      : free +
+                        " min free between 09:00 and 18:00 after calendar events."}{" "}
+                  {free != null && minutes > free && (
+                    <strong>Over by {minutes - free} min.</strong>
+                  )}
+                </p>
+                {plan.approvedAt ? (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      if (
+                        confirm(
+                          "Return open tasks to the inbox until you approve the revised plan?",
+                        )
+                      )
+                        void persist("reopen");
+                    }}
+                  >
+                    Reopen plan
+                  </button>
+                ) : (
+                  <>
+                    {draft.length < 100 && (
+                      <form className={styles.controls} onSubmit={createTask}>
+                        <input
+                          name="title"
+                          aria-label="New task"
+                          placeholder="New task"
+                          required
+                          maxLength={200}
+                          disabled={busy}
+                        />
+                        <button disabled={busy}>Create and add</button>
+                      </form>
+                    )}
+                    {draft.length > 3 && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => revise(draft.slice(0, 3))}
+                      >
+                        Keep only the first three
+                      </button>
+                    )}
+                  </>
+                )}
                 {!plan.approvedAt &&
                   available.length > 0 &&
                   draft.length < 100 && (
