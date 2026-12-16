@@ -29,6 +29,8 @@ Run `node tests/landing-browser.mjs` against the local web pilot to exercise nav
 
 ## Layout and interaction
 
+Use [CardScroll](../../apps/web/app/card-scroll.tsx) for schedules and long lists. Start the agenda near the active item. Keep keyboard focus visible inside the scroll area. Show scroll controls only when items extend beyond it. Motion should respect reduced motion preferences and preserve text contrast.
+
 - [Today](screenshots/planner-home-desktop.png) puts the selected task, time until the next booking and focus controls first. Keep open and completed tasks separate. Show publishing progress when available, the water log and the daily prompt.
 - Merge timed habits and calendar items in the schedule. Use a live time marker for today. Selecting a different date changes the schedule. Keep task dates explicit in Quick add.
 - The week strip opens a month picker. Expand Calendar for hourly scheduling, Habits for the weekly timetable and completion graphs, and Tasks for the full list. Restore focus to the trigger on collapse.

@@ -1040,6 +1040,9 @@ try {
     "Passed reporting period, notes search, collection editor, body and food selectors, local draft and return sign-in.",
   );
   const findings = [];
+  let hovered = 0;
+  let inspected = 0,
+    opened = 0;
   for (const route of routes) {
     const response = await go(route);
     assert.equal(response.status(), 200, route);
@@ -1125,9 +1128,67 @@ try {
       if (overflow) findings.push({ route, width, overflow });
       const violations = await checkAxe();
       if (violations.length) findings.push({ route, width, violations });
+      if (width === 1280) {
+        for (const control of await page
+          .locator(
+            "button:visible:enabled, select:visible:enabled, summary:visible, a[href]:visible",
+          )
+          .all()) {
+          if (!(await control.isVisible())) continue;
+          await control.focus();
+          const result = await control.evaluate((n) => ({
+            focused: n === document.activeElement,
+            tag: n.tagName,
+            name: n.getAttribute("aria-label") || n.textContent.slice(0, 40),
+            tab: n.tabIndex,
+            clips:
+              n.scrollWidth > n.clientWidth + 3 &&
+              getComputedStyle(n).overflowX === "hidden" &&
+              getComputedStyle(n).textOverflow !== "ellipsis",
+          }));
+          if ((!result.focused && result.tab >= 0) || result.clips)
+            findings.push({ route, control: result });
+          if (
+            result.tag === "BUTTON" &&
+            !result.name.startsWith("Scroll ") &&
+            !result.name.startsWith("Add block ")
+          ) {
+            await control.hover({ timeout: 2500 });
+            hovered++;
+            const invisible = await control.evaluate((n) => {
+              const style = getComputedStyle(n);
+              return (
+                n.textContent.trim() !== "" &&
+                style.color === style.backgroundColor
+              );
+            });
+            if (invisible) findings.push({ route, invisible: result.name });
+          }
+          if (result.tag === "SELECT") {
+            const before = await control.inputValue();
+            await control.press("Alt+ArrowDown");
+            await page.keyboard.press("Escape");
+            assert.equal(
+              await control.inputValue(),
+              before,
+              route + " dropdown cancelled",
+            );
+            opened++;
+          }
+          inspected++;
+        }
+      }
     }
   }
   if (findings.length) console.log(JSON.stringify(findings, null, 2));
+  console.log(
+    "Buttons hovered",
+    hovered,
+    "Keyboard controls inspected",
+    inspected,
+    "dropdowns exercised",
+    opened,
+  );
   assert.deepEqual(findings, []);
   assert.deepEqual(errors, []);
   console.log(

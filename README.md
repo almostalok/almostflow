@@ -22,7 +22,7 @@ The Meadow dashboard combines planned-task progress, a chronological schedule, a
 
 Voice capture is optional. Start listening only if you are comfortable using the browser’s speech service. Edit the transcript and save it, or type directly. Calendar suggestions use task estimates (30 minutes by default) and recheck availability before reserving time.
 
-The schedule shows how much time you have before the next booking. Quick add on Today defaults to today. Choose Tomorrow or Inbox to send a task elsewhere. Press Ctrl+K or Cmd+K to search the workspace and capture a task or note.
+Home shows the next booking, overdue count and estimated work remaining for tasks with estimates. Long schedules and task lists scroll independently. Use the arrow controls or focus the list and press Page Up, Page Down, Home or End. Quick add on Today defaults to today. Choose Tomorrow or Inbox to send a task elsewhere. Press Ctrl+K or Cmd+K to search the workspace and capture a task or note.
 
 [View the focus duration menu](docs/design/screenshots/duration-picker.png) · [View the phone layout](docs/design/screenshots/planner-home-mobile-web.png)
 

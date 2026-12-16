@@ -300,6 +300,21 @@ try {
     };
     if (route.request().method() === "OPTIONS")
       return route.fulfill({ status: 204, headers });
+    if (path === "/sync/tasks")
+      return route.fulfill({
+        headers,
+        json: {
+          data: {
+            changes: tasks.map((task) => ({
+              taskId: task.id,
+              version: task.version,
+              record: { ...task, createdAt: instant("09:00") },
+            })),
+            cursor: owner + ".1",
+            hasMore: false,
+          },
+        },
+      });
     if (path === "/events" && route.request().method() === "POST") {
       const body = route.request().postDataJSON();
       agenda.items.push({ ...body, version: "1", completed: false });
@@ -341,7 +356,7 @@ try {
   const panels = ["Habits", "To-do", "Calendar"].map((name) =>
     page.getByRole("region", { name, exact: true }),
   );
-  await panels[0].getByText(/3 of 7 done/).waitFor();
+  await panels[0].getByText(/3 of 7 routines complete/).waitFor();
   await panels[1].getByText("Draft launch post", { exact: true }).waitFor();
   await panels[2].getByText("Appointment", { exact: true }).first().waitFor();
   await page.getByText("1.2 / 2 L", { exact: true }).waitFor();
@@ -368,6 +383,12 @@ try {
   await page.waitForFunction(() => document.fonts.status === "loaded");
   await page.getByRole("button", { name: "Start focus" }).waitFor();
   console.log("Focus and timeline bounds", focusBox, schedule);
+  await page
+    .getByRole("button", { name: "Scroll schedule cards up" })
+    .waitFor();
+  await page.waitForFunction(
+    () => document.querySelector('[aria-label="schedule cards"]').scrollTop > 0,
+  );
   await snapshot("planner-home-desktop");
   await page.getByText("0 of 3 planned tasks done").waitFor();
   await page.getByRole("button", { name: "Open voice capture" }).click();
@@ -416,6 +437,17 @@ try {
     [1280, 720],
   ]) {
     await page.setViewportSize({ width, height });
+    await workspace.evaluate((el) => {
+      el.scrollTop = 0;
+    });
+    await page.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => resolve(true)),
+          ),
+        ),
+    );
     const [focus, water, navigation] = await Promise.all(
       [focusStrip, waterStrip, dock].map((element) => element.boundingBox()),
     );
@@ -581,6 +613,11 @@ try {
       await workspace.evaluate((el) => {
         el.scrollTop = 0;
       });
+      await page.reload();
+      await page
+        .getByRole("button", { name: "Scroll schedule cards up" })
+        .waitFor();
+      await page.evaluate(() => document.fonts.ready);
       await snapshot("planner-home-mobile-web", true);
     }
   }
@@ -649,11 +686,100 @@ try {
       .slice(0, -1)
       .every((e) => added.endsAt <= e.startsAt || added.startsAt >= e.endsAt),
   );
+  const many = Array.from({ length: 18 }, (_, i) => ({
+    ...tasks[0],
+    id: "many-" + i,
+    title: "Prepare episode " + (i + 1),
+  }));
+  tasks.push(...many);
+  await page.reload();
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 780 });
+    for (const name of ["quick tasks", "schedule cards"]) {
+      const viewport = page.getByRole("region", { name, exact: true });
+      await page
+        .getByRole("button", { name: "Scroll " + name + " down", exact: true })
+        .waitFor();
+      await viewport.focus();
+      await page.keyboard.press("End");
+      await page.waitForFunction((label) => {
+        const v = document.querySelector('[aria-label="' + label + '"]');
+        return (
+          !!v &&
+          v.scrollTop > 0 &&
+          v.scrollTop + v.clientHeight >= v.scrollHeight - 1
+        );
+      }, name);
+      await page
+        .getByRole("button", { name: "Scroll " + name + " up", exact: true })
+        .click();
+      await page.waitForFunction((label) => {
+        const v = document.querySelector('[aria-label="' + label + '"]');
+        return v.scrollTop + v.clientHeight < v.scrollHeight - 1;
+      }, name);
+      await viewport.focus();
+      await page.keyboard.press("Home");
+      await page.waitForFunction(
+        (label) =>
+          document.querySelector('[aria-label="' + label + '"]').scrollTop <= 1,
+        name,
+      );
+    }
+    await page
+      .getByRole("checkbox", { name: "Prepare episode 18", exact: true })
+      .scrollIntoViewIfNeeded();
+    await audit("Scrolling task cards " + width);
+    await page.getByRole("button", { name: "Expand To-do" }).click();
+    const expandedTasks = page
+      .getByRole("dialog", { name: "To-do" })
+      .getByRole("region", { name: "planner tasks" })
+      .filter({ hasText: "Prepare episode 18" });
+    await expandedTasks.and(page.locator('[tabindex="0"]')).focus();
+    await page.keyboard.press("End");
+    await expandedTasks
+      .getByText("Prepare episode 18", { exact: true })
+      .waitFor();
+    await page.waitForFunction(() =>
+      Array.from(
+        document.querySelectorAll('dialog [aria-label="planner tasks"]'),
+      ).some(
+        (v) => v.textContent.includes("Prepare episode 18") && v.scrollTop > 0,
+      ),
+    );
+    await page.keyboard.press("Escape");
+  }
+  await page.goto(base + "/tasks");
+  const results = page.getByRole("region", { name: "task results" });
+  await results.getByText("Prepare episode 18", { exact: true }).waitFor();
+
+  await results.and(page.locator('[tabindex="0"]')).focus();
+  await page.keyboard.press("End");
+  await page.waitForFunction(
+    () => document.querySelector('[aria-label="task results"]').scrollTop > 0,
+  );
+
+  assert.match(await results.ariaSnapshot(), /Prepare episode 18/);
+  // Playwright Firefox crashes during axe traversal of /tasks on Windows, even with a single result.
+  const scanTasks = engine !== "firefox" || process.platform !== "win32";
+  if (scanTasks) await audit("Task results at 320");
+  await page
+    .getByRole("searchbox", { name: "Search tasks" })
+    .fill("episode 18");
+  await results
+    .getByText("Prepare episode 17", { exact: true })
+    .waitFor({ state: "detached" });
+  await page.getByText("Prepare episode 18", { exact: true }).waitFor();
+  if (scanTasks) await audit("Filtered task results at 320");
+  else
+    console.log(
+      "Windows Firefox /tasks: accessibility tree and keyboard checks only. Axe skipped on this route.",
+    );
   assert.deepEqual(accessibility, [], JSON.stringify(accessibility));
   assert.deepEqual(pageErrors, []);
   assert.deepEqual(unhandled, []);
   console.log(
-    "Nine planner screens, short-viewport dock, and focus restoration passed." +
+    engine +
+      " planner screens, task scrolling, responsive navigation and focus restoration passed." +
       (runAxe ? " Automated accessibility checks passed." : ""),
   );
 } finally {
