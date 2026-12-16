@@ -134,6 +134,18 @@ export default function Identity() {
   const [name, setName] = useState("");
   const [zone, setZone] = useState("");
   const [reveal, setReveal] = useState(false);
+  const [passwordLength, setPasswordLength] = useState(0);
+  function changeMode(next: Mode) {
+    setMode(next);
+    setNotice("");
+    setReveal(false);
+    setPasswordLength(0);
+    window.history.replaceState(
+      null,
+      "",
+      next === "register" ? "/signin?start=1" : "/signin",
+    );
+  }
   const [email, setEmail] = useState("");
   const [notice, setNotice] = useState("");
   const [starterOwner, setStarterOwner] = useState<string>();
@@ -160,7 +172,10 @@ export default function Identity() {
     );
   }
   useEffect(() => {
-    if (!checking) heading.current?.focus({ preventScroll: true });
+    if (!checking) {
+      heading.current?.focus({ preventScroll: true });
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
   }, [checking, step, editing, mode, account?.id]);
   const googleEnabled =
     process.env.NEXT_PUBLIC_ALMOSTFLOW_GOOGLE_SIGN_IN === "true";
@@ -194,6 +209,7 @@ export default function Identity() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (pending) return;
     const fields = new FormData(event.currentTarget);
     setNotice("");
     setPending(true);
@@ -202,7 +218,7 @@ export default function Identity() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          email: fields.get("email"),
+          email: email.trim(),
           password: fields.get("password"),
           device: { platform: "WEB", name: "Web browser" },
         }),
@@ -210,6 +226,7 @@ export default function Identity() {
       if (response.ok) {
         const user = await readAccount(response);
         setReveal(false);
+        setPasswordLength(0);
         if (user.onboardingCompletedAt && !resumeStarter(user)) {
           check(true);
           router.replace("/today");
@@ -320,9 +337,8 @@ export default function Identity() {
       if (!response.ok && response.status !== 401)
         throw new Error("Sign-out failed");
       populate(null);
-      setMode("login");
+      changeMode("login");
       setEmail("");
-      setReveal(false);
     } catch {
       setNotice("Sign-out didn’t complete. Please try again.");
     } finally {
@@ -375,11 +391,9 @@ export default function Identity() {
             <button
               type="button"
               disabled={pending}
-              onClick={() => {
-                setMode(mode === "login" ? "register" : "login");
-                setNotice("");
-                setReveal(false);
-              }}
+              onClick={() =>
+                changeMode(mode === "login" ? "register" : "login")
+              }
             >
               {mode === "login" ? "Create an account" : "Back to sign in"}{" "}
               <Icon name="arrow" size={16} />
@@ -396,7 +410,11 @@ export default function Identity() {
             <aside className={styles.brand} aria-label="Workspace preview">
               <div className={styles.tag}>
                 <Icon name={step ? "today" : "timer"} size={15} />
-                {step ? "Your workspace" : "Daily planner"}
+                {step
+                  ? "Your workspace"
+                  : mode === "login"
+                    ? "Welcome back"
+                    : "Personal workspace"}
               </div>
               {step ? (
                 <>
@@ -404,7 +422,7 @@ export default function Identity() {
                     {name.trim()
                       ? "Hi, " + name.trim().split(/\s+/)[0]
                       : "Your day"}
-                    <em>.</em>
+                    <em>!</em>
                   </p>
                   <div className={styles.preview}>
                     <span>
@@ -418,7 +436,7 @@ export default function Identity() {
                 <p>
                   One day.
                   <br />
-                  <em>One clear focus.</em>
+                  One clear <em>focus.</em>
                 </p>
               )}
             </aside>
@@ -445,8 +463,8 @@ export default function Identity() {
             {profile && account ? (
               <>
                 <p className={styles.description}>
-                  Your name appears on Today. Your time zone sets the schedule
-                  for tasks, habits and reminders.
+                  Choose your greeting and check the local time for your
+                  schedule and reminders.
                 </p>
                 <form className={styles.form} onSubmit={saveProfile}>
                   <label htmlFor="displayName">Display name</label>
@@ -501,8 +519,7 @@ export default function Identity() {
             {starter && account && (
               <div hidden={!!profile}>
                 <p className={styles.description}>
-                  Choose a priority or a daily routine. You can add more from
-                  Today.
+                  Start with one task or a daily habit. You can change it later.
                 </p>
                 <StarterSetup
                   key={account.id}
@@ -569,8 +586,8 @@ export default function Identity() {
               <>
                 <p className={styles.description}>
                   {mode === "login"
-                    ? "Continue to your daily workspace."
-                    : "Set up your personal planner with your email."}
+                    ? "Pick up where you left off."
+                    : "Start with your email, then plan your first day."}
                 </p>
                 <form key={mode} className={styles.form} onSubmit={submit}>
                   <label htmlFor="email">Email</label>
@@ -578,7 +595,9 @@ export default function Identity() {
                     id="email"
                     name="email"
                     type="email"
-                    autoComplete="email"
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    spellCheck={false}
                     value={email}
                     onChange={(e) => {
                       setEmail(e.target.value);
@@ -594,6 +613,10 @@ export default function Identity() {
                     <input
                       id="password"
                       name="password"
+                      onChange={(e) => {
+                        setPasswordLength(e.currentTarget.value.length);
+                        setNotice("");
+                      }}
                       type={reveal ? "text" : "password"}
                       autoComplete={
                         mode === "login" ? "current-password" : "new-password"
@@ -609,14 +632,27 @@ export default function Identity() {
                     <button
                       type="button"
                       aria-label={reveal ? "Hide password" : "Show password"}
+                      disabled={pending}
                       onClick={() => setReveal(!reveal)}
                     >
                       <Icon name={reveal ? "hidden" : "eye"} size={18} />
                     </button>
                   </div>
                   {mode === "register" && (
-                    <span id="password-help" className={styles.hint}>
-                      Use at least 12 characters.
+                    <span
+                      id="password-help"
+                      data-ready={passwordLength >= 12}
+                      className={styles.hint}
+                    >
+                      {passwordLength >= 12
+                        ? "✓ Minimum length reached"
+                        : passwordLength
+                          ? 12 -
+                            passwordLength +
+                            " more character" +
+                            (passwordLength === 11 ? "" : "s") +
+                            " needed"
+                          : "Use at least 12 characters."}
                     </span>
                   )}
                   <button

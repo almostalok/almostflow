@@ -1,5 +1,5 @@
 "use client";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Icon } from "./ui-icon";
 import styles from "./identity.module.css";
 
@@ -28,6 +28,30 @@ export function ZonePicker({
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
+  const [above, setAbove] = useState(false);
+  const originalZone = useRef(zone);
+  useEffect(() => {
+    if (!open) return;
+    function place() {
+      const bounds = input.current?.getBoundingClientRect();
+      if (!bounds) return;
+      const view = window.visualViewport;
+      const top = bounds.top - (view?.offsetTop ?? 0);
+      const bottom = (view?.height ?? window.innerHeight) - top - bounds.height;
+      setAbove(bottom < 215 && top > bottom);
+    }
+    place();
+    window.visualViewport?.addEventListener("resize", place);
+    window.addEventListener("resize", place);
+    return () => {
+      window.visualViewport?.removeEventListener("resize", place);
+      window.removeEventListener("resize", place);
+    };
+  }, [open]);
+  function expand() {
+    if (!open) originalZone.current = zone;
+    setOpen(true);
+  }
   const [search, setSearch] = useState("");
   const [index, move] = useState(-1);
   const normalize = (z: string) => (z === "Asia/Calcutta" ? "Asia/Kolkata" : z);
@@ -62,6 +86,7 @@ export function ZonePicker({
   return (
     <div
       className={styles.zone}
+      data-above={above}
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) close();
       }}
@@ -87,7 +112,7 @@ export function ZonePicker({
           onClick={(e) => {
             if (!open) {
               e.currentTarget.select();
-              setOpen(true);
+              expand();
             }
           }}
           onChange={(e) => {
@@ -96,11 +121,12 @@ export function ZonePicker({
             document.getElementById(id)?.scrollTo(0, 0);
             change(e.target.value);
             setSearch(e.target.value);
-            setOpen(true);
+            expand();
           }}
           onKeyDown={(e) => {
             if (e.key === "Escape" && open) {
               e.preventDefault();
+              change(originalZone.current);
               close();
             }
             if (
@@ -113,7 +139,7 @@ export function ZonePicker({
             }
             if (e.key === "ArrowDown" || e.key === "ArrowUp") {
               e.preventDefault();
-              setOpen(true);
+              expand();
               if (!options.length) return;
               const next =
                 e.key === "ArrowDown"
@@ -141,7 +167,7 @@ export function ZonePicker({
             if (open) close();
             else {
               input.current?.focus();
-              setOpen(true);
+              expand();
             }
           }}
         >

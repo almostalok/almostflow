@@ -1,7 +1,12 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
-import { starterHabits, starterRequest } from "@almostflow/contracts/planner";
+import {
+  calendarDay,
+  shiftCalendarDay,
+  starterHabits,
+  starterRequest,
+} from "@almostflow/contracts/planner";
 import { session } from "./identity-api";
 import { plannerRequest, PlannerError } from "./planner-client";
 import { Icon } from "./ui-icon";
@@ -163,8 +168,23 @@ export function StarterSetup({
             onChange={(event) => setTomorrow(event.target.value === "tomorrow")}
             disabled={busy}
           >
-            <option value="today">Today</option>
-            <option value="tomorrow">Tomorrow</option>
+            {["today", "tomorrow"].map((value, index) => {
+              const day = new Date(
+                shiftCalendarDay(calendarDay(new Date(), timezone), index) +
+                  "T12:00:00Z",
+              );
+              return (
+                <option key={value} value={value}>
+                  {index ? "Tomorrow" : "Today"} ·{" "}
+                  {day.toLocaleDateString("en", {
+                    timeZone: "UTC",
+                    weekday: "short",
+                    month: "short",
+                    day: "numeric",
+                  })}
+                </option>
+              );
+            })}
           </select>
         </>
       ) : (
