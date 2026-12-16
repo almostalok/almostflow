@@ -260,3 +260,88 @@
   border-radius: 1.3rem;
   box-shadow: var(--shadow);
 }
+
+.workspace > aside {
+  background: var(--glass);
+  border: 1px solid #ffffff93;
+  padding: 1rem;
+  border-radius: 1.5rem;
+  box-shadow: var(--glass-shadow);
+}
+.workspace fieldset label {
+  background: #ffffff8c;
+  padding: 0.5rem 0.65rem;
+  border-radius: 1rem;
+  margin-block: 0.3rem;
+}
+.toolbar {
+  margin-bottom: 1.05rem;
+}
+.toolbar > div:nth-child(2) {
+  background: #ffffff78;
+  padding: 0.25rem;
+  border-radius: 2rem;
+}
+.toolbar button[type="button"] {
+  border-radius: 2rem;
+}
+.workspace .viewport {
+  background: linear-gradient(135deg, #ffffffd6, #f9fcffaf);
+  border-color: #ffffffad;
+  box-shadow: var(--glass-shadow);
+  border-radius: 1.5rem;
+  --af-line: #3e69871e;
+}
+.viewport .hours {
+  background: #f1f8fe;
+}
+.hours span {
+  text-align: center;
+  font-size: 0.77rem;
+  color: #3b5468;
+  padding-top: 0.4rem;
+}
+.viewport .gridHeading {
+  background: #f8fcff;
+  font-weight: 580;
+}
+.column[data-selected="true"] {
+  background: color-mix(in srgb, var(--sun) 10%, transparent);
+}
+.column[data-selected="true"] .gridHeading {
+  background: var(--sun);
+  color: #101820;
+}
+.column .gridHeading button:hover {
+  background: #122b420d;
+}
+.viewport .slots button:hover {
+  background: #93d3fa42;
+  box-shadow: inset 0 0 0 1px #418ec052;
+}
+.viewport .now {
+  border-color: #08629d;
+}
+.viewport .now::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: -5px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #08629d;
+}
+.schedule .scheduleRow {
+  background: #ffffffcf;
+  border-color: #ffffffb5;
+  border-radius: 1rem;
+}
+@media (max-width: 540px) {
+  .toolbar {
+    justify-content: center;
+  }
+  .toolbar > div {
+    justify-content: center;
+  }
+}

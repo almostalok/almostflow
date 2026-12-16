@@ -444,7 +444,10 @@ export default function Workspace() {
               </p>
             )}
             <div className={styles.grid} aria-busy={busy}>
-              <section className={styles.card} aria-labelledby="tasks-heading">
+              <section
+                className={styles.card + " " + taskStyles.taskPanel}
+                aria-labelledby="tasks-heading"
+              >
                 <div className={styles.heading}>
                   <h2 id="tasks-heading">Tasks</h2>
                   <label>
@@ -471,6 +474,7 @@ export default function Workspace() {
                   </label>
                   <input
                     id="task-name"
+                    placeholder="What needs doing?"
                     ref={taskTitle}
                     name="title"
                     maxLength={200}
@@ -478,7 +482,7 @@ export default function Workspace() {
                     onChange={() => setTaskDraftId(undefined)}
                     required
                   />
-                  <div className={styles.controls}>
+                  <div className={taskStyles.options}>
                     <label>
                       Project{" "}
                       <select
@@ -508,52 +512,57 @@ export default function Workspace() {
                         <option value="HIGH">High</option>
                       </select>
                     </label>
+                    <div>
+                      <label htmlFor="task-estimate">Estimate (min)</label>
+                      <input
+                        id="task-estimate"
+                        type="number"
+                        min={1}
+                        max={1440}
+                        name="estimatedMinutes"
+                        placeholder="Optional"
+                        defaultValue={editingTask?.estimatedMinutes ?? ""}
+                        onChange={() => setTaskDraftId(undefined)}
+                      />
+                    </div>
+                    <div className={taskStyles.deadline}>
+                      <label htmlFor="task-due">
+                        Due date and time{" "}
+                        <span className={styles.muted}>· optional</span>
+                      </label>
+                      <input
+                        id="task-due"
+                        type="datetime-local"
+                        name="dueAt"
+                        aria-describedby="task-timezone"
+                        defaultValue={
+                          editingTask?.dueAt
+                            ? calendarDateTime(
+                                new Date(editingTask.dueAt),
+                                timezone,
+                              )
+                            : ""
+                        }
+                        onChange={() => setTaskDraftId(undefined)}
+                      />
+                      <span id="task-timezone" className={taskStyles.timezone}>
+                        {timezone}
+                      </span>
+                    </div>
+                    <div>
+                      <label htmlFor="task-planned-day">
+                        Planned day · optional
+                      </label>
+                      <input
+                        id="task-planned-day"
+                        type="date"
+                        min="0001-01-01"
+                        name="plannedDay"
+                        defaultValue={editingTask?.plannedDay ?? ""}
+                        onChange={() => setTaskDraftId(undefined)}
+                      />
+                    </div>
                   </div>
-                  <label htmlFor="task-due">
-                    Due date and time{" "}
-                    <span className={styles.muted}>· optional</span>
-                  </label>
-                  <input
-                    id="task-due"
-                    type="datetime-local"
-                    name="dueAt"
-                    aria-describedby="task-timezone"
-                    defaultValue={
-                      editingTask?.dueAt
-                        ? calendarDateTime(
-                            new Date(editingTask.dueAt),
-                            timezone,
-                          )
-                        : ""
-                    }
-                    onChange={() => setTaskDraftId(undefined)}
-                  />
-                  <span id="task-timezone" className={taskStyles.timezone}>
-                    {timezone}
-                  </span>
-                  <label htmlFor="task-planned-day">
-                    Planned day · optional
-                  </label>
-                  <input
-                    id="task-planned-day"
-                    type="date"
-                    min="0001-01-01"
-                    name="plannedDay"
-                    defaultValue={editingTask?.plannedDay ?? ""}
-                    onChange={() => setTaskDraftId(undefined)}
-                  />
-                  <label htmlFor="task-estimate">
-                    Estimate in minutes · optional
-                  </label>
-                  <input
-                    id="task-estimate"
-                    type="number"
-                    min={1}
-                    max={1440}
-                    name="estimatedMinutes"
-                    defaultValue={editingTask?.estimatedMinutes ?? ""}
-                    onChange={() => setTaskDraftId(undefined)}
-                  />
                   <div className={styles.controls}>
                     <button
                       className={styles.primary}

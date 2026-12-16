@@ -366,3 +366,26 @@ button[aria-pressed="true"] .bar {
   border-color: #8ed7b4;
   color: #103328;
 }
+
+.planner .scroll {
+  border-radius: 1.35rem;
+  border: 1px solid #ffffffa6;
+  box-shadow: var(--glass-shadow);
+}
+.timetable th:first-child {
+  background: #f4faff;
+}
+.timetable thead th[data-selected="true"] {
+  background: var(--sun);
+  color: var(--af-text);
+}
+.timetable tbody td[data-selected="true"] {
+  background: color-mix(in srgb, var(--sun) 15%, white);
+}
+.planner .history,
+.planner .monthGrid,
+.planner .unscheduled {
+  background: var(--glass);
+  box-shadow: var(--glass-shadow);
+  border-color: #ffffff85;
+}
