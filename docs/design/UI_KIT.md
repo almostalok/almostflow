@@ -21,6 +21,12 @@ The previous planner references cover [Home](reference/planner-v2/home.png), [Ha
 
 Inter 4.1 is bundled for web, Tauri, and Android under the [SIL Open Font License](../../packages/design-tokens/assets/Inter-OFL.txt). Web and Tauri use the WOFF2 asset. The Android app embeds the corresponding TrueType file in its native build.
 
+## Welcome page
+
+The [welcome page](../../apps/web/app/welcome.tsx) uses Framer Motion for the sunrise, scroll-linked artwork, preview transitions, and the interactive [sample day](../../apps/web/app/walkthrough.tsx). The tour shows screenshots from test accounts. Keep the sample state independent of planner writes. Honor reduced motion for entrance effects, section navigation and transitions.
+
+Run `node tests/landing-browser.mjs` against the local web pilot to exercise navigation, image enlargement, the sample day and FAQ. The test uses Edge by default. Select `firefox` or `webkit` with `ALMOSTFLOW_VISUAL_ENGINE`.
+
 ## Layout and interaction
 
 - [Today](screenshots/planner-home-desktop.png) puts the selected task, time until the next booking and focus controls first. Keep open and completed tasks separate. Show publishing progress when available, the water log and the daily prompt.

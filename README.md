@@ -6,6 +6,14 @@ Start with [AGENTS.md](AGENTS.md), the [sprint plan](docs/execution/SPRINTS.md),
 
 These screenshots show the web app with sample tasks and events. The native clients keep their existing design during web review.
 
+### Welcome
+
+![Almostflow welcome page with an orange wireframe sunrise](docs/design/screenshots/landing-desktop.png)
+
+Use `/?preview=1` to revisit the landing page while signed in. The product tour uses example data. Selecting a priority or checking off an item in the example leaves your workspace unchanged.
+
+[Phone preview](docs/design/screenshots/landing-phone.png)
+
 ### Home
 
 ![Today with a current task, focus timer, upcoming meetings, habits and publishing progress](docs/design/screenshots/planner-home-desktop.png)

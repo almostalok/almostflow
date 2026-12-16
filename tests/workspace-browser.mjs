@@ -109,7 +109,10 @@ try {
       fullPage: true,
     });
   }
-  const calendarPreview = preview.getByRole("button", { name: "Calendar" });
+  const calendarPreview = preview.getByRole("button", {
+    name: "Calendar",
+    exact: true,
+  });
   await calendarPreview.click();
   assert.equal(await calendarPreview.getAttribute("aria-pressed"), "true");
   await preview
