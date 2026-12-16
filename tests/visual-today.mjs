@@ -375,10 +375,7 @@ try {
     "Goals",
     "Studio",
   ]);
-  assert.ok(
-    rail.y + rail.height < focusBox.y &&
-      schedule.x + schedule.width < tasksBox.x,
-  );
+  assert.ok(rail.y > focusBox.y && schedule.x + schedule.width < tasksBox.x);
   assert.equal(habits.x, schedule.x);
   await page.waitForFunction(() => document.fonts.status === "loaded");
   await page.getByRole("button", { name: "Start focus" }).waitFor();
@@ -430,6 +427,18 @@ try {
   await page.getByRole("heading", { name: "Draft launch post" }).waitFor();
 
   const workspace = page.locator("[data-workspace-scroll]");
+  const switchHome = async (name) => {
+    const group = page.getByRole("group", { name: "Today panels" });
+    if (await group.isVisible()) {
+      const control = group.getByRole("button", { name, exact: true });
+      await control.click();
+      assert.equal(await control.getAttribute("aria-pressed"), "true");
+    }
+    assert.ok(
+      await workspace.evaluate((el) => el.scrollHeight <= el.clientHeight + 1),
+      "Home page overflows at " + JSON.stringify(page.viewportSize()),
+    );
+  };
   const focusStrip = page.getByRole("region", { name: "Focus mode" });
   const waterStrip = page.getByRole("region", { name: "Water", exact: true });
   for (const [width, height] of [
@@ -452,10 +461,29 @@ try {
       [focusStrip, waterStrip, dock].map((element) => element.boundingBox()),
     );
     assert.ok(
-      focus.y >= navigation.y && water.y > navigation.y,
-      `Home utilities must sit below navigation at ${width} × ${height}`,
+      focus.y < navigation.y && water.y + water.height <= navigation.y,
+      `Home utilities must sit above navigation at ${width} × ${height}`,
     );
     assert.ok(navigation.y + navigation.height <= height);
+    await switchHome("Schedule");
+    await page.waitForFunction(
+      () => {
+        const button = document
+          .querySelector(".focusPaper button")
+          ?.getBoundingClientRect();
+        const schedule = document
+          .querySelector('[aria-label="schedule cards"]')
+          ?.getBoundingClientRect();
+        return (
+          button &&
+          schedule &&
+          button.top >= schedule.top &&
+          button.bottom <= schedule.bottom
+        );
+      },
+      undefined,
+      { timeout: 3500 },
+    );
     if (width === 1476) await snapshot("planner-home-short-desktop");
   }
   for (const [width, height] of [
@@ -466,6 +494,7 @@ try {
     [320, 360],
   ]) {
     await page.setViewportSize({ width, height });
+    await switchHome("Progress");
     const lastAction = waterStrip.getByRole("button", { name: "Log water" });
     await lastAction.scrollIntoViewIfNeeded();
     const [button, navigation, scrollArea] = await Promise.all(
@@ -473,7 +502,10 @@ try {
     );
     assert.ok(button.y >= 0 && button.y + button.height <= height);
     assert.ok(navigation.y + navigation.height <= height);
-    assert.ok(scrollArea.y >= navigation.y + navigation.height);
+    assert.ok(
+      scrollArea.y + scrollArea.height <= navigation.y &&
+        button.y + button.height <= navigation.y,
+    );
     assert.ok(
       await workspace.evaluate(
         (element) => element.scrollWidth <= element.clientWidth,
@@ -486,18 +518,18 @@ try {
   await page.setViewportSize({ width: 390, height: 720 });
   await page.getByRole("link", { name: "Skip to content" }).focus();
   await page.keyboard.press("Enter");
-  await page.keyboard.press("PageDown");
-  await page.waitForFunction(
-    () => document.querySelector("[data-workspace-scroll]").scrollTop > 0,
-    undefined,
-    { timeout: 3500 },
+  assert.ok(
+    await page
+      .locator("#today-content")
+      .evaluate((el) => el === document.activeElement),
   );
-  await workspace.evaluate((element) => {
-    element.scrollTop = 0;
-  });
+  await switchHome("Schedule");
   await page.setViewportSize({ width: 1586, height: 992 });
 
   for (const name of ["Habits", "To-do", "Calendar", "Water"]) {
+    await switchHome(
+      name === "To-do" ? "Tasks" : name === "Water" ? "Progress" : "Schedule",
+    );
     const opener = page.getByRole("button", {
       name: name === "Water" ? "Log water" : "Expand " + name,
     });
@@ -529,6 +561,9 @@ try {
   }
   await page.setViewportSize({ width: 390, height: 720 });
   for (const name of ["Habits", "To-do", "Calendar", "Water"]) {
+    await switchHome(
+      name === "To-do" ? "Tasks" : name === "Water" ? "Progress" : "Schedule",
+    );
     const opener = page.getByRole("button", {
       name: name === "Water" ? "Log water" : "Expand " + name,
     });
@@ -603,11 +638,11 @@ try {
         (element) => element.scrollWidth <= element.clientWidth,
       ),
     );
-    if (width <= 620) {
-      const [habits, todo, calendar] = await Promise.all(
-        panels.map((panel) => panel.boundingBox()),
-      );
-      assert.ok(todo.y > calendar.y && habits.y === calendar.y);
+    if (width <= 980) {
+      await switchHome("Tasks");
+      assert.ok(await panels[1].isVisible());
+      await switchHome("Schedule");
+      assert.ok((await panels[0].isVisible()) && (await panels[2].isVisible()));
     }
     if (width === 390) {
       await workspace.evaluate((el) => {
@@ -696,6 +731,7 @@ try {
   for (const width of [1440, 390, 320]) {
     await page.setViewportSize({ width, height: 780 });
     for (const name of ["quick tasks", "schedule cards"]) {
+      await switchHome(name === "quick tasks" ? "Tasks" : "Schedule");
       const viewport = page.getByRole("region", { name, exact: true });
       await page
         .getByRole("button", { name: "Scroll " + name + " down", exact: true })
@@ -725,6 +761,7 @@ try {
         name,
       );
     }
+    await switchHome("Tasks");
     await page
       .getByRole("checkbox", { name: "Prepare episode 18", exact: true })
       .scrollIntoViewIfNeeded();

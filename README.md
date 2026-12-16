@@ -18,7 +18,7 @@ Use `/?preview=1` to revisit the landing page while signed in. The product tour 
 
 ![Today with a current task, focus timer, upcoming meetings, habits and publishing progress](docs/design/screenshots/planner-home-desktop.png)
 
-The Meadow dashboard combines planned-task progress, a chronological schedule, and quick tasks. Pick a task on Today and choose how long to focus. Use Personalize to change the landscape, accent, local profile photo or optional panels. Automatic lighting uses this device’s clock. Open the weekly card to review missed tasks, focus, routines and publishing.
+The bottom dock keeps the six main views within reach. Today fits the window and long lists scroll inside their own panels. At 980 px and below, switch between Schedule, Tasks and Progress. Open Progress for water, weekly stats and personalization. Choose Classic hills to restore the original landscape. Pick a task on Today and choose how long to focus. Use Personalize to change the landscape, accent, local profile photo or optional panels. Automatic lighting uses this device’s clock. Open the weekly card to review missed tasks, focus, routines and publishing.
 
 Voice capture is optional. Start listening only if you are comfortable using the browser’s speech service. Edit the transcript and save it, or type directly. Calendar suggestions use task estimates (30 minutes by default) and recheck availability before reserving time.
 
